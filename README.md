@@ -1,36 +1,42 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# The Park Operations Platform
 
-## Getting Started
+Internal web platform that runs day-to-day staff operations at **The Park VR** (The Park Playground franchise) — shift scheduling, time tracking, bookings and customer check-in in one place. Used by 200+ staff members and admins across The Park venues.
 
-First, run the development server:
+## Features
+
+- **Shift scheduling** — generates weekly schedules from employee availability; staff can swap shifts, with an audit log of every change.
+- **Time tracking** — digital timesheet with Excel import/export and a correction workflow, replacing manual hour books.
+- **Bookings** — daily view of reservations, with CSV/Excel import from the booking system.
+- **QR-code customer check-in** — visitors scan a QR code and register themselves; the data feeds a leads list.
+- **Statistics** — dashboards for marketing channels, referrals and customer cities.
+- **Role-based access** — Host, Manager and Admin roles; admins grant extra modules per person.
+- **Bilingual** — Portuguese / English interface.
+
+## Tech stack
+
+Next.js 14 (App Router) · TypeScript · MongoDB + Mongoose · NextAuth · Tailwind CSS · SheetJS · Vercel
+
+**Scale:** 16 pages · 31 API routes · ~14k lines of TypeScript
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+git clone https://github.com/Kayo04/thepark-operations-platform.git
+cd thepark-operations-platform
+npm install
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Create a `.env.local` file:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```env
+MONGODB_URI=your-mongodb-connection-string
+NEXTAUTH_SECRET=a-long-random-string
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+```bash
+npm run dev   # http://localhost:3000
+```
 
-## Learn More
+## Author
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+**Tiago Ribeiro** — [LinkedIn](https://www.linkedin.com/in/tiago-dos-santos-ribeiro-4b8572200/) · [GitHub](https://github.com/Kayo04)
