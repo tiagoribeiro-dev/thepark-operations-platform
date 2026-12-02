@@ -1,7 +1,7 @@
 // lib/employeeService.ts
 import { ObjectId } from 'mongodb'
 import clientPromise from './mongodb'
-import { Employee, EmployeeWithPassword, UnavailableSlot } from '@/types/employee'
+import { Employee, EmployeeWithPassword } from '@/types/employee'
 import bcrypt from 'bcryptjs'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
 
@@ -152,81 +152,5 @@ export async function deleteEmployee(id: string): Promise<boolean> {
   } catch (error) {
     console.error('Erro ao eliminar funcionário:', error)
     throw error
-  }
-}
-
-// --- FUNÇÕES PARA INDISPONIBILIDADE ---
-export async function updateEmployeeUnavailableSlots(
-  employeeId: string, 
-  specificDates: UnavailableSlot[]
-): Promise<boolean> {
-  try {
-    console.log('💾 Atualizando indisponibilidades para funcionário:', employeeId)
-    
-    if (!employeeId || !ObjectId.isValid(employeeId)) {
-      console.error('ID inválido:', employeeId)
-      return false
-    }
-
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    
-    const result = await db.collection(COLLECTION).updateOne(
-      { _id: new ObjectId(employeeId) },
-      { 
-        $set: {
-          'unavailable.specificDates': specificDates,
-          updatedAt: new Date()
-        }
-      }
-    )
-    
-    console.log('✅ Indisponibilidades atualizadas:', result.modifiedCount > 0)
-    return result.modifiedCount > 0
-  } catch (error) {
-    console.error('Erro ao atualizar indisponibilidades:', error)
-    throw error
-  }
-}
-
-export async function getEmployeeUnavailableSlots(employeeId: string): Promise<UnavailableSlot[]> {
-  try {
-    if (!employeeId || !ObjectId.isValid(employeeId)) {
-      return []
-    }
-
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    
-    const employee = await db.collection(COLLECTION).findOne(
-      { _id: new ObjectId(employeeId) },
-      { projection: { 'unavailable.specificDates': 1 } }
-    )
-    
-    if (!employee?.unavailable?.specificDates) {
-      return []
-    }
-    
-    return employee.unavailable.specificDates
-  } catch (error) {
-    console.error('Erro ao buscar indisponibilidades:', error)
-    return []
-  }
-}
-
-// --- FUNÇÃO AUXILIAR (para compatibilidade) ---
-export async function getEmployeeIdByEmail(email: string): Promise<string | null> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    
-    const employee = await db.collection(COLLECTION).findOne({ 
-      email: email.toLowerCase().trim() 
-    })
-    
-    return employee?._id?.toString() || null
-  } catch (error) {
-    console.error('Erro ao buscar ID por email:', error)
-    return null
   }
 }

@@ -1,11 +1,8 @@
-import { ObjectId } from 'mongodb'
 import clientPromise from './mongodb'
-
-export type EventType = 'teambuilding' | 'birthday'
 
 export interface Reservation {
   id: string
-  eventType: EventType
+  eventType: string
   date: string // YYYY-MM-DD
   startTime: string // HH:MM
   endTime: string // HH:MM
@@ -17,7 +14,44 @@ export interface Reservation {
 const DB_NAME = 'horaios'
 const COLLECTION = 'reservations'
 
-// ✅ Buscar todas as reservas
+const TIPOS = ['walkin', 'teambuilding', 'birthday', 'vrlocal', 'experiencia']
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+const HORA = /^\d{2}:\d{2}$/
+const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const inteiro = (v: unknown) => {
+  const n = Number(v)
+  return Number.isInteger(n) && n >= 0 && n <= 1000 ? n : null
+}
+
+/**
+ * Valida uma reserva vinda do browser (importação do Excel no Criar Horários).
+ * Só passam os campos conhecidos, para ninguém conseguir gravar outra coisa na base de dados.
+ */
+export function validarReserva(input: any) {
+  if (!input || typeof input !== 'object') return null
+  const date = texto(input.date, 10)
+  const startTime = texto(input.startTime, 5)
+  const endTime = texto(input.endTime, 5)
+  const people = inteiro(input.people)
+  const adults = inteiro(input.adults ?? input.people)
+  const children = inteiro(input.children ?? 0)
+  if (!DATA.test(date) || !HORA.test(startTime) || !HORA.test(endTime)) return null
+  if (people === null || people === 0 || adults === null || children === null) return null
+  if (!TIPOS.includes(input.eventType)) return null
+  return {
+    eventType: input.eventType as string,
+    date,
+    startTime,
+    endTime,
+    people,
+    datetime: `${date}T${startTime}`,
+    adults,
+    children,
+    customerName: texto(input.customerName, 150) || 'Cliente',
+  }
+}
+
+// Buscar todas as reservas
 export async function getReservations(): Promise<Reservation[]> {
   try {
     const client = await clientPromise
@@ -44,117 +78,16 @@ export async function getReservations(): Promise<Reservation[]> {
   }
 }
 
-// ✅ Criar reserva
-export async function createReservation(reservation: Omit<Reservation, 'id' | 'createdAt' | 'updatedAt'>): Promise<string> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    const result = await db
-      .collection(COLLECTION)
-      .insertOne({
-        ...reservation,
-        createdAt: new Date(),
-        updatedAt: new Date()
-      })
-    return result.insertedId.toString()
-  } catch (error) {
-    console.error('Erro ao criar reserva:', error)
-    throw error
-  }
-}
-
-// ✅ Buscar uma reserva específica
-export async function getReservationById(id: string): Promise<Reservation | null> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    const res = await db.collection(COLLECTION).findOne({ _id: new ObjectId(id) })
-
-    if (!res) return null
-
-    return {
-      id: res._id.toString(),
-      eventType: res.eventType,
-      date: res.date,
-      startTime: res.startTime,
-      endTime: res.endTime,
-      people: res.people,
-      createdAt: res.createdAt,
-      updatedAt: res.updatedAt
-    } as Reservation
-  } catch (error) {
-    console.error('Erro ao buscar reserva por ID:', error)
-    return null
-  }
-}
-
-// ✅ Atualizar uma reserva existente
-export async function updateReservation(
-  id: string,
-  updateData: Partial<Omit<Reservation, 'id' | 'createdAt' | 'updatedAt'>>
-): Promise<boolean> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    const result = await db.collection(COLLECTION).updateOne(
-      { _id: new ObjectId(id) },
-      {
-        $set: {
-          ...updateData,
-          updatedAt: new Date()
-        }
-      }
-    )
-    return result.modifiedCount > 0
-  } catch (error) {
-    console.error('Erro ao atualizar reserva:', error)
-    throw error
-  }
-}
-
-// ✅ Apagar reserva
-export async function deleteReservation(id: string): Promise<boolean> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    const result = await db
-      .collection(COLLECTION)
-      .deleteOne({ _id: new ObjectId(id) })
-    return result.deletedCount > 0
-  } catch (error) {
-    console.error('Erro ao apagar reserva:', error)
-    throw error
-  }
-}
-
-// ✅ Limpar eventos passados
-export async function cleanupPastReservations(): Promise<number> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-
-    const now = new Date()
-    const currentDate = now.toISOString().split('T')[0] // YYYY-MM-DD
-    const currentTime = now.toTimeString().slice(0, 5) // HH:MM
-
-    const result = await db
-      .collection(COLLECTION)
-    // .deleteMany({
-    //   $or: [
-    //     { date: { $lt: currentDate } },
-    //     { date: currentDate, endTime: { $lt: currentTime } }
-    //   ]
-    // })
-    // Simular resultado vazio para não partir nada
-    { deletedCount: 0 }
-
-    // ⚠️ ALTERAÇÃO CRÍTICA: Desativada a limpeza para manter histórico para estatísticas
-    // console.log(`✅ Limpeza automática: ${result.deletedCount} eventos passados eliminados`)
-    // return result.deletedCount
-    console.log('ℹ️ Limpeza automática DESATIVADA para manter histórico.')
-    return 0
-  } catch (error) {
-    console.error('❌ Erro na limpeza automática:', error)
-    return 0
-  }
+// Criar reserva (recebe dados já validados por validarReserva)
+export async function createReservation(reservation: NonNullable<ReturnType<typeof validarReserva>>): Promise<string> {
+  const client = await clientPromise
+  const db = client.db(DB_NAME)
+  const result = await db
+    .collection(COLLECTION)
+    .insertOne({
+      ...reservation,
+      createdAt: new Date(),
+      updatedAt: new Date()
+    })
+  return result.insertedId.toString()
 }

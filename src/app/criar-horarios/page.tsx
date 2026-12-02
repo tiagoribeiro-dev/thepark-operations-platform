@@ -29,6 +29,8 @@
   import { lerReservas, chaveReserva } from '@/lib/importarReservas';
   import { useLanguage } from '@/context/LanguageContext';
   import { translations } from '@/lib/translations';
+  import { useSession } from 'next-auth/react';
+  import { podeVer } from '@/lib/permissoes';
 
   // ✅ MOCK DO LINK
   const Link = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
@@ -151,8 +153,15 @@
     const [reservations, setReservations] = useState<Reservation[]>([]);
     const [loadingData, setLoadingData] = useState(true);
     const [isSheetJSLoaded, setIsSheetJSLoaded] = useState(false);
-    const [currentUser, setCurrentUser] = useState<Employee | null>(null);
-    const [accessDenied, setAccessDenied] = useState(false);
+    // Quem pode usar esta página: admin, ou Host/Manager com o quadrado "Criar Horários"
+    // (o middleware e as APIs verificam o mesmo; isto é só para o ecrã)
+    const { data: session, status } = useSession();
+    const podeAceder = status === 'authenticated' && podeVer(session?.user?.role, session?.user?.permissions, 'criarHorarios');
+    const accessDenied = status === 'authenticated' && !podeAceder;
+    const nomeUtilizador = session?.user?.name ?? '';
+    const currentUser = podeAceder
+      ? { name: nomeUtilizador, code: nomeUtilizador.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase() }
+      : null;
 
     // ✅ Estados para seleção e Drag-and-Drop
     const [expandedCols, setExpandedCols] = useState<number[]>([]);
@@ -295,33 +304,6 @@
       return true;
     }, [WEEK_DAYS, selectedDate]);
 
-    useEffect(() => {
-      const checkAuth = async () => {
-        try {
-          const userResponse = await fetch('/api/auth/me');
-          if (userResponse.ok) {
-            const userData = await userResponse.json();
-            if (userData.role === 'admin') {
-              setCurrentUser(userData);
-            } else {
-              setAccessDenied(true);
-            }
-          } else {
-            setCurrentUser({
-              id: '4', name: 'Admin Local', code: 'AD', role: 'admin',
-              unavailable: { weekdays: [], specificDates: [] }
-            });
-          }
-        } catch (error) {
-          console.warn('Erro auth, usando fallback:', error);
-          setCurrentUser({
-            id: '4', name: 'Admin Local', code: 'AD', role: 'admin',
-            unavailable: { weekdays: [], specificDates: [] }
-          });
-        }
-      };
-      checkAuth();
-    }, []);
 
     useEffect(() => {
       if ((window as any).XLSX) {
@@ -337,7 +319,8 @@
 
     useEffect(() => {
       const fetchData = async () => {
-        if (!currentUser || currentUser.role !== 'admin') {
+        if (status === 'loading') return; // ainda não se sabe quem é
+        if (!podeAceder) {
           setLoadingData(false);
           return;
         }
@@ -384,7 +367,7 @@
         }
       };
       fetchData();
-    }, [currentUser, showToast, t]);
+    }, [status, podeAceder, showToast, t]);
 
     const getInitials = (name: string) =>
       name.split(' ').map(n => n[0]).join('').substring(0, 2).toUpperCase();
@@ -731,7 +714,7 @@
         const response = await fetch('/api/admin/save-schedule', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ shifts: shiftsToSave })
+          body: JSON.stringify({ weekStart: selectedDate, shifts: shiftsToSave })
         });
 
         const data = await response.json();

@@ -1,19 +1,18 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
 import Reservation from '@/models/Reservation';
+import { ligarBD } from '@/lib/ligarBD';
+import { exigirQuadrado } from '@/lib/permissoesServidor';
 
 // 🔥 ESTAS DUAS LINHAS OBRIGAM A ATUALIZAR SEMPRE (SEM CACHE)
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
+// GET /api/clients -> clientes que fizeram check-in (dados pessoais: só com o quadrado "Base de Dados")
 export async function GET() {
+  const { erro } = await exigirQuadrado('clientes');
+  if (erro) return erro;
   try {
-    const MONGODB_URI = process.env.MONGODB_URI;
-    if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
-
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(MONGODB_URI);
-    }
+    await ligarBD();
 
     // Buscar todas as reservas que tenham clientes
     const allReservations = await Reservation.find({

@@ -1,15 +1,10 @@
 // Utilitários só de servidor para as rotas /api/horas.
-import mongoose from 'mongoose'
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
 import { podeVer } from '@/lib/permissoes'
 
-export async function ligarBD() {
-  if (mongoose.connection.readyState >= 1) return
-  if (!process.env.MONGODB_URI) throw new Error('Define MONGODB_URI no .env')
-  await mongoose.connect(process.env.MONGODB_URI)
-}
+export { ligarBD } from '@/lib/ligarBD'
 
 /**
  * Garante que quem faz o pedido pode usar a Gestão de Horas (admin, ou Host/Manager com esse quadrado).

@@ -1,18 +1,16 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+import { ligarBD } from '@/lib/ligarBD';
+import { exigirQuadrado } from '@/lib/permissoesServidor';
 import Reservation from '@/models/Reservation';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export async function GET() {
+    const { erro } = await exigirQuadrado('clientes');
+    if (erro) return erro;
     try {
-        const MONGODB_URI = process.env.MONGODB_URI;
-        if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
-
-        if (mongoose.connection.readyState === 0) {
-            await mongoose.connect(MONGODB_URI);
-        }
+        await ligarBD();
 
         // 1. Buscar todas as reservas que tenham clientes
         // Trazemos apenas os campos necessários para ser mais leve
@@ -57,6 +55,6 @@ export async function GET() {
 
     } catch (error: any) {
         console.error("Erro API Referrals:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: 'Erro ao gerar estatísticas' }, { status: 500 });
     }
 }

@@ -1,15 +1,9 @@
 import { NextResponse } from 'next/server'
-import mongoose from 'mongoose'
+import { ligarBD } from '@/lib/ligarBD'
 import Shift from '@/models/Shifts'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 
 export const dynamic = 'force-dynamic'
-
-const ligarBD = async () => {
-  if (mongoose.connection.readyState >= 1) return
-  if (!process.env.MONGODB_URI) throw new Error('Define MONGODB_URI no .env')
-  await mongoose.connect(process.env.MONGODB_URI)
-}
 
 /** Segunda-feira da semana de uma data "AAAA-MM-DD". */
 function segundaFeira(data: string): string {

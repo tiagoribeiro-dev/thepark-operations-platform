@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+import { ligarBD } from '@/lib/ligarBD';
+import { exigirSessao } from '@/lib/permissoesServidor';
 import Reservation from '@/models/Reservation';
 
-export async function GET(req: Request) {
-    try {
-        const MONGODB_URI = process.env.MONGODB_URI;
-        if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
+export const dynamic = 'force-dynamic'
 
-        if (mongoose.connection.readyState === 0) {
-            await mongoose.connect(MONGODB_URI);
-        }
+export async function GET(req: Request) {
+    const { erro } = await exigirSessao();
+    if (erro) return erro;
+    try {
+        await ligarBD();
 
         // Ler o parâmetro 'range' do URL (ex: ?range=30d)
         const { searchParams } = new URL(req.url);
@@ -88,6 +88,6 @@ export async function GET(req: Request) {
         return NextResponse.json(sortedStats);
     } catch (error: any) {
         console.error("Erro estatisticas de cidades:", error);
-        return NextResponse.json({ error: 'Erro ao gerar estatísticas de cidades: ' + error.message }, { status: 500 });
+        return NextResponse.json({ error: 'Erro ao gerar estatísticas' }, { status: 500 });
     }
 }

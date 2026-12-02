@@ -1,16 +1,11 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+import { ligarBD } from '@/lib/ligarBD';
 import Shift from '@/models/Shifts';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 
-const MONGODB_URI = process.env.MONGODB_URI;
+export const dynamic = 'force-dynamic'
 
-const connectDB = async () => {
-  if (mongoose.connection.readyState >= 1) return;
-  if (!MONGODB_URI) throw new Error('Define MONGODB_URI no .env');
-  return mongoose.connect(MONGODB_URI);
-};
 
 export async function GET(req: Request) {
   try {
@@ -28,7 +23,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: 'Datas inválidas' }, { status: 400 });
     }
 
-    await connectDB();
+    await ligarBD();
     
     const shifts = await Shift.find({
       date: { $gte: start, $lte: end }
@@ -37,6 +32,6 @@ export async function GET(req: Request) {
     return NextResponse.json({ shifts });
   } catch (error) {
     console.error('Erro ao buscar horário:', error);
-    return NextResponse.json({ error: String(error) }, { status: 500 });
+    return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
   }
 }

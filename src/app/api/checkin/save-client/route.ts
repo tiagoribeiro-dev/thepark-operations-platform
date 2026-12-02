@@ -1,60 +1,51 @@
-import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import Reservation from '@/models/Reservation';
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Reservation from '@/models/Reservation'
+import { ligarBD } from '@/lib/ligarBD'
+
+// POST /api/checkin/save-client -> o cliente regista-se pelo QR code.
+// PÚBLICO (o cliente não tem conta), por isso valida tudo o que chega.
+
+const MAX_CLIENTES_POR_RESERVA = 100
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+
+const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
 export async function POST(req: Request) {
+  const body = await req.json().catch(() => null)
+  const reservationId = body?.reservationId
+  if (!reservationId || !mongoose.Types.ObjectId.isValid(reservationId)) {
+    return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 })
+  }
+
+  const cliente = {
+    firstName: texto(body.firstName, 80),
+    lastName: texto(body.lastName, 80),
+    email: texto(body.email, 200).toLowerCase(),
+    phone: texto(body.phone, 30),
+    dob: texto(body.dob, 10),
+    city: texto(body.city, 80),
+    checkInTime: new Date(),
+  }
+  if (!cliente.firstName || !cliente.lastName || !cliente.phone || !EMAIL.test(cliente.email) || !DATA.test(cliente.dob)) {
+    return NextResponse.json({ error: 'Verifique os dados e tente novamente.' }, { status: 400 })
+  }
+
   try {
-    const MONGODB_URI = process.env.MONGODB_URI;
-    if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
-
-    // Garantir conexão
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(MONGODB_URI);
+    await ligarBD()
+    // Só junta o cliente se a reserva ainda não tiver o limite de registos (evita encher a reserva de lixo)
+    const atualizada = await Reservation.findOneAndUpdate(
+      { _id: reservationId, [`clients.${MAX_CLIENTES_POR_RESERVA - 1}`]: { $exists: false } },
+      { $push: { clients: cliente } },
+      { new: true, runValidators: false },
+    )
+    if (!atualizada) {
+      return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 })
     }
-
-    const body = await req.json();
-    const { reservationId, firstName, lastName, email, phone, dob, city } = body;
-
-    if (!reservationId) {
-      return NextResponse.json({ error: 'ID da reserva em falta' }, { status: 400 });
-    }
-
-    console.log("📝 A tentar guardar cliente na reserva:", reservationId);
-
-    // 1. Converter string para ObjectId para garantir que o Mongo entende
-    const objectId = new mongoose.Types.ObjectId(reservationId);
-
-    // 2. Tentar atualizar e retornar o documento NOVO ({ new: true })
-    const updatedReservation = await Reservation.findByIdAndUpdate(
-      objectId,
-      {
-        $push: {
-          clients: {
-            firstName,
-            lastName,
-            email,
-            phone,
-            dob,
-            city,
-            checkInTime: new Date()
-          }
-        }
-      },
-      { new: true, runValidators: false } // runValidators: false ajuda se houver conflitos de schema antigos
-    );
-
-    // 3. VERIFICAÇÃO CRÍTICA: Se updatedReservation for null, não encontrou nada!
-    if (!updatedReservation) {
-      console.error("❌ FALHA: Reserva não encontrada com o ID:", reservationId);
-      return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 });
-    }
-
-    console.log("✅ Sucesso! Cliente adicionado. Total clientes agora:", updatedReservation.clients?.length);
-
-    return NextResponse.json({ success: true });
-
-  } catch (error: any) {
-    console.error("❌ ERRO CRÍTICO ao guardar cliente:", error);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Erro ao guardar cliente:', error)
+    return NextResponse.json({ error: 'Erro ao guardar, tente novamente.' }, { status: 500 })
   }
 }

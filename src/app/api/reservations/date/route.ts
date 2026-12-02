@@ -1,55 +1,41 @@
-import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import Reservation from '@/models/Reservation';
+import { NextResponse } from 'next/server'
+import Reservation from '@/models/Reservation'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
 
+export const dynamic = 'force-dynamic'
+
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+
+// GET /api/reservations/date?date=AAAA-MM-DD -> reservas desse dia (Check-in Diário)
 export async function GET(req: Request) {
+  const { erro } = await exigirQuadrado('checkin')
+  if (erro) return erro
+
+  const date = new URL(req.url).searchParams.get('date') ?? ''
+  if (!DATA.test(date)) {
+    return NextResponse.json({ error: 'Data obrigatória' }, { status: 400 })
+  }
+
   try {
-    const MONGODB_URI = process.env.MONGODB_URI;
-
-    if (!MONGODB_URI) {
-      throw new Error('A variável MONGODB_URI não está definida.');
-    }
-
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(MONGODB_URI);
-    }
-
-    const { searchParams } = new URL(req.url);
-    const dateParam = searchParams.get('date'); // ex: "2026-01-25"
-
-    if (!dateParam) {
-      return NextResponse.json({ error: 'Data obrigatória' }, { status: 400 });
-    }
-
-    // --- LOGS DE DEBUG ---
-    console.log("🔍 Procurando reservas para o dia:", dateParam);
-
-    // ESTRATÉGIA DE BUSCA DUPLA:
+    await ligarBD()
+    // As reservas existem em dois formatos: { date: "AAAA-MM-DD" } e { datetime: "AAAA-MM-DDTHH:MM" }
     const reservations = await Reservation.find({
-      $or: [
-        { date: dateParam }, // Encontra "2026-01-25"
-        { datetime: { $regex: new RegExp(`^${dateParam}`) } } // Encontra "2026-01-25T..."
-      ]
-    }).sort({ startTime: 1, datetime: 1 }); // Ordena por hora
+      $or: [{ date }, { datetime: { $regex: `^${date}` } }],
+    }).sort({ startTime: 1, datetime: 1 })
 
-    console.log("✅ Encontradas:", reservations.length);
-
-    // Ajustar os dados para o Frontend (normalizar)
-    // 🔥 CORREÇÃO AQUI: Adicionei (res: any) para o TypeScript não dar erro no build
-    const normalizedData = reservations.map((res: any) => ({
-        ...res.toObject(),
-        _id: res._id.toString(),
-        // Garante que datetime existe para o frontend usar
-        datetime: res.datetime || `${res.date}T${res.startTime}`,
-        // Garante que adults existe
-        adults: res.adults || res.people || 0,
-        children: res.children || 0
-    }));
-
-    return NextResponse.json(normalizedData);
-
-  } catch (error: any) {
-    console.error("❌ ERRO:", error.message);
-    return NextResponse.json({ error: error.message }, { status: 500 });
+    const normalizadas = reservations.map((res: any) => ({
+      ...res.toObject(),
+      _id: res._id.toString(),
+      datetime: res.datetime || `${res.date}T${res.startTime}`,
+      adults: res.adults || res.people || 0,
+      children: res.children || 0,
+      // No check-in só interessa quem já se registou (nome), não os contactos
+      clients: (res.clients ?? []).map((c: any) => ({ firstName: c.firstName, lastName: c.lastName })),
+    }))
+    return NextResponse.json(normalizadas)
+  } catch (error) {
+    console.error('Erro ao buscar reservas do dia:', error)
+    return NextResponse.json({ error: 'Erro ao buscar reservas' }, { status: 500 })
   }
 }

@@ -1,35 +1,34 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getReservations, createReservation, cleanupPastReservations } from '@/lib/reservationService'
+import { getReservations, createReservation, validarReserva } from '@/lib/reservationService'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
 
-// GET - Buscar todas as reservas (com limpeza automática)
+export const dynamic = 'force-dynamic'
+
+// GET - todas as reservas (usadas para gerar o horário no Criar Horários)
 export async function GET() {
+  const { erro } = await exigirQuadrado('criarHorarios')
+  if (erro) return erro
   try {
-    // Primeiro fazemos limpeza dos eventos passados
-    await cleanupPastReservations()
-    
-    // Depois buscamos as reservas atuais
-    const reservations = await getReservations()
-    return NextResponse.json(reservations)
+    return NextResponse.json(await getReservations())
   } catch (error) {
     console.error('Erro ao buscar reservas:', error)
-    return NextResponse.json(
-      { error: 'Erro ao buscar reservas' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Erro ao buscar reservas' }, { status: 500 })
   }
 }
 
-// POST - Criar nova reserva
+// POST - criar reserva (importação do Excel de reservas no Criar Horários)
 export async function POST(request: NextRequest) {
+  const { erro } = await exigirQuadrado('criarHorarios')
+  if (erro) return erro
   try {
-    const reservationData = await request.json()
-    const id = await createReservation(reservationData)
+    const reserva = validarReserva(await request.json().catch(() => null))
+    if (!reserva) {
+      return NextResponse.json({ error: 'Reserva inválida' }, { status: 400 })
+    }
+    const id = await createReservation(reserva)
     return NextResponse.json({ id }, { status: 201 })
   } catch (error) {
     console.error('Erro ao criar reserva:', error)
-    return NextResponse.json(
-      { error: 'Erro ao criar reserva' },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: 'Erro ao criar reserva' }, { status: 500 })
   }
 }

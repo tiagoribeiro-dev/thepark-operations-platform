@@ -20,7 +20,8 @@ export const authOptions: NextAuthOptions = {
         password: { label: "Password", type: "password" }
       },
       async authorize(credentials) {
-        if (!credentials?.name || !credentials.password) {
+        if (typeof credentials?.name !== 'string' || typeof credentials.password !== 'string' ||
+            !credentials.name || !credentials.password) {
           return null
         }
         const employee = await getEmployeeByNameForAuth(credentials.name);

@@ -1,15 +1,15 @@
 // app/api/employees/[id]/route.ts
 import { NextRequest, NextResponse } from 'next/server'
 import { getEmployeeById, updateEmployee, deleteEmployee } from '@/lib/employeeService'
-import { exigirQuadrado, exigirSessao, eAdmin } from '@/lib/permissoesServidor'
+import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { camposFuncionario } from '@/lib/camposFuncionario'
 
-// GET (Buscar um funcionário por ID) - qualquer sessão
+// GET (Buscar um funcionário por ID) - precisa do quadrado Gerir Funcionários
 export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ) {
-  const { erro } = await exigirSessao()
+  const { erro } = await exigirQuadrado('funcionarios')
   if (erro) return erro
   try {
     const employee = await getEmployeeById(params.id)

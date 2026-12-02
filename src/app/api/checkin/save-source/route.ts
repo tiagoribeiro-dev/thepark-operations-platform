@@ -1,32 +1,31 @@
-import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
-import Reservation from '@/models/Reservation';
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Reservation from '@/models/Reservation'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
 
+// POST /api/checkin/save-source -> o staff regista de onde veio o cliente (Check-in Diário).
+// Só para quem tem sessão: o middleware deixa /api/checkin aberto por causa do registo dos clientes.
 export async function POST(req: Request) {
+  const { erro } = await exigirQuadrado('checkin')
+  if (erro) return erro
+
+  const body = await req.json().catch(() => null)
+  const id = body?.id
+  const source = typeof body?.source === 'string' ? body.source.trim().slice(0, 100) : ''
+  const notes = typeof body?.notes === 'string' ? body.notes.trim().slice(0, 1000) : ''
+
+  if (!id || !mongoose.Types.ObjectId.isValid(id) || !source) {
+    return NextResponse.json({ error: 'Dados em falta' }, { status: 400 })
+  }
+
   try {
-    const MONGODB_URI = process.env.MONGODB_URI;
-    if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
-
-    // Conexão robusta
-    if (mongoose.connection.readyState === 0) {
-      await mongoose.connect(MONGODB_URI);
-    }
-
-    const { id, source, notes } = await req.json();
-
-    if (!id || !source) {
-      return NextResponse.json({ error: 'Dados em falta' }, { status: 400 });
-    }
-
-    // Atualiza a reserva com o marketingSource e notas (se existirem)
-    await Reservation.findByIdAndUpdate(id, {
-      marketingSource: source,
-      marketingNotes: notes || "" // Guarda string vazia se undefined
-    });
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.error("Erro ao guardar source:", error);
-    return NextResponse.json({ error: 'Erro ao guardar: ' + error.message }, { status: 500 });
+    await ligarBD()
+    const atualizada = await Reservation.findByIdAndUpdate(id, { marketingSource: source, marketingNotes: notes })
+    if (!atualizada) return NextResponse.json({ error: 'Reserva não encontrada' }, { status: 404 })
+    return NextResponse.json({ success: true })
+  } catch (error) {
+    console.error('Erro ao guardar source:', error)
+    return NextResponse.json({ error: 'Erro ao guardar' }, { status: 500 })
   }
 }

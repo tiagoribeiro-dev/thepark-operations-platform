@@ -1,6 +1,8 @@
     // Ficheiro: app/api/visitas/route.ts
 import { NextResponse } from 'next/server';
 
+export const dynamic = 'force-dynamic'
+
 export async function GET() {
   const NAMESPACE = "thepark_pt_portal_secret"; 
   const KEY = "visitas_total_v3";

@@ -1,18 +1,13 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+import { ligarBD } from '@/lib/ligarBD';
 import Shift from '@/models/Shifts';
 import SwapLog from '@/models/SwapLog';
 import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import clientPromise from '@/lib/mongodb';
+import { ObjectId } from 'mongodb';
+import { normalizarRole } from '@/lib/permissoes';
 
-const MONGODB_URI = process.env.MONGODB_URI;
-
-const connectDB = async () => {
-  if (mongoose.connection.readyState >= 1) return;
-  if (!MONGODB_URI) throw new Error('Define MONGODB_URI no .env');
-  return mongoose.connect(MONGODB_URI);
-};
 
 // Helper: convert "HH:MM" to minutes
 const timeToMin = (time: string) => {
@@ -74,36 +69,46 @@ export async function POST(req: Request) {
     // Determine the slots to swap
     const slotsToSwap: string[] = selectedSlots || (timeSlot ? [timeSlot] : []);
 
-    if (!date || slotsToSwap.length === 0 || !originalEmployee || !newEmployee) {
-      return NextResponse.json({ 
-        error: 'Dados incompletos.' 
+    const SLOT = /^\d{2}:\d{2} - \d{2}:\d{2}$/;
+    if (
+      typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+      !Array.isArray(slotsToSwap) || slotsToSwap.length === 0 || slotsToSwap.length > 48 ||
+      !slotsToSwap.every(s => typeof s === 'string' && SLOT.test(s)) ||
+      typeof originalEmployee !== 'string' || typeof newEmployee !== 'string' || !originalEmployee || !newEmployee
+    ) {
+      return NextResponse.json({
+        error: 'Dados incompletos.'
       }, { status: 400 });
     }
 
     if (originalEmployee === newEmployee) {
-      return NextResponse.json({ 
-        error: 'O funcionário original e o novo são iguais.' 
+      return NextResponse.json({
+        error: 'O funcionário original e o novo são iguais.'
       }, { status: 400 });
     }
 
-    await connectDB();
+    await ligarBD();
 
-    // Authorization check
-    const user = session.user as any;
-    const isAdmin = user.role === 'admin';
+    const user = session.user;
+    const isAdmin = normalizarRole(user.role) === 'admin';
+    const db = (await clientPromise).db('horaios');
 
+    // Quem não é admin só troca os seus próprios turnos
     if (!isAdmin) {
-      const client = await clientPromise;
-      const db = client.db('horaios');
-      const employee = await db.collection('employees').findOne({ 
-        email: user.email 
-      });
+      const employee = ObjectId.isValid(user.id)
+        ? await db.collection('employees').findOne({ _id: new ObjectId(user.id) }, { projection: { code: 1 } })
+        : null;
 
       if (!employee || employee.code !== originalEmployee) {
-        return NextResponse.json({ 
-          error: 'Só pode trocar os seus próprios turnos.' 
+        return NextResponse.json({
+          error: 'Só pode trocar os seus próprios turnos.'
         }, { status: 403 });
       }
+    }
+
+    // O turno só pode passar para um funcionário que existe
+    if (!(await db.collection('employees').findOne({ code: newEmployee }, { projection: { _id: 1 } }))) {
+      return NextResponse.json({ error: 'Funcionário não encontrado.' }, { status: 400 });
     }
 
     // Parse selected slots into minute values
@@ -201,6 +206,6 @@ export async function POST(req: Request) {
     });
   } catch (error) {
     console.error('Erro ao trocar turno:', error);
-    return NextResponse.json({ error: String(error) }, { status: 500 });
+    return NextResponse.json({ error: 'Erro interno' }, { status: 500 });
   }
 }

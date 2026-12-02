@@ -16,12 +16,12 @@ Internal web platform that runs day-to-day staff operations at **The Park VR** (
 
 Next.js 14 (App Router) · TypeScript · MongoDB + Mongoose · NextAuth · Tailwind CSS · SheetJS · Vercel
 
-**Scale:** 16 pages · 31 API routes · ~14k lines of TypeScript
+**Scale:** 14 pages · 27 API routes · ~14k lines of TypeScript
 
 ## Getting started
 
 ```bash
-git clone https://github.com/Kayo04/thepark-operations-platform.git
+git clone https://github.com/tiagoribeiro-dev/thepark-operations-platform.git
 cd thepark-operations-platform
 npm install
 ```

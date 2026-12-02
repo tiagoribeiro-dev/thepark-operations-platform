@@ -2,13 +2,23 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getEmployees, createEmployee } from '@/lib/employeeService'
 import { exigirQuadrado, exigirSessao, eAdmin } from '@/lib/permissoesServidor'
 import { camposFuncionario } from '@/lib/camposFuncionario'
+import { podeVer } from '@/lib/permissoes'
 
-// GET: lista de funcionários (usada no horário, gerir horários, painel de admin, ...) - qualquer sessão
+export const dynamic = 'force-dynamic'
+
+// GET: lista de funcionários (usada no horário, criar horários, painel de admin, funcionários) - qualquer sessão.
+// Quem não gere a equipa (sem Funcionários, Painel de Admin ou Criar Horários) só recebe nome, código e role:
+// emails, telemóveis e indisponibilidades dos colegas ficam de fora.
 export async function GET() {
-  const { erro } = await exigirSessao()
+  const { sessao, erro } = await exigirSessao()
   if (erro) return erro
   try {
     const employees = await getEmployees()
+    const { role, permissions } = sessao.user
+    const geremEquipa = (['funcionarios', 'adminpanel', 'criarHorarios'] as const).some(q => podeVer(role, permissions, q))
+    if (!geremEquipa) {
+      return NextResponse.json(employees.map(e => ({ id: e.id, name: e.name, code: e.code, role: e.role })))
+    }
     return NextResponse.json(employees)
   } catch (error) {
     console.error('❌ GET /api/employees - Erro:', error)

@@ -1,15 +1,15 @@
 import { NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+import { ligarBD } from '@/lib/ligarBD';
+import { exigirSessao } from '@/lib/permissoesServidor';
 import Reservation from '@/models/Reservation';
 
-export async function GET() {
-    try {
-        const MONGODB_URI = process.env.MONGODB_URI;
-        if (!MONGODB_URI) throw new Error('MONGODB_URI not defined');
+export const dynamic = 'force-dynamic'
 
-        if (mongoose.connection.readyState === 0) {
-            await mongoose.connect(MONGODB_URI);
-        }
+export async function GET() {
+    const { erro } = await exigirSessao();
+    if (erro) return erro;
+    try {
+        await ligarBD();
 
         // Agregação para contar fontes de marketing
         const stats = await Reservation.aggregate([
@@ -40,6 +40,6 @@ export async function GET() {
         return NextResponse.json(stats);
     } catch (error: any) {
         console.error("Erro estatisticas marketing:", error);
-        return NextResponse.json({ error: error.message }, { status: 500 });
+        return NextResponse.json({ error: 'Erro ao gerar estatísticas' }, { status: 500 });
     }
 }
