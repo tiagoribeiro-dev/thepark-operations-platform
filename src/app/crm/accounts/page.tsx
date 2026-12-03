@@ -56,7 +56,7 @@ function ListaClientes() {
     (mudar: Record<string, string>) => {
       const p = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
-      router.push(`/crm/clientes${p.toString() ? `?${p}` : ''}`)
+      router.push(`/crm/accounts${p.toString() ? `?${p}` : ''}`)
     },
     [params, router],
   )
@@ -108,7 +108,7 @@ function ListaClientes() {
           </button>
         )}
         <Link
-          href="/crm/clientes/novo"
+          href="/crm/accounts/new"
           className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700"
         >
           <PlusIcon className="h-4 w-4" />
@@ -165,7 +165,7 @@ function ListaClientes() {
               dados.clientes.map(c => (
                 <tr key={c._id} className="hover:bg-gray-50">
                   <td className="px-4 py-2">
-                    <Link href={`/crm/clientes/${c._id}`} className="text-park-700 hover:underline font-medium">
+                    <Link href={`/crm/accounts/${c._id}`} className="text-park-700 hover:underline font-medium">
                       {[c.nome, c.apelido].filter(Boolean).join(' ')}
                     </Link>
                     {c.empresa?.nome && <span className="block text-xs text-gray-500">{c.empresa.nome}</span>}

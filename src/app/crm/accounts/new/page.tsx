@@ -17,14 +17,14 @@ export default function NovoCliente() {
     })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) return { erro: j.error }
-    router.push(`/crm/clientes/${j._id}`)
+    router.push(`/crm/accounts/${j._id}`)
     return {}
   }
 
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-5 max-w-3xl mx-auto">
       <h1 className="text-xl font-bold text-gray-900 mb-5">{t.crm_new_client}</h1>
-      <FormCliente inicial={CLIENTE_VAZIO} aoGuardar={guardar} aoCancelar={() => router.push('/crm/clientes')} />
+      <FormCliente inicial={CLIENTE_VAZIO} aoGuardar={guardar} aoCancelar={() => router.push('/crm/accounts')} />
     </div>
   )
 }

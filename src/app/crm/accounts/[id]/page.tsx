@@ -69,7 +69,7 @@ export default function DetalheCliente() {
   const apagar = async () => {
     if (!confirm(t.crm_delete_confirm)) return
     const r = await fetch(`/api/crm/clientes/${id}`, { method: 'DELETE' })
-    if (r.ok) router.push('/crm/clientes')
+    if (r.ok) router.push('/crm/accounts')
     else alert(t.crm_error)
   }
 
@@ -78,7 +78,7 @@ export default function DetalheCliente() {
     return (
       <div className="text-center py-12">
         <p className="text-gray-600">{erroTexto}</p>
-        <Link href="/crm/clientes" className="text-park-700 hover:underline text-sm">{t.crm_nav_clients}</Link>
+        <Link href="/crm/accounts" className="text-park-700 hover:underline text-sm">{t.crm_nav_clients}</Link>
       </div>
     )
 

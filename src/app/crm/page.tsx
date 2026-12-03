@@ -34,7 +34,7 @@ export default function CrmInicio() {
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {cartoes.map(c => (
-          <Link key={c.titulo} href="/crm/clientes" className="bg-white rounded-lg border border-gray-200 p-5 hover:border-park-400">
+          <Link key={c.titulo} href="/crm/accounts" className="bg-white rounded-lg border border-gray-200 p-5 hover:border-park-400">
             <p className="text-sm text-gray-500">{c.titulo}</p>
             <p className="text-3xl font-bold text-gray-900 mt-1">{c.valor ?? '—'}</p>
           </Link>

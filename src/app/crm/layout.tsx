@@ -13,12 +13,12 @@ type Chave = keyof (typeof translations)['pt']
 // Separadores do CRM (como no Salesforce). Os que ainda não existem aparecem como "Em breve".
 const SEPARADORES: { href: string; titulo: Chave; pronto: boolean }[] = [
   { href: '/crm', titulo: 'crm_nav_home', pronto: true },
-  { href: '/crm/clientes', titulo: 'crm_nav_clients', pronto: true },
-  { href: '/crm/pedidos', titulo: 'crm_nav_enquiries', pronto: false },
-  { href: '/crm/reservas', titulo: 'crm_nav_bookings', pronto: false },
-  { href: '/crm/codigos', titulo: 'crm_nav_promos', pronto: false },
+  { href: '/crm/accounts', titulo: 'crm_nav_clients', pronto: true },
+  { href: '/crm/enquiries', titulo: 'crm_nav_enquiries', pronto: false },
+  { href: '/crm/bookings', titulo: 'crm_nav_bookings', pronto: false },
+  { href: '/crm/promotional-codes', titulo: 'crm_nav_promos', pronto: false },
   { href: '/crm/waivers', titulo: 'crm_nav_waivers', pronto: false },
-  { href: '/crm/relatorios', titulo: 'crm_nav_reports', pronto: false },
+  { href: '/crm/reports', titulo: 'crm_nav_reports', pronto: false },
   { href: '/crm/dashboards', titulo: 'crm_nav_dashboards', pronto: false },
 ]
 
@@ -34,7 +34,7 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
   const pesquisar = (e: FormEvent) => {
     e.preventDefault()
     const q = pesquisa.trim()
-    router.push(q ? `/crm/clientes?q=${encodeURIComponent(q)}` : '/crm/clientes')
+    router.push(q ? `/crm/accounts?q=${encodeURIComponent(q)}` : '/crm/accounts')
   }
 
   return (
