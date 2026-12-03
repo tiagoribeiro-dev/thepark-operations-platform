@@ -1,0 +1,54 @@
+import { Schema, model, models, type InferSchemaType } from 'mongoose'
+
+// Cliente do CRM: pessoa (B2C) ou empresa (B2B). Um registo por pessoa, identificada pelo email.
+// Substitui as "Accounts/Contacts" do Salesforce e junta os clientes que fazem check-in.
+
+export const TIPOS_CLIENTE = ['B2C', 'B2B'] as const
+export const ORIGENS_CLIENTE = ['manual', 'checkin', 'website', 'importacao'] as const
+
+const EmpresaSchema = new Schema(
+  {
+    nome: { type: String, trim: true, maxlength: 200 },
+    nif: { type: String, trim: true, maxlength: 30 },
+    email: { type: String, trim: true, lowercase: true, maxlength: 200 },
+    morada: { type: String, trim: true, maxlength: 300 },
+    cidade: { type: String, trim: true, maxlength: 80 },
+    codigoPostal: { type: String, trim: true, maxlength: 20 },
+  },
+  { _id: false },
+)
+
+const ClienteSchema = new Schema(
+  {
+    tipo: { type: String, enum: TIPOS_CLIENTE, default: 'B2C' },
+    nome: { type: String, required: true, trim: true, maxlength: 80 },
+    apelido: { type: String, trim: true, maxlength: 80, default: '' },
+    // Único quando existe (há clientes só com telefone)
+    email: { type: String, trim: true, lowercase: true, maxlength: 200 },
+    telefone: { type: String, trim: true, maxlength: 30, default: '' },
+    dataNascimento: { type: String, default: '' }, // AAAA-MM-DD
+    cidade: { type: String, trim: true, maxlength: 80, default: '' },
+    idioma: { type: String, enum: ['pt', 'en', 'es', 'fr', 'nl'], default: 'pt' },
+    aceitaMarketing: { type: Boolean, default: false },
+    empresa: { type: EmpresaSchema, default: undefined },
+    origem: { type: String, enum: ORIGENS_CLIENTE, default: 'manual' },
+    notas: { type: String, maxlength: 5000, default: '' },
+    ultimaVisita: { type: Date },
+    criadoPor: { id: String, nome: String },
+  },
+  { timestamps: true, collection: 'crm_clientes' },
+)
+
+ClienteSchema.index(
+  { email: 1 },
+  { unique: true, partialFilterExpression: { email: { $type: 'string', $gt: '' } } },
+)
+ClienteSchema.index({ createdAt: -1 })
+ClienteSchema.index({ nome: 1, apelido: 1 })
+ClienteSchema.index({ telefone: 1 })
+ClienteSchema.index({ 'empresa.nome': 1 })
+
+export type ClienteDoc = InferSchemaType<typeof ClienteSchema> & { _id: unknown }
+
+const Cliente = models.Cliente || model('Cliente', ClienteSchema)
+export default Cliente

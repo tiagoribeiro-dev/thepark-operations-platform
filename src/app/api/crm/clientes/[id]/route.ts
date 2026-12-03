@@ -1,0 +1,98 @@
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Cliente from '@/models/crm/Cliente'
+import Historico from '@/models/crm/Historico'
+import Reservation from '@/models/Reservation'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { validarCliente } from '@/lib/crm/clientes'
+import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
+
+export const dynamic = 'force-dynamic'
+
+type Ctx = { params: { id: string } }
+const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
+
+// GET -> cliente + histórico + visitas (check-ins com o mesmo email)
+export async function GET(_req: Request, { params }: Ctx) {
+  const { erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+
+  try {
+    await ligarBD()
+    const cliente: any = await Cliente.findById(params.id).lean()
+    if (!cliente) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+
+    const [historico, reservas] = await Promise.all([
+      Historico.find({ entidade: 'cliente', entidadeId: params.id }).sort({ createdAt: -1 }).limit(100).lean(),
+      cliente.email
+        ? Reservation.find({ 'clients.email': cliente.email })
+            .select('eventType date datetime')
+            .sort({ date: -1, datetime: -1 })
+            .limit(100)
+            .lean()
+        : [],
+    ])
+    const visitas = (reservas as any[]).map(r => ({
+      _id: String(r._id),
+      data: r.date || (r.datetime ? String(r.datetime).split('T')[0] : ''),
+      tipo: r.eventType ?? '',
+    }))
+    return NextResponse.json({ cliente, historico, visitas })
+  } catch (e) {
+    console.error('Erro ao ler cliente CRM:', e)
+    return NextResponse.json({ error: 'Erro ao ler cliente' }, { status: 500 })
+  }
+}
+
+// PATCH -> editar (substitui os campos editáveis)
+export async function PATCH(req: Request, { params }: Ctx) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+
+  const v = validarCliente(await req.json().catch(() => null))
+  if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
+  const dados = v.dados
+
+  try {
+    await ligarBD()
+    const antes: any = await Cliente.findById(params.id).lean()
+    if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+
+    const novo: Record<string, unknown> = { ...dados }
+    const unset: Record<string, 1> = {}
+    if (!dados.email) { delete novo.email; unset.email = 1 }
+    if (!dados.empresa) { delete novo.empresa; unset.empresa = 1 }
+    await Cliente.updateOne({ _id: params.id }, { $set: novo, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { runValidators: true })
+
+    const campos = Object.keys(dados).concat('email', 'empresa')
+    const pick = (o: any) => Object.fromEntries(campos.map(k => [k, o?.[k]]))
+    await registarHistorico('cliente', params.id, 'alterado', quem(sessao), diferencas(pick(antes), pick(dados)))
+    return NextResponse.json({ ok: true })
+  } catch (e: any) {
+    if (e?.code === 11000) return NextResponse.json({ error: 'email_existe' }, { status: 409 })
+    console.error('Erro ao editar cliente CRM:', e)
+    return NextResponse.json({ error: 'Erro ao editar cliente' }, { status: 500 })
+  }
+}
+
+// DELETE -> só admin
+export async function DELETE(_req: Request, { params }: Ctx) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
+  if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+
+  try {
+    await ligarBD()
+    const r = await Cliente.deleteOne({ _id: params.id })
+    if (!r.deletedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    await registarHistorico('cliente', params.id, 'apagado', quem(sessao))
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Erro ao apagar cliente CRM:', e)
+    return NextResponse.json({ error: 'Erro ao apagar cliente' }, { status: 500 })
+  }
+}

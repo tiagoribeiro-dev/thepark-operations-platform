@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Reservation from '@/models/Reservation'
+import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 
 // POST /api/checkin/save-client -> o cliente regista-se pelo QR code.
@@ -42,6 +43,23 @@ export async function POST(req: Request) {
     )
     if (!atualizada) {
       return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 })
+    }
+    // Também fica no CRM (um cliente por email). Se já existir, só atualiza a última visita.
+    try {
+      await Cliente.updateOne(
+        { email: cliente.email },
+        {
+          $setOnInsert: {
+            nome: cliente.firstName, apelido: cliente.lastName, email: cliente.email, telefone: cliente.phone,
+            dataNascimento: cliente.dob, cidade: cliente.city, tipo: 'B2C', origem: 'checkin',
+            criadoPor: { id: '', nome: 'Check-in' },
+          },
+          $max: { ultimaVisita: cliente.checkInTime },
+        },
+        { upsert: true },
+      )
+    } catch (e) {
+      console.error('Erro ao guardar cliente no CRM:', e) // o check-in já ficou guardado
     }
     return NextResponse.json({ success: true })
   } catch (error) {
