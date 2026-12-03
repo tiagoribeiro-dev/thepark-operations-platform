@@ -1,0 +1,81 @@
+import { NextResponse } from 'next/server'
+import Enquiry, { FASES, FASES_FECHADAS } from '@/models/crm/Enquiry'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { escaparRegex } from '@/lib/crm/clientes'
+import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
+import { proximoNumero } from '@/lib/crm/numeracao'
+import { registarHistorico, quem } from '@/lib/crm/historico'
+
+export const dynamic = 'force-dynamic'
+
+const POR_PAGINA = 25
+
+// GET /api/crm/enquiries?q=&fase=&vista=abertas|todas|minhas|atrasadas&pagina=1
+export async function GET(req: Request) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+
+  const p = new URL(req.url).searchParams
+  const q = (p.get('q') ?? '').trim().slice(0, 100)
+  const fase = p.get('fase') ?? ''
+  const vista = p.get('vista') ?? 'abertas'
+  const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
+
+  const filtro: Record<string, any> = {}
+  if ((FASES as readonly string[]).includes(fase)) filtro.fase = fase
+  else if (vista !== 'todas') filtro.fase = { $nin: FASES_FECHADAS }
+  if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
+  if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
+  if (q) {
+    filtro.$and = q.split(/\s+/).map(s => {
+      const r = new RegExp(escaparRegex(s), 'i')
+      return { $or: [{ numero: r }, { titulo: r }, { nome: r }, { apelido: r }, { email: r }, { telefone: r }, { empresa: r }] }
+    })
+  }
+
+  try {
+    await ligarBD()
+    const [enquiries, total] = await Promise.all([
+      Enquiry.find(filtro)
+        .sort({ createdAt: -1 })
+        .skip((pagina - 1) * POR_PAGINA)
+        .limit(POR_PAGINA)
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel dataLimite origem createdAt')
+        .lean(),
+      Enquiry.countDocuments(filtro),
+    ])
+    return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
+  } catch (e) {
+    console.error('Erro ao listar enquiries:', e)
+    return NextResponse.json({ error: 'Erro ao listar' }, { status: 500 })
+  }
+}
+
+// POST -> nova enquiry (manual)
+export async function POST(req: Request) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  const v = validarEnquiry(await req.json().catch(() => null))
+  if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
+  const d = v.dados
+
+  try {
+    await ligarBD()
+    const autor = quem(sessao)
+    const enquiry = await Enquiry.create({
+      ...d,
+      numero: await proximoNumero('ENQ', 6),
+      titulo: tituloEnquiry(d),
+      cliente: await ligarCliente(d, 'manual', autor),
+      dataPrimeiroContacto: d.dataPrimeiroContacto || new Date().toISOString().slice(0, 10),
+      responsavel: autor,
+      criadoPor: autor,
+    })
+    await registarHistorico('enquiry', String(enquiry._id), 'criado', autor)
+    return NextResponse.json({ _id: String(enquiry._id) }, { status: 201 })
+  } catch (e) {
+    console.error('Erro ao criar enquiry:', e)
+    return NextResponse.json({ error: 'Erro ao criar' }, { status: 500 })
+  }
+}
