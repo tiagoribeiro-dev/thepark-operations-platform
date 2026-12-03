@@ -1,0 +1,138 @@
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Booking, { ESTADOS_BOOKING } from '@/models/crm/Booking'
+import Enquiry from '@/models/crm/Enquiry'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { escaparRegex } from '@/lib/crm/clientes'
+import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
+import { ligarCliente } from '@/lib/crm/enquiries'
+import { proximoNumero } from '@/lib/crm/numeracao'
+import { registarHistorico, quem } from '@/lib/crm/historico'
+
+export const dynamic = 'force-dynamic'
+
+const POR_PAGINA = 50
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+
+// GET /api/crm/bookings?de=AAAA-MM-DD&ate=AAAA-MM-DD&estado=&q=&pagina=
+export async function GET(req: Request) {
+  const { erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  const p = new URL(req.url).searchParams
+  const de = p.get('de') ?? ''
+  const ate = p.get('ate') ?? ''
+  const estado = p.get('estado') ?? ''
+  const q = (p.get('q') ?? '').trim().slice(0, 100)
+  const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
+
+  const filtro: Record<string, any> = {}
+  if (DATA.test(de) || DATA.test(ate)) {
+    filtro.data = {}
+    if (DATA.test(de)) filtro.data.$gte = de
+    if (DATA.test(ate)) filtro.data.$lte = ate
+  }
+  if ((ESTADOS_BOOKING as readonly string[]).includes(estado)) filtro.estado = estado
+  if (q) {
+    filtro.$and = q.split(/\s+/).map(s => {
+      const r = new RegExp(escaparRegex(s), 'i')
+      return { $or: [{ numero: r }, { nomeCliente: r }, { emailCliente: r }, { telefoneCliente: r }, { descricao: r }, { 'empresa.nome': r }] }
+    })
+  }
+
+  try {
+    await ligarBD()
+    const [bookings, total] = await Promise.all([
+      Booking.find(filtro)
+        .sort({ data: 1, hora: 1 })
+        .skip((pagina - 1) * POR_PAGINA)
+        .limit(POR_PAGINA)
+        .select('numero estado tipo data hora horas pessoas descricao nomeCliente origem linhas descontoCentimos pagamentos')
+        .lean(),
+      Booking.countDocuments(filtro),
+    ])
+    const lista = bookings.map((b: any) => {
+      const { linhas, pagamentos, descontoCentimos, ...resto } = b
+      const t = totais({ linhas, pagamentos, descontoCentimos })
+      return { ...resto, total: t.bruto, emFalta: t.emFalta }
+    })
+    return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
+  } catch (e) {
+    console.error('Erro ao listar bookings:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}
+
+// POST -> nova Booking. Com { enquiryId } é o "Make Booking": copia os dados da Enquiry e passa-a a Booked.
+export async function POST(req: Request) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  const corpo = await req.json().catch(() => null)
+  if (!corpo || typeof corpo !== 'object') return NextResponse.json({ error: 'invalido' }, { status: 400 })
+
+  try {
+    await ligarBD()
+    const autor = quem(sessao)
+
+    let enquiry: any = null
+    if (corpo.enquiryId) {
+      if (!mongoose.Types.ObjectId.isValid(corpo.enquiryId)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+      enquiry = await Enquiry.findById(corpo.enquiryId).lean()
+      if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+      if (enquiry.booking) return NextResponse.json({ _id: String(enquiry.booking), jaExistia: true })
+    }
+
+    // Dados da Enquiry como base; o que vier no corpo sobrepõe-se
+    const base = enquiry
+      ? {
+          tipo: ['kids_party', 'adult_party', 'teambuilding', 'school', 'experience', 'room_rental'].includes(enquiry.tipoEvento) ? enquiry.tipoEvento : 'other',
+          origem: 'enquiry',
+          data: enquiry.dataPretendida,
+          hora: enquiry.horaPretendida,
+          pessoas: enquiry.pessoas,
+          descricao: enquiry.pacote,
+          nomeCliente: [enquiry.nome, enquiry.apelido].filter(Boolean).join(' '),
+          emailCliente: enquiry.email,
+          telefoneCliente: enquiry.telefone,
+          tipoCliente: enquiry.tipoCliente,
+          codigoPromocional: enquiry.voucher,
+          empresa: { nome: enquiry.empresa },
+          notas: enquiry.notas,
+        }
+      : {}
+    const v = validarBooking({ ...base, ...corpo })
+    if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
+    const d = v.dados
+
+    const [nome, ...resto] = d.nomeCliente.split(/\s+/)
+    const cliente = enquiry?.cliente ?? (await ligarCliente(
+      { nome, apelido: resto.join(' '), email: d.emailCliente, telefone: d.telefoneCliente, idioma: 'pt', tipoCliente: d.tipoCliente as 'B2C' | 'B2B', empresa: d.empresa.nome },
+      'manual',
+      autor,
+    ))
+
+    const booking = await Booking.create({
+      ...d,
+      numero: await proximoNumero('BKN', 10),
+      cliente,
+      enquiry: enquiry?._id,
+      responsavel: autor,
+      criadoPor: autor,
+    })
+    const reserva = await sincronizarReserva(booking.toObject())
+    if (reserva) await Booking.updateOne({ _id: booking._id }, { $set: { reservaOperacional: reserva } })
+    await registarHistorico('booking', String(booking._id), 'criado', autor)
+
+    if (enquiry) {
+      await Enquiry.updateOne({ _id: enquiry._id }, { $set: { booking: booking._id, fase: 'booked' } })
+      await registarHistorico('enquiry', String(enquiry._id), 'alterado', autor, [
+        { campo: 'fase', de: enquiry.fase, para: 'booked' },
+        { campo: 'booking', de: null, para: booking.numero },
+      ])
+    }
+    return NextResponse.json({ _id: String(booking._id) }, { status: 201 })
+  } catch (e) {
+    console.error('Erro ao criar booking:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}

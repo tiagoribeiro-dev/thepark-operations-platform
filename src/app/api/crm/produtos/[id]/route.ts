@@ -1,0 +1,26 @@
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Produto from '@/models/crm/Produto'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { validarProduto } from '@/lib/crm/produtos'
+
+export const dynamic = 'force-dynamic'
+
+// PATCH -> editar. (Não há DELETE: um produto que já esteve em reservas desativa-se, não se apaga.)
+export async function PATCH(req: Request, { params }: { params: { id: string } }) {
+  const { erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+  const p = validarProduto(await req.json().catch(() => null))
+  if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
+  try {
+    await ligarBD()
+    const r = await Produto.updateOne({ _id: params.id }, { $set: p })
+    if (!r.matchedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Erro ao editar produto:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}

@@ -1,0 +1,94 @@
+import { Schema, model, models } from 'mongoose'
+
+// Booking = reserva (como o Bnow__Booking__c do Salesforce/BookNow). Valores em cêntimos.
+export const ESTADOS_BOOKING = ['provisional', 'booked', 'completed', 'no_show', 'cancelled'] as const
+export const TIPOS_BOOKING = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'school', 'room_rental', 'other'] as const
+export const ORIGENS_BOOKING = ['website', 'phone', 'email', 'walk_in', 'enquiry', 'other'] as const
+export const METODOS_PAGAMENTO = ['cash', 'card', 'mbway', 'transfer', 'stripe', 'voucher', 'other'] as const
+
+const LinhaSchema = new Schema(
+  {
+    produto: { type: Schema.Types.ObjectId, ref: 'Produto' },
+    nome: { type: String, required: true, maxlength: 150 },
+    quantidade: { type: Number, required: true, min: 1, max: 10000 },
+    precoCentimos: { type: Number, required: true, min: 0 }, // unitário, com IVA
+    taxaIva: { type: Number, required: true, min: 0, max: 100 },
+    hora: { type: String, default: '' },
+  },
+  { _id: true },
+)
+
+const PagamentoSchema = new Schema(
+  {
+    valorCentimos: { type: Number, required: true }, // negativo = reembolso
+    metodo: { type: String, enum: METODOS_PAGAMENTO, required: true },
+    data: { type: Date, default: Date.now },
+    nota: { type: String, maxlength: 300, default: '' },
+    utilizador: { id: String, nome: String },
+  },
+  { _id: true },
+)
+
+const BookingSchema = new Schema(
+  {
+    numero: { type: String, required: true, unique: true }, // BKN-0000000001
+    estado: { type: String, enum: ESTADOS_BOOKING, default: 'booked' },
+    tipo: { type: String, enum: TIPOS_BOOKING, default: 'experience' },
+    origem: { type: String, enum: ORIGENS_BOOKING, default: 'other' },
+    data: { type: String, required: true }, // AAAA-MM-DD
+    hora: { type: String, required: true }, // HH:MM
+    horas: { type: Number, min: 0, max: 24, default: 1 }, // Number of Hours
+    pessoas: { type: Number, min: 0, max: 10000, default: 0 },
+    descricao: { type: String, maxlength: 500, default: '' }, // ex. "2x Mission Planet X"
+
+    cliente: { type: Schema.Types.ObjectId, ref: 'Cliente' },
+    nomeCliente: { type: String, maxlength: 160, default: '' },
+    emailCliente: { type: String, lowercase: true, maxlength: 200, default: '' },
+    telefoneCliente: { type: String, maxlength: 30, default: '' },
+    tipoCliente: { type: String, enum: ['B2C', 'B2B'], default: 'B2C' },
+    enquiry: { type: Schema.Types.ObjectId, ref: 'Enquiry' },
+    codigoPromocional: { type: String, maxlength: 50, default: '' },
+
+    linhas: { type: [LinhaSchema], default: [] }, // Booking Products
+    descontoCentimos: { type: Number, min: 0, default: 0 },
+    pagamentos: { type: [PagamentoSchema], default: [] },
+
+    // Birthday Party
+    festa: {
+      aniversariante: { type: String, maxlength: 100, default: '' },
+      idade: { type: Number, min: 0, max: 150 },
+      horaChegada: { type: String, default: '' },
+      comida: { type: String, maxlength: 1000, default: '' },
+      dietas: { type: String, maxlength: 1000, default: '' },
+      extras: { type: String, maxlength: 1000, default: '' },
+    },
+    // Organisation Booking
+    empresa: {
+      nome: { type: String, maxlength: 200, default: '' },
+      email: { type: String, maxlength: 200, default: '' },
+      morada: { type: String, maxlength: 300, default: '' },
+      cidade: { type: String, maxlength: 80, default: '' },
+      codigoPostal: { type: String, maxlength: 20, default: '' },
+      nif: { type: String, maxlength: 30, default: '' },
+      po: { type: String, maxlength: 50, default: '' },
+    },
+
+    notas: { type: String, maxlength: 5000, default: '' },
+    motivoCancelamento: { type: String, maxlength: 500, default: '' },
+    dataCancelamento: { type: Date },
+    responsavel: { id: String, nome: String },
+    criadoPor: { id: String, nome: String },
+    reservaOperacional: { type: Schema.Types.ObjectId }, // cópia em "reservations" (check-in e horários)
+    referenciaExterna: { type: String }, // ex. encomenda do WooCommerce
+  },
+  { timestamps: true, collection: 'crm_bookings' },
+)
+
+BookingSchema.index({ data: 1, hora: 1 })
+BookingSchema.index({ estado: 1, data: 1 })
+BookingSchema.index({ cliente: 1 })
+BookingSchema.index({ enquiry: 1 })
+BookingSchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
+
+const Booking = models.Booking || model('Booking', BookingSchema)
+export default Booking

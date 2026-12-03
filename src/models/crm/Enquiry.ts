@@ -65,6 +65,8 @@ const EnquirySchema = new Schema(
     giftcard: { type: String, maxlength: 100, default: '' },
     voucher: { type: String, maxlength: 100, default: '' },
 
+    booking: { type: Schema.Types.ObjectId, ref: 'Booking' }, // reserva criada com "Make Booking"
+
     // Ex. "fluentform-4-123": evita duplicar se o site enviar o mesmo formulário duas vezes
     referenciaExterna: { type: String },
 
