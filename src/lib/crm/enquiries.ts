@@ -71,7 +71,7 @@ export function tituloEnquiry(d: Pick<DadosEnquiry, 'tipoEvento' | 'dataPretendi
 /** Encontra o cliente (Account) pelo email, ou cria-o. Devolve o _id ou undefined (sem email). */
 export async function ligarCliente(
   d: Pick<DadosEnquiry, 'nome' | 'apelido' | 'email' | 'telefone' | 'idioma' | 'tipoCliente' | 'empresa'>,
-  origem: 'manual' | 'website',
+  origem: 'manual' | 'website' | 'importacao',
   criadoPor: { id: string; nome: string },
 ) {
   if (!d.email) return undefined

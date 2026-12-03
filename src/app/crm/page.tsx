@@ -3,6 +3,9 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
+import { useSession } from 'next-auth/react'
+import { ArrowUpTrayIcon } from '@heroicons/react/24/outline'
+import { normalizarRole } from '@/lib/permissoes'
 
 type Resumo = { clientes: number; novos30: number; b2b: number; marketing: number }
 
@@ -10,6 +13,8 @@ export default function CrmInicio() {
   const { language } = useLanguage()
   const t = translations[language]
   const [resumo, setResumo] = useState<Resumo | null>(null)
+  const { data: session } = useSession()
+  const isAdmin = normalizarRole(session?.user?.role) === 'admin'
 
   useEffect(() => {
     fetch('/api/crm/resumo')
@@ -28,8 +33,18 @@ export default function CrmInicio() {
   return (
     <div className="space-y-6">
       <div className="bg-white rounded-lg border border-gray-200 p-5">
-        <h1 className="text-2xl font-bold text-gray-900">{t.crm_home_title}</h1>
-        <p className="text-gray-500 mt-1">{t.crm_home_desc}</p>
+        <div className="flex flex-wrap items-start gap-3">
+          <div className="mr-auto">
+            <h1 className="text-2xl font-bold text-gray-900">{t.crm_home_title}</h1>
+            <p className="text-gray-500 mt-1">{t.crm_home_desc}</p>
+          </div>
+          {isAdmin && (
+            <Link href="/crm/import" className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
+              <ArrowUpTrayIcon className="h-4 w-4" />
+              Data Import
+            </Link>
+          )}
+        </div>
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
