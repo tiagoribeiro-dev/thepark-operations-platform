@@ -20,6 +20,7 @@ import {
   CurrencyEuroIcon,
   ShieldCheckIcon,
   WrenchScrewdriverIcon,
+  PresentationChartLineIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -47,11 +48,12 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
   clientes: { icon: CircleStackIcon, title: 'database', desc: 'database_desc' },
   horas: { icon: BanknotesIcon, title: 'hm_card', desc: 'hm_card_desc' },
   criarHorarios: { icon: PlusCircleIcon, title: 'create_schedules', desc: 'create_schedules_desc' },
+  crm: { icon: PresentationChartLineIcon, title: 'crm_card', desc: 'crm_card_desc' },
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 
 // Admins: 3 secções grandes, cada uma com os seus botões
-type Secao = 'rh' | 'financeira' | 'administracao'
+type Secao = 'rh' | 'comercial' | 'financeira' | 'administracao'
 const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[] }[] = [
   {
     id: 'rh',
@@ -59,6 +61,13 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
     title: 'sec_rh',
     desc: 'sec_rh_desc',
     cartoes: GRUPOS.rh.map(cartao),
+  },
+  {
+    id: 'comercial',
+    icon: PresentationChartLineIcon,
+    title: 'sec_comercial',
+    desc: 'sec_comercial_desc',
+    cartoes: GRUPOS.comercial.map(cartao),
   },
   { id: 'financeira', icon: CurrencyEuroIcon, title: 'sec_finance', desc: 'sec_finance_desc', cartoes: [] }, // em construção
   {
@@ -166,7 +175,7 @@ export default function PortalPage() {
             // ---------- Admins: os 3 botões grandes ----------
             <>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 sm:mb-8 border-b border-park-100 pb-4">{t.quick_actions}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                 {SECOES.map(({ id, icon: Icon, title, desc, cartoes }) => {
                   const emConstrucao = cartoes.length === 0
                   return (
