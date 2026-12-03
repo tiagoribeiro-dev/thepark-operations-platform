@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, ListBulletIcon, CubeIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, CalendarDaysIcon, ListBulletIcon, CubeIcon, PlusIcon, BoltIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import { useTextosBooking } from './textos'
 
@@ -29,6 +29,13 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <p className="text-lg font-bold tracking-tight">Bookings</p>
               <p className="text-xs text-white/70 hidden sm:block">The Park Porto</p>
             </div>
+            <Link
+              href="/bookings/walk-in"
+              className="flex items-center gap-1.5 bg-amber-300 text-park-950 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full shadow hover:bg-amber-200"
+            >
+              <BoltIcon className="h-4 w-4" />
+              {t.walkin}
+            </Link>
             <Link
               href="/bookings/new"
               className="flex items-center gap-1.5 bg-white text-park-700 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full shadow hover:bg-park-50"
