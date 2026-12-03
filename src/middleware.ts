@@ -12,7 +12,9 @@ export async function middleware(req: NextRequest) {
 
   const isLoginPage = pathname === '/'
   // Rotas públicas (checkin)
-  const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin')
+  // /api/integracoes: chamadas do site WordPress, protegidas por chave secreta (não por sessão)
+  const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin') ||
+    pathname.startsWith('/api/integracoes/')
 
   // --- REGRAS ---
 

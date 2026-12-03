@@ -65,6 +65,9 @@ const EnquirySchema = new Schema(
     giftcard: { type: String, maxlength: 100, default: '' },
     voucher: { type: String, maxlength: 100, default: '' },
 
+    // Ex. "fluentform-4-123": evita duplicar se o site enviar o mesmo formulário duas vezes
+    referenciaExterna: { type: String },
+
     criadoPor: { id: String, nome: String },
   },
   { timestamps: true, collection: 'crm_enquiries' },
@@ -74,6 +77,7 @@ EnquirySchema.index({ createdAt: -1 })
 EnquirySchema.index({ fase: 1, createdAt: -1 })
 EnquirySchema.index({ cliente: 1 })
 EnquirySchema.index({ email: 1 })
+EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 
 const Enquiry = models.Enquiry || model('Enquiry', EnquirySchema)
 export default Enquiry
