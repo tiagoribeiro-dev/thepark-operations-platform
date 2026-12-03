@@ -20,6 +20,7 @@ const SEPARADORES: { href: string; titulo: Chave; pronto: boolean }[] = [
   { href: '/crm/waivers', titulo: 'crm_nav_waivers', pronto: false },
   { href: '/crm/reports', titulo: 'crm_nav_reports', pronto: false },
   { href: '/crm/dashboards', titulo: 'crm_nav_dashboards', pronto: false },
+  { href: '/crm/email-templates', titulo: 'crm_nav_templates', pronto: true },
 ]
 
 export default function CrmLayout({ children }: { children: React.ReactNode }) {

@@ -6,6 +6,7 @@ import { useSession } from 'next-auth/react'
 import { CheckIcon, PhoneIcon, ClipboardDocumentListIcon, PencilSquareIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import { normalizarRole } from '@/lib/permissoes'
 import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
+import PainelEmails from './PainelEmails'
 import { useTextosEnquiry, ORDEM_FASES, corFase, estaAtrasada, dataPT, hoje, type TextosEnquiry } from '../textos'
 
 type Atividade = { _id: string; tipo: string; assunto: string; descricao?: string; dataLimite?: string; concluida: boolean; utilizador?: { nome?: string }; createdAt: string }
@@ -210,8 +211,9 @@ export default function DetalheEnquiry() {
       {aviso && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{aviso}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Detalhes */}
-        <section className="lg:col-span-2 bg-white rounded-lg border border-gray-200 p-5">
+        {/* Detalhes + emails */}
+        <div className="lg:col-span-2 space-y-4">
+        <section className="bg-white rounded-lg border border-gray-200 p-5">
           {aEditar ? (
             <FormEnquiry inicial={paraValores(e)} aoGuardar={guardarEdicao} aoCancelar={() => setAEditar(false)} />
           ) : (
@@ -287,6 +289,8 @@ export default function DetalheEnquiry() {
             </div>
           )}
         </section>
+        <PainelEmails enquiryId={id} enquiry={e} aoEnviar={carregar} />
+        </div>
 
         <div className="space-y-4">
           <PainelAtividade id={id} atividades={atividades} aoMudar={carregar} />
