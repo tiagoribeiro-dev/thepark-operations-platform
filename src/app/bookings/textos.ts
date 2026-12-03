@@ -2,6 +2,9 @@
 import { useLanguage } from '@/context/LanguageContext'
 
 const pt = {
+  nav_diario: 'Diário', nav_lista: 'Lista', hoje: 'Hoje', st_bookings: 'Reservas', st_pessoas: 'Pessoas', st_faturacao: 'Faturação',
+  st_receber: 'Por receber', sem_dia: 'Sem reservas neste dia.', pago_tudo: 'Pago', falta: 'Falta {v}', agora: 'Agora',
+  canceladas: 'Canceladas / No show', pessoas_n: '{n} pessoas', ate: 'até', semana: 'Semana', idade_anos: '{n} anos',
   titulo: 'Bookings', nova: 'New Booking', itens: '{n} items',
   vista_hoje: 'Hoje', vista_proximas: 'Próximos 30 dias', vista_passadas: 'Passadas', vista_todas: 'Todas',
   todos_estados: 'Todos os estados', pesquisar: 'Pesquisar bookings...', vazio: 'Não há bookings nesta vista.',
@@ -49,6 +52,9 @@ const pt = {
 
 const en: typeof pt = {
   ...pt,
+  nav_diario: 'Diary', nav_lista: 'List', hoje: 'Today', st_bookings: 'Bookings', st_pessoas: 'People', st_faturacao: 'Revenue',
+  st_receber: 'To collect', sem_dia: 'No bookings on this day.', pago_tudo: 'Paid', falta: '{v} due', agora: 'Now',
+  canceladas: 'Cancelled / No show', pessoas_n: '{n} people', ate: 'until', semana: 'Week', idade_anos: '{n} years old',
   vista_hoje: 'Today', vista_proximas: 'Next 30 days', vista_passadas: 'Past', vista_todas: 'All',
   todos_estados: 'All statuses', pesquisar: 'Search bookings...', vazio: 'No bookings in this view.',
   nomeCliente: 'Customer Name', telefoneCliente: 'Phone', motivoCancelamento: 'Cancellation reason', checkins: 'Check-ins done',
@@ -96,4 +102,23 @@ export const somarDias = (iso: string, dias: number) => {
   const d = new Date(`${iso}T12:00:00`)
   d.setDate(d.getDate() + dias)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Fim da booking: hora + nº de horas */
+export function horaFim(hora: string, horas?: number) {
+  if (!/^\d{2}:\d{2}$/.test(hora)) return ''
+  const [h, m] = hora.split(':').map(Number)
+  const t = (h * 60 + m + Math.round((horas || 1) * 60)) % 1440
+  return `${String(Math.floor(t / 60)).padStart(2, '0')}:${String(t % 60).padStart(2, '0')}`
+}
+
+/** Cor e fundo de cada tipo de booking (faixa lateral e ícone) */
+export const COR_TIPO: Record<string, { faixa: string; fundo: string; texto: string }> = {
+  experience: { faixa: 'bg-park-500', fundo: 'bg-park-50', texto: 'text-park-700' },
+  kids_party: { faixa: 'bg-pink-400', fundo: 'bg-pink-50', texto: 'text-pink-700' },
+  adult_party: { faixa: 'bg-fuchsia-500', fundo: 'bg-fuchsia-50', texto: 'text-fuchsia-700' },
+  teambuilding: { faixa: 'bg-indigo-500', fundo: 'bg-indigo-50', texto: 'text-indigo-700' },
+  school: { faixa: 'bg-amber-400', fundo: 'bg-amber-50', texto: 'text-amber-700' },
+  room_rental: { faixa: 'bg-sky-500', fundo: 'bg-sky-50', texto: 'text-sky-700' },
+  other: { faixa: 'bg-gray-400', fundo: 'bg-gray-50', texto: 'text-gray-700' },
 }

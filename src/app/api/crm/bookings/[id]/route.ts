@@ -16,7 +16,7 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> booking + totais + histórico + nº de check-ins feitos
 export async function GET(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
@@ -44,7 +44,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 // PATCH -> editar campos (o corpo junta-se ao registo atual e é validado como um todo)
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   const corpo = await req.json().catch(() => null)
@@ -88,7 +88,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE -> só admin (o normal é Cancelar)
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })

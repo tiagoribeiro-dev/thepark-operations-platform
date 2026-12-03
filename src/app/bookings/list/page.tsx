@@ -2,8 +2,7 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PlusIcon, CubeIcon } from '@heroicons/react/24/outline'
-import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias } from './textos'
+import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias } from '../textos'
 
 type Linha = {
   _id: string; numero: string; estado: string; tipo: string; data: string; hora: string
@@ -48,7 +47,7 @@ function ListaBookings() {
     (mudar: Record<string, string>) => {
       const p = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
-      router.push(`/crm/bookings${p.toString() ? `?${p}` : ''}`)
+      router.push(`/bookings/list${p.toString() ? `?${p}` : ''}`)
     },
     [params, router],
   )
@@ -66,24 +65,16 @@ function ListaBookings() {
   const linhas = dados?.bookings ?? []
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200">
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>
           <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>
         </div>
-        <Link href="/crm/products" className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md text-gray-700 hover:bg-gray-50">
-          <CubeIcon className="h-4 w-4" />
-          {t.p_titulo}
-        </Link>
-        <Link href="/crm/bookings/new" className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
-          <PlusIcon className="h-4 w-4" />
-          {t.nova}
-        </Link>
       </div>
 
       <div className="p-4 flex flex-wrap gap-3 border-b border-gray-200 items-center">
-        <div className="flex rounded-md border border-gray-300 overflow-hidden text-sm">
+        <div className="flex rounded-full border border-gray-300 overflow-hidden text-sm">
           {VISTAS.map(v => (
             <button
               key={v}
@@ -94,7 +85,7 @@ function ListaBookings() {
             </button>
           ))}
         </div>
-        <select value={estado} onChange={e => irPara({ estado: e.target.value, pagina: '' })} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md">
+        <select value={estado} onChange={e => irPara({ estado: e.target.value, pagina: '' })} className="px-3 py-1.5 text-sm border border-gray-300 rounded-full">
           <option value="">{t.todos_estados}</option>
           {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
@@ -103,7 +94,7 @@ function ListaBookings() {
             value={pesquisa}
             onChange={e => setPesquisa(e.target.value)}
             placeholder={t.pesquisar}
-            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500"
+            className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-park-500"
           />
         </form>
       </div>
@@ -132,7 +123,7 @@ function ListaBookings() {
               linhas.map(b => (
                 <tr key={b._id} className="hover:bg-gray-50">
                   <td className="px-4 py-2 whitespace-nowrap">
-                    <Link href={`/crm/bookings/${b._id}`} className="text-park-700 hover:underline font-medium">{b.numero}</Link>
+                    <Link href={`/bookings/${b._id}`} className="text-park-700 hover:underline font-medium">{b.numero}</Link>
                   </td>
                   <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{dataPT(b.data)}</td>
                   <td className="px-4 py-2 text-gray-700">{b.hora}</td>
@@ -156,9 +147,9 @@ function ListaBookings() {
 
       {dados && dados.paginas > 1 && (
         <div className="p-4 flex items-center justify-between text-sm border-t border-gray-200">
-          <button disabled={pagina <= 1} onClick={() => irPara({ pagina: String(pagina - 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.anterior}</button>
+          <button disabled={pagina <= 1} onClick={() => irPara({ pagina: String(pagina - 1) })} className="px-3 py-1.5 border border-gray-300 rounded-full disabled:opacity-40">{t.anterior}</button>
           <span className="text-gray-500">{t.pagina.replace('{p}', String(pagina)).replace('{n}', String(dados.paginas))}</span>
-          <button disabled={pagina >= dados.paginas} onClick={() => irPara({ pagina: String(pagina + 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.seguinte}</button>
+          <button disabled={pagina >= dados.paginas} onClick={() => irPara({ pagina: String(pagina + 1) })} className="px-3 py-1.5 border border-gray-300 rounded-full disabled:opacity-40">{t.seguinte}</button>
         </div>
       )}
     </div>

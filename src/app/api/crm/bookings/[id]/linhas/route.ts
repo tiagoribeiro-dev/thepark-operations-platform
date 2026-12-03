@@ -13,7 +13,7 @@ const HORA = /^\d{2}:\d{2}$/
 
 // POST { produtoId, quantidade, hora } -> junta um produto à Booking (preço e IVA vêm do produto)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const quantidade = Math.round(Number(b?.quantidade))
@@ -44,7 +44,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // DELETE ?linha=<id> -> tira um produto da Booking
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const linhaId = new URL(req.url).searchParams.get('linha') ?? ''
   if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(linhaId)) {

@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 // GET -> produtos (?ativos=1 só os ativos)
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   try {
     await ligarBD()
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const p = validarProduto(await req.json().catch(() => null))
   if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })

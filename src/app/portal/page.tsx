@@ -21,6 +21,7 @@ import {
   ShieldCheckIcon,
   WrenchScrewdriverIcon,
   PresentationChartLineIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -49,6 +50,7 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
   horas: { icon: BanknotesIcon, title: 'hm_card', desc: 'hm_card_desc' },
   criarHorarios: { icon: PlusCircleIcon, title: 'create_schedules', desc: 'create_schedules_desc' },
   crm: { icon: PresentationChartLineIcon, title: 'crm_card', desc: 'crm_card_desc' },
+  bookings: { icon: CalendarDaysIcon, title: 'bookings_card', desc: 'bookings_card_desc' },
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 

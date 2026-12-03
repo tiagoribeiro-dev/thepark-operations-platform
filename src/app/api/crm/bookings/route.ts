@@ -17,7 +17,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 // GET /api/crm/bookings?de=AAAA-MM-DD&ate=AAAA-MM-DD&estado=&q=&pagina=&ordem=desc
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const de = p.get('de') ?? ''
@@ -26,6 +26,8 @@ export async function GET(req: Request) {
   const q = (p.get('q') ?? '').trim().slice(0, 100)
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
   const sentido = p.get('ordem') === 'desc' ? -1 : 1
+  // Diário/semana: com ?todas=1 e um intervalo de datas vêm todas de uma vez (até 1000)
+  const porPagina = p.get('todas') === '1' && DATA.test(de) && DATA.test(ate) ? 1000 : POR_PAGINA
 
   const filtro: Record<string, any> = {}
   if (DATA.test(de) || DATA.test(ate)) {
@@ -46,9 +48,9 @@ export async function GET(req: Request) {
     const [bookings, total] = await Promise.all([
       Booking.find(filtro)
         .sort({ data: sentido, hora: sentido })
-        .skip((pagina - 1) * POR_PAGINA)
-        .limit(POR_PAGINA)
-        .select('numero estado tipo data hora horas pessoas descricao nomeCliente origem linhas descontoCentimos pagamentos')
+        .skip((pagina - 1) * porPagina)
+        .limit(porPagina)
+        .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome')
         .lean(),
       Booking.countDocuments(filtro),
     ])
@@ -57,7 +59,7 @@ export async function GET(req: Request) {
       const t = totais({ linhas, pagamentos, descontoCentimos })
       return { ...resto, total: t.bruto, emFalta: t.emFalta }
     })
-    return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
+    return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / porPagina)) })
   } catch (e) {
     console.error('Erro ao listar bookings:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })
@@ -66,7 +68,7 @@ export async function GET(req: Request) {
 
 // POST -> nova Booking. Com { enquiryId } é o "Make Booking": copia os dados da Enquiry e passa-a a Booked.
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const corpo = await req.json().catch(() => null)
   if (!corpo || typeof corpo !== 'object') return NextResponse.json({ error: 'invalido' }, { status: 400 })

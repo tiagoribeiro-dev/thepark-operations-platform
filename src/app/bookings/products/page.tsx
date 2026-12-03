@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon } from '@heroicons/react/24/outline'
-import { useTextosBooking, euros, paraCentimos } from '../bookings/textos'
+import { useTextosBooking, euros, paraCentimos } from '../textos'
 
 type Produto = {
   _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
@@ -46,7 +46,7 @@ export default function Products() {
   const mudar = <K extends keyof Produto>(k: K, v: Produto[K]) => setAtual(a => (a ? { ...a, [k]: v } : a))
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200">
+    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 border-b border-gray-200 flex items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.p_titulo}</h1>
         <button onClick={() => abrir({ ...VAZIO })} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">

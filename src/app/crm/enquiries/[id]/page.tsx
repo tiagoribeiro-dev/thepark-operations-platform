@@ -93,7 +93,7 @@ export default function DetalheEnquiry() {
     })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) return setAviso(j.error === 'data_hora' ? t.make_booking_falta : t.erro)
-    router.push(`/crm/bookings/${j._id}`)
+    router.push(`/bookings/${j._id}`)
   }
 
   const apagar = async () => {
@@ -150,7 +150,7 @@ export default function DetalheEnquiry() {
             <p className="text-sm text-gray-600 break-words">{e.titulo}</p>
           </div>
           {!aEditar && e.booking && (
-            <Link href={`/crm/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">
+            <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">
               {t.ver_booking} {e.booking.numero}
             </Link>
           )}

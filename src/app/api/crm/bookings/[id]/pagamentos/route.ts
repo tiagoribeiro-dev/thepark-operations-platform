@@ -12,7 +12,7 @@ const euros = (c: number) => `${(c / 100).toFixed(2)} €`
 
 // POST { valorCentimos, metodo, nota } -> regista um pagamento (valor negativo = reembolso)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const valor = Math.round(Number(b?.valorCentimos))
@@ -42,7 +42,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // DELETE ?pagamento=<id> -> anular um pagamento registado por engano (só admin)
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode anular pagamentos.' }, { status: 403 })
   const pagamentoId = new URL(req.url).searchParams.get('pagamento') ?? ''

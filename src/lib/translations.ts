@@ -24,6 +24,8 @@ export const translations = {
     // CRM
     crm_card: "CRM",
     crm_card_desc: "Clientes, pedidos e vendas",
+    bookings_card: "Bookings",
+    bookings_card_desc: "Reservas, diário do dia e pagamentos",
     sec_comercial: "Comercial",
     sec_comercial_desc: "CRM: clientes, pedidos de orçamento e vendas",
     crm_nav_home: "Home",
@@ -790,6 +792,8 @@ export const translations = {
     // CRM
     crm_card: "CRM",
     crm_card_desc: "Customers, enquiries and sales",
+    bookings_card: "Bookings",
+    bookings_card_desc: "Bookings, daily diary and payments",
     sec_comercial: "Sales",
     sec_comercial_desc: "CRM: customers, quote requests and sales",
     crm_nav_home: "Home",

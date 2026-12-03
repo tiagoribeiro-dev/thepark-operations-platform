@@ -2,9 +2,18 @@
 import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
-import { ArrowLeftIcon, TrashIcon } from '@heroicons/react/24/outline'
+import {
+  ArrowLeftIcon, TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
+  CakeIcon, BriefcaseIcon, AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon,
+} from '@heroicons/react/24/outline'
+import { useLanguage } from '@/context/LanguageContext'
 import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
-import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, type TextosBooking } from '../textos'
+import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, type TextosBooking } from '../textos'
+
+const ICONE: Record<string, typeof CakeIcon> = {
+  experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
+  school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
+}
 
 type LinhaB = { _id: string; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; hora?: string }
 type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; utilizador?: { nome?: string } }
@@ -17,13 +26,15 @@ type Totais = { subtotal: number; desconto: number; bruto: number; liquido: numb
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
 type Produto = { _id: string; nome: string; precoCentimos: number; porPessoa: boolean }
 
-const caixa = 'px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
+const caixa = 'px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
 const campo = `w-full ${caixa}`
 
 export default function PaginaBooking() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const t = useTextosBooking()
+  const { language } = useLanguage()
+  const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const [b, setB] = useState<Booking | null>(null)
   const [tot, setTot] = useState<Totais | null>(null)
   const [historico, setHistorico] = useState<Historico[]>([])
@@ -70,8 +81,11 @@ export default function PaginaBooking() {
       const j = await r.json().catch(() => ({}))
       return setErro(typeof j.error === 'string' && r.status === 403 ? j.error : t.erro)
     }
-    router.push('/crm/bookings')
+    router.push('/bookings')
   }
+
+  const cor = COR_TIPO[b.tipo] ?? COR_TIPO.other
+  const Icone = ICONE[b.tipo] ?? TicketIcon
 
   const valoresForm: ValoresBooking = {
     ...bookingVazia(),
@@ -82,44 +96,58 @@ export default function PaginaBooking() {
 
   return (
     <div className="space-y-4">
-      {/* Cabeçalho com os destaques (como o "highlights panel" do Salesforce) */}
-      <div className="bg-white rounded-lg border border-gray-200 p-5">
-        <div className="flex flex-wrap items-start gap-3">
-          <Link href="/crm/bookings" className="text-gray-400 hover:text-park-700 mt-1" title={t.titulo}>
-            <ArrowLeftIcon className="h-5 w-5" />
-          </Link>
-          <div className="mr-auto">
-            <p className="text-xs text-gray-500">Booking</p>
-            <h1 className="text-xl font-bold text-gray-900">
-              {b.numero} <span className={`ml-2 align-middle text-xs font-semibold px-2 py-0.5 rounded-full ${corEstado(b.estado)}`}>{t.estados[b.estado]}</span>
-            </h1>
-            <p className="text-sm text-gray-700">{b.nomeCliente}{b.descricao ? ` — ${b.descricao}` : ''}</p>
+      {/* Cabeçalho: tipo, cliente, data e o essencial em cartões */}
+      <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+        <div className={`h-2 ${cor.faixa}`} />
+        <div className="p-5 sm:p-6">
+          <div className="flex flex-wrap items-start gap-4">
+            <Link href={`/bookings?dia=${b.data}`} className="p-2 -ml-2 rounded-full text-gray-400 hover:text-park-700 hover:bg-park-50" title={t.nav_diario}>
+              <ArrowLeftIcon className="h-5 w-5" />
+            </Link>
+            <span className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 ${cor.fundo} ${cor.texto}`}>
+              <Icone className="h-7 w-7" />
+            </span>
+            <div className="mr-auto min-w-0">
+              <p className={`text-sm font-medium ${cor.texto}`}>{t.tipos[b.tipo]} · <span className="text-gray-400">{b.numero}</span></p>
+              <h1 className="text-2xl font-bold text-gray-900 break-words">{b.nomeCliente}</h1>
+              <p className="text-gray-600 first-letter:uppercase">
+                {new Date(`${b.data}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                {' · '}<span className="font-semibold text-gray-900">{b.hora}{horaFim(b.hora, b.horas) ? ` – ${horaFim(b.hora, b.horas)}` : ''}</span>
+              </p>
+              {b.descricao && <p className="text-sm text-gray-500 mt-0.5">{b.descricao}</p>}
+            </div>
+            {!aEditar && (
+              <div className="flex items-center gap-2">
+                <select
+                  value={b.estado}
+                  onChange={e => mudarEstado(e.target.value)}
+                  className={`text-sm font-semibold rounded-full pl-3 pr-8 py-1.5 border-0 focus:ring-2 focus:ring-park-500 ${corEstado(b.estado)}`}
+                  title={t.estado}
+                >
+                  {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                </select>
+                <button onClick={() => setAEditar(true)} className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full border border-gray-200 hover:bg-gray-50">
+                  <PencilSquareIcon className="h-4 w-4" />
+                  {t.editar}
+                </button>
+                <button onClick={apagar} className="p-2 rounded-full text-gray-300 hover:text-red-600 hover:bg-red-50" title={t.apagar}>
+                  <TrashIcon className="h-5 w-5" />
+                </button>
+              </div>
+            )}
           </div>
-          {!aEditar && (
-            <>
-              <select value={b.estado} onChange={e => mudarEstado(e.target.value)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md" title={t.estado}>
-                {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-              </select>
-              <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>
-              <button onClick={apagar} className="p-1.5 text-gray-400 hover:text-red-600" title={t.apagar}>
-                <TrashIcon className="h-5 w-5" />
-              </button>
-            </>
-          )}
+          {erro && <p className="mt-3 text-sm text-red-700">{erro}</p>}
+          <dl className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <Destaque rotulo={t.pessoas} valor={String(b.pessoas || 0)} icone={UserGroupIcon} />
+            <Destaque rotulo={t.bruto} valor={euros(tot.bruto)} icone={BanknotesIcon} />
+            <Destaque rotulo={t.emFalta} valor={tot.emFalta > 0 ? euros(tot.emFalta) : t.pago_tudo} icone={tot.emFalta > 0 ? ExclamationCircleIcon : CheckCircleIcon} vermelho={tot.emFalta > 0} verde={tot.emFalta <= 0 && tot.bruto > 0} />
+            <Destaque rotulo={t.checkins} valor={`${checkins} / ${b.pessoas || 0}`} icone={CheckBadgeIcon} />
+          </dl>
         </div>
-        {erro && <p className="mt-3 text-sm text-red-700">{erro}</p>}
-        <dl className="mt-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 text-sm">
-          <Destaque rotulo={t.data} valor={`${dataPT(b.data)} ${b.hora}`} />
-          <Destaque rotulo={t.tipo} valor={t.tipos[b.tipo]} />
-          <Destaque rotulo={t.pessoas} valor={String(b.pessoas || '')} />
-          <Destaque rotulo={t.bruto} valor={euros(tot.bruto)} />
-          <Destaque rotulo={t.emFalta} valor={euros(tot.emFalta)} vermelho={tot.emFalta > 0} />
-          <Destaque rotulo={t.checkins} valor={String(checkins)} />
-        </dl>
       </div>
 
       {aEditar ? (
-        <div className="bg-white rounded-lg border border-gray-200 p-5">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-7">
           <FormBooking inicial={valoresForm} aoGuardar={guardar} aoCancelar={() => setAEditar(false)} />
         </div>
       ) : (
@@ -232,19 +260,23 @@ function mostrar(t: TextosBooking, campo: string, v: unknown): string {
   return String(v)
 }
 
-function Destaque({ rotulo, valor, vermelho }: { rotulo: string; valor: string; vermelho?: boolean }) {
+function Destaque({ rotulo, valor, icone: Icone, vermelho, verde }: { rotulo: string; valor: string; icone: typeof CakeIcon; vermelho?: boolean; verde?: boolean }) {
+  const cor = vermelho ? 'bg-rose-50 text-rose-700' : verde ? 'bg-emerald-50 text-emerald-700' : 'bg-gray-50 text-gray-900'
   return (
-    <div>
-      <dt className="text-xs text-gray-500">{rotulo}</dt>
-      <dd className={`font-medium ${vermelho ? 'text-red-700' : 'text-gray-900'}`}>{valor || '—'}</dd>
+    <div className={`rounded-xl px-4 py-3 flex items-center gap-3 ${cor}`}>
+      <Icone className="h-6 w-6 opacity-60 shrink-0" />
+      <div className="min-w-0">
+        <dt className="text-xs opacity-70">{rotulo}</dt>
+        <dd className="text-lg font-bold truncate">{valor}</dd>
+      </div>
     </div>
   )
 }
 
 function Secao({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
-    <section className="bg-white rounded-lg border border-gray-200 p-5">
-      <h2 className="font-semibold text-gray-800 mb-3">{titulo}</h2>
+    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6">
+      <h2 className="font-semibold text-gray-900 mb-4">{titulo}</h2>
       {children}
     </section>
   )
@@ -343,7 +375,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
       )}
       {produtos.length === 0 ? (
         <p className="text-xs text-gray-500">
-          {t.p_vazio} <Link href="/crm/products" className="text-park-700 hover:underline">{t.p_titulo}</Link>
+          {t.p_vazio} <Link href="/bookings/products" className="text-park-700 hover:underline">{t.p_titulo}</Link>
         </p>
       ) : (
         <div className="flex flex-wrap gap-2 items-end">
@@ -353,7 +385,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
           </select>
           <input type="number" min={1} max={10000} value={quantidade} onChange={e => setQuantidade(Number(e.target.value) || 1)} className={`${caixa} w-20`} title={t.quantidade} />
           <input type="time" value={hora} onChange={e => setHora(e.target.value)} className={`${caixa} w-28`} title={t.hora} />
-          <button onClick={juntar} disabled={!produtoId} className="px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-40">{t.juntar}</button>
+          <button onClick={juntar} disabled={!produtoId} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.juntar}</button>
         </div>
       )}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
@@ -419,7 +451,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
           {Object.entries(t.metodos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
         <input value={nota} onChange={e => setNota(e.target.value)} maxLength={300} placeholder={t.nota} className={`${caixa} flex-1 min-w-[120px]`} />
-        <button onClick={registar} disabled={!valor} className="px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-40">{t.registar}</button>
+        <button onClick={registar} disabled={!valor} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.registar}</button>
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
         <input type="checkbox" checked={reembolso} onChange={e => setReembolso(e.target.checked)} className="h-4 w-4 accent-park-600" />

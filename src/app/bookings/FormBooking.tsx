@@ -18,7 +18,7 @@ export const bookingVazia = (): ValoresBooking => ({
   empresa: { nome: '', email: '', morada: '', cidade: '', codigoPostal: '', nif: '', po: '' },
 })
 
-const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
+const campo = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 export const eFesta = (tipo: string) => tipo === 'kids_party' || tipo === 'adult_party'
 
 function Campo({ rotulo, children, largo }: { rotulo: string; children: React.ReactNode; largo?: boolean }) {
@@ -69,7 +69,7 @@ export default function FormBooking({
       {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
 
       <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <legend className="font-semibold text-gray-800 mb-2">{t.sec_detalhes}</legend>
+        <legend className="font-semibold text-park-800 mb-3 text-sm uppercase tracking-wide">{t.sec_detalhes}</legend>
         <Campo rotulo={`${t.nomeCliente} *`}>
           <input value={v.nomeCliente} onChange={e => mudar('nomeCliente', e.target.value)} maxLength={160} required className={campo} />
         </Campo>
@@ -133,7 +133,7 @@ export default function FormBooking({
 
       {eFesta(v.tipo) && (
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <legend className="font-semibold text-gray-800 mb-2">{t.sec_festa}</legend>
+          <legend className="font-semibold text-park-800 mb-3 text-sm uppercase tracking-wide">{t.sec_festa}</legend>
           <Campo rotulo={t.aniversariante}>
             <input value={v.festa.aniversariante} onChange={e => mudarFesta('aniversariante', e.target.value)} maxLength={100} className={campo} />
           </Campo>
@@ -157,7 +157,7 @@ export default function FormBooking({
 
       {v.tipoCliente === 'B2B' && (
         <fieldset className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <legend className="font-semibold text-gray-800 mb-2">{t.sec_empresa}</legend>
+          <legend className="font-semibold text-park-800 mb-3 text-sm uppercase tracking-wide">{t.sec_empresa}</legend>
           <Campo rotulo={t.empresaNome}>
             <input value={v.empresa.nome} onChange={e => mudarEmpresa('nome', e.target.value)} maxLength={200} className={campo} />
           </Campo>
@@ -183,8 +183,8 @@ export default function FormBooking({
       )}
 
       <div className="flex justify-end gap-2">
-        <button type="button" onClick={aoCancelar} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md bg-white">{t.cancelar}</button>
-        <button type="submit" disabled={aGuardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{t.guardar}</button>
+        <button type="button" onClick={aoCancelar} className="px-5 py-2 text-sm border border-gray-200 rounded-full bg-white hover:bg-gray-50">{t.cancelar}</button>
+        <button type="submit" disabled={aGuardar} className="px-6 py-2 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-50 shadow-sm">{t.guardar}</button>
       </div>
     </form>
   )
