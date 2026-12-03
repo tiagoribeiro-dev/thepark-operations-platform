@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: The Park CRM
- * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) para o CRM da plataforma The Park.
- * Version: 1.0.0
+ * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
+ * Version: 1.1.0
  * Author: The Park VR Porto
  *
  * Configuração (no wp-config.php, NUNCA no código):
@@ -60,3 +60,88 @@ function thepark_crm_enviar($entryId, $formData, $form)
 // Nome novo e nome antigo do mesmo evento (depende da versão do Fluent Forms)
 add_action('fluentform/submission_inserted', 'thepark_crm_enviar', 10, 3);
 add_action('fluentform_submission_inserted', 'thepark_crm_enviar', 10, 3);
+
+
+// ---------------------------------------------------------------------------
+// Reservas do WooCommerce -> Bookings na plataforma
+// Sempre que uma encomenda muda de estado (paga, concluída, cancelada, reembolsada) é enviada.
+// A plataforma cria uma Booking por cada data+hora e não duplica se a mesma encomenda chegar outra vez.
+// ---------------------------------------------------------------------------
+
+function thepark_crm_enviar_encomenda($orderId)
+{
+    if (!defined('THEPARK_CRM_URL') || !defined('THEPARK_CRM_SECRET') || !function_exists('wc_get_order')) {
+        return;
+    }
+    $order = wc_get_order($orderId);
+    if (!$order) {
+        return;
+    }
+
+    $linhas = [];
+    foreach ($order->get_items() as $item) {
+        $meta = [];
+        foreach ($item->get_meta_data() as $m) {
+            $d = $m->get_data();
+            if (strpos((string) $d['key'], '_') === 0) {
+                continue;
+            }
+            $meta[$d['key']] = is_scalar($d['value']) ? (string) $d['value'] : '';
+        }
+        $linhas[] = [
+            'produto_id' => (int) $item->get_product_id(),
+            'nome' => $item->get_name(),
+            'quantidade' => (int) $item->get_quantity(),
+            'total' => (float) $item->get_total() + (float) $item->get_total_tax(),
+            'iva' => (float) $item->get_total_tax(),
+            'meta' => $meta,
+        ];
+    }
+
+    $data = function ($d) {
+        return $d ? $d->date('c') : null;
+    };
+
+    $resposta = wp_remote_post(rtrim(THEPARK_CRM_URL, '/') . '/api/integracoes/wordpress/encomenda', [
+        'timeout' => 8,
+        'headers' => [
+            'Content-Type' => 'application/json',
+            'X-ThePark-Secret' => THEPARK_CRM_SECRET,
+        ],
+        'body' => wp_json_encode([
+            'id' => (int) $order->get_id(),
+            'numero' => (string) $order->get_order_number(),
+            'estado' => $order->get_status(),
+            'criada_em' => $data($order->get_date_created()),
+            'paga_em' => $data($order->get_date_paid()),
+            'metodo_pagamento' => $order->get_payment_method_title(),
+            'metodo_pagamento_id' => $order->get_payment_method(),
+            'total' => (float) $order->get_total(),
+            'nota_cliente' => $order->get_customer_note(),
+            'cliente' => [
+                'nome' => $order->get_billing_first_name(),
+                'apelido' => $order->get_billing_last_name(),
+                'email' => $order->get_billing_email(),
+                'telefone' => $order->get_billing_phone(),
+                'empresa' => $order->get_billing_company(),
+                'nif' => (string) $order->get_meta('_billing_nif'),
+            ],
+            'linhas' => $linhas,
+        ]),
+    ]);
+
+    // A encomenda fica sempre no WooCommerce; aqui só registamos se o envio falhou
+    if (is_wp_error($resposta)) {
+        error_log('[The Park CRM] Falha ao enviar encomenda ' . $orderId . ': ' . $resposta->get_error_message());
+    } elseif (wp_remote_retrieve_response_code($resposta) >= 300) {
+        error_log('[The Park CRM] A plataforma respondeu ' . wp_remote_retrieve_response_code($resposta) . ' à encomenda ' . $orderId);
+    }
+}
+
+function thepark_crm_estado_encomenda($orderId, $de, $para)
+{
+    if (in_array($para, ['processing', 'completed', 'on-hold', 'cancelled', 'refunded'], true)) {
+        thepark_crm_enviar_encomenda($orderId);
+    }
+}
+add_action('woocommerce_order_status_changed', 'thepark_crm_estado_encomenda', 20, 3);
