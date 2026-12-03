@@ -29,6 +29,19 @@ const PagamentoSchema = new Schema(
   { _id: true },
 )
 
+// Mensagens da reserva: o que é importante saber (pedido do cliente, nº da fatura, ...)
+export const TIPOS_MENSAGEM = ['equipa', 'cliente', 'sistema'] as const
+const MensagemSchema = new Schema(
+  {
+    texto: { type: String, required: true, maxlength: 2000 },
+    tipo: { type: String, enum: TIPOS_MENSAGEM, default: 'equipa' }, // cliente = escrita pelo cliente no site
+    importante: { type: Boolean, default: false },
+    data: { type: Date, default: Date.now },
+    utilizador: { id: String, nome: String },
+  },
+  { _id: true },
+)
+
 const BookingSchema = new Schema(
   {
     numero: { type: String, required: true, unique: true }, // BKN-0000000001
@@ -52,6 +65,20 @@ const BookingSchema = new Schema(
     linhas: { type: [LinhaSchema], default: [] }, // Booking Products
     descontoCentimos: { type: Number, min: 0, default: 0 },
     pagamentos: { type: [PagamentoSchema], default: [] },
+    mensagens: { type: [MensagemSchema], default: [] },
+
+    // Encomenda do site (WooCommerce) que criou esta Booking
+    encomenda: {
+      id: Number,
+      numero: String,
+      estado: String, // processing, completed, cancelled, refunded...
+      metodoPagamento: String, // nome que o cliente viu (ex. "Cartão de crédito")
+      totalCentimos: Number,
+      notaCliente: String,
+      criadaEm: Date,
+      pagaEm: Date,
+      oferta: String, // ex. mission-planet-x
+    },
 
     // Birthday Party
     festa: {

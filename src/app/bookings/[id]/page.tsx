@@ -5,7 +5,9 @@ import { useParams, useRouter } from 'next/navigation'
 import {
   ArrowLeftIcon, TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
   CakeIcon, BriefcaseIcon, AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon,
+  ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline'
+import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useLanguage } from '@/context/LanguageContext'
 import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
 import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, type TextosBooking } from '../textos'
@@ -17,11 +19,18 @@ const ICONE: Record<string, typeof CakeIcon> = {
 
 type LinhaB = { _id: string; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; hora?: string }
 type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; utilizador?: { nome?: string } }
-type Booking = ValoresBooking & {
-  _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]
-  cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
-  responsavel?: { nome?: string }; dataCancelamento?: string
+type Mensagem = { _id: string; texto: string; tipo: 'equipa' | 'cliente' | 'sistema'; importante: boolean; data: string; utilizador?: { id?: string; nome?: string } }
+type Encomenda = {
+  id?: number; numero?: string; estado?: string; metodoPagamento?: string; totalCentimos?: number
+  notaCliente?: string; criadaEm?: string; pagaEm?: string; oferta?: string
 }
+type Booking = ValoresBooking & {
+  _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
+  cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
+  responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
+  createdAt?: string; updatedAt?: string; referenciaExterna?: string
+}
+type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
 type Produto = { _id: string; nome: string; precoCentimos: number; porPessoa: boolean }
@@ -39,6 +48,7 @@ export default function PaginaBooking() {
   const [tot, setTot] = useState<Totais | null>(null)
   const [historico, setHistorico] = useState<Historico[]>([])
   const [checkins, setCheckins] = useState(0)
+  const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
   const [estadoPagina, setEstadoPagina] = useState<'a_carregar' | 'ok' | 'nao_encontrada'>('a_carregar')
   const [aEditar, setAEditar] = useState(false)
   const [erro, setErro] = useState('')
@@ -51,6 +61,7 @@ export default function PaginaBooking() {
     setTot(j.totais)
     setHistorico(j.historico)
     setCheckins(j.checkins)
+    setListaCheckins(j.listaCheckins ?? [])
     setEstadoPagina('ok')
   }, [id])
   useEffect(() => { carregar() }, [carregar])
@@ -151,8 +162,11 @@ export default function PaginaBooking() {
           <FormBooking inicial={valoresForm} aoGuardar={guardar} aoCancelar={() => setAEditar(false)} />
         </div>
       ) : (
+        <>
+        <PainelMensagens id={id} mensagens={b.mensagens ?? []} aoMudar={carregar} />
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-4">
+            {b.encomenda?.id ? <PainelEncomenda e={b.encomenda} /> : null}
             <Secao titulo={t.sec_detalhes}>
               <Grelha>
                 <Item rotulo={t.nomeCliente} valor={b.nomeCliente} />
@@ -214,6 +228,28 @@ export default function PaginaBooking() {
               </dl>
             </Secao>
             <PainelPagamentos id={id} b={b} emFalta={tot.emFalta} aoMudar={carregar} />
+            <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
+              {listaCheckins.length === 0 ? (
+                <p className="text-sm text-gray-400">{t.sem_checkins}</p>
+              ) : (
+                <ul className="divide-y divide-gray-100 text-sm">
+                  {listaCheckins.map((c, i) => (
+                    <li key={i} className="py-1.5 flex justify-between gap-3">
+                      <span className="text-gray-900">{c.nome || '—'}</span>
+                      <span className="text-gray-500">{c.hora ? new Date(c.hora).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Secao>
+            <Secao titulo={t.sec_registo}>
+              <Grelha>
+                <Item rotulo={t.criada_em} valor={b.createdAt ? new Date(b.createdAt).toLocaleString('pt-PT') : ''} />
+                <Item rotulo={t.criada_por} valor={b.criadoPor?.nome || t.origens[b.origem]} />
+                <Item rotulo={t.alterada_em} valor={b.updatedAt ? new Date(b.updatedAt).toLocaleString('pt-PT') : ''} />
+                {b.dataCancelamento && <Item rotulo={t.cancelada_em} valor={new Date(b.dataCancelamento).toLocaleString('pt-PT')} />}
+              </Grelha>
+            </Secao>
             <Secao titulo={t.sec_historico}>
               {historico.length === 0 ? (
                 <p className="text-sm text-gray-400">{t.sem_historico}</p>
@@ -240,6 +276,7 @@ export default function PaginaBooking() {
             </Secao>
           </div>
         </div>
+        </>
       )}
     </div>
   )
@@ -458,6 +495,127 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         {t.reembolso}
       </label>
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
+    </Secao>
+  )
+}
+
+// Mensagens: notas importantes da equipa e o que o cliente escreveu no site
+function PainelMensagens({ id, mensagens, aoMudar }: { id: string; mensagens: Mensagem[]; aoMudar: () => Promise<void> }) {
+  const t = useTextosBooking()
+  const [aberto, setAberto] = useState(false)
+  const [texto, setTexto] = useState('')
+  const [importante, setImportante] = useState(false)
+  const [erro, setErro] = useState('')
+  const ordenadas = [...mensagens].sort((a, b) => Number(b.importante) - Number(a.importante) || +new Date(b.data) - +new Date(a.data))
+
+  const enviar = async () => {
+    if (!texto.trim()) return
+    setErro('')
+    const r = await fetch(`/api/crm/bookings/${id}/mensagens`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texto, importante }),
+    })
+    if (!r.ok) return setErro(t.erro)
+    setTexto('')
+    setImportante(false)
+    setAberto(false)
+    await aoMudar()
+  }
+  const marcar = async (m: Mensagem) => {
+    await fetch(`/api/crm/bookings/${id}/mensagens`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mensagemId: m._id, importante: !m.importante }),
+    })
+    await aoMudar()
+  }
+  const apagar = async (m: Mensagem) => {
+    if (!confirm(t.msg_apagar)) return
+    const r = await fetch(`/api/crm/bookings/${id}/mensagens?mensagem=${m._id}`, { method: 'DELETE' })
+    if (!r.ok) {
+      const j = await r.json().catch(() => ({}))
+      return setErro(typeof j.error === 'string' && r.status === 403 ? j.error : t.erro)
+    }
+    await aoMudar()
+  }
+
+  return (
+    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6">
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <h2 className="font-semibold text-gray-900 flex items-center gap-2">
+          <ChatBubbleLeftEllipsisIcon className="h-5 w-5 text-park-600" />
+          {t.msg_titulo} ({mensagens.length})
+        </h2>
+        {!aberto && (
+          <button onClick={() => setAberto(true)} className="flex items-center gap-1 px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700">
+            + {t.msg_nova}
+          </button>
+        )}
+      </div>
+      {aberto && (
+        <div className="mb-4 rounded-xl border border-park-200 bg-park-50/40 p-3 space-y-2">
+          <textarea autoFocus value={texto} onChange={e => setTexto(e.target.value)} rows={3} maxLength={2000} placeholder={t.msg_ph} className={campo} />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-2 text-sm text-gray-700 mr-auto">
+              <input type="checkbox" checked={importante} onChange={e => setImportante(e.target.checked)} className="h-4 w-4 accent-amber-500" />
+              {t.msg_importante}
+            </label>
+            <button onClick={() => { setAberto(false); setTexto('') }} className="px-3 py-1.5 text-sm rounded-full border border-gray-200 hover:bg-white">{t.cancelar}</button>
+            <button onClick={enviar} disabled={!texto.trim()} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.msg_enviar}</button>
+          </div>
+        </div>
+      )}
+      {ordenadas.length === 0 ? (
+        !aberto && <p className="text-sm text-gray-400">{t.msg_vazio}</p>
+      ) : (
+        <ul className="space-y-2">
+          {ordenadas.map(m => (
+            <li key={m._id} className={`rounded-xl px-4 py-3 border ${m.importante ? 'bg-amber-50 border-amber-200' : m.tipo === 'cliente' ? 'bg-sky-50 border-sky-100' : 'bg-gray-50 border-gray-100'}`}>
+              <div className="flex items-start gap-3">
+                <p className="text-sm text-gray-900 whitespace-pre-wrap break-words flex-1">{m.texto}</p>
+                <button onClick={() => marcar(m)} title={t.msg_importante} className={m.importante ? 'text-amber-500' : 'text-gray-300 hover:text-amber-500'}>
+                  {m.importante ? <StarSolido className="h-5 w-5" /> : <StarIcon className="h-5 w-5" />}
+                </button>
+                <button onClick={() => apagar(m)} title={t.apagar} className="text-gray-300 hover:text-red-600"><TrashIcon className="h-4 w-4" /></button>
+              </div>
+              <p className="text-xs text-gray-500 mt-1">
+                {m.tipo === 'cliente' ? t.msg_cliente : m.tipo === 'sistema' ? t.msg_sistema : m.utilizador?.nome || '—'}
+                {' · '}{new Date(m.data).toLocaleString('pt-PT')}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
+      {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
+    </section>
+  )
+}
+
+// Encomenda do WooCommerce que deu origem a esta reserva
+function PainelEncomenda({ e }: { e: Encomenda }) {
+  const t = useTextosBooking()
+  const data = (d?: string) => (d ? new Date(d).toLocaleString('pt-PT') : '')
+  return (
+    <Secao titulo={t.sec_encomenda}>
+      <div className="flex items-center gap-3 mb-4">
+        <ShoppingBagIcon className="h-6 w-6 text-violet-500" />
+        <span className="text-lg font-bold text-gray-900 mr-auto">#{e.numero || e.id}</span>
+        <a
+          href={`https://thepark.pt/wp-admin/post.php?post=${e.id}&action=edit`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex items-center gap-1 text-sm text-park-700 hover:underline"
+        >
+          {t.enc_abrir}
+          <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+        </a>
+      </div>
+      <Grelha>
+        <Item rotulo={t.enc_estado} valor={e.estado ? t.enc_estados[e.estado] ?? e.estado : ''} />
+        <Item rotulo={t.enc_pagamento} valor={e.metodoPagamento} />
+        <Item rotulo={t.enc_total} valor={e.totalCentimos != null ? euros(e.totalCentimos) : ''} />
+        <Item rotulo={t.enc_oferta} valor={e.oferta} />
+        <Item rotulo={t.enc_criada} valor={data(e.criadaEm)} />
+        <Item rotulo={t.enc_paga} valor={data(e.pagaEm)} />
+        {e.notaCliente && <Item rotulo={t.msg_cliente} valor={e.notaCliente} largo />}
+      </Grelha>
     </Secao>
   )
 }

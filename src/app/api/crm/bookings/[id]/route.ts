@@ -28,13 +28,18 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!booking) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [historico, reserva] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
-      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName').lean() : null,
+      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime').lean() : null,
     ])
     return NextResponse.json({
       booking,
       totais: totais(booking),
       historico,
       checkins: (reserva as any)?.clients?.length ?? 0,
+      // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
+      listaCheckins: ((reserva as any)?.clients ?? []).map((c: any) => ({
+        nome: [c.firstName, c.lastName].filter(Boolean).join(' '),
+        hora: c.checkInTime ?? null,
+      })),
     })
   } catch (e) {
     console.error('Erro ao ler booking:', e)

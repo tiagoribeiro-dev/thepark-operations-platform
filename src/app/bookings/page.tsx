@@ -4,7 +4,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import {
   ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon, UserGroupIcon, CakeIcon, BriefcaseIcon,
-  AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon,
+  AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon, ChatBubbleLeftEllipsisIcon, ShoppingBagIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, type TextosBooking } from './textos'
@@ -13,6 +13,7 @@ type Linha = {
   _id: string; numero: string; estado: string; tipo: string; data: string; hora: string; horas?: number
   pessoas: number; nomeCliente: string; descricao?: string; total: number; emFalta: number
   festa?: { aniversariante?: string; idade?: number }; empresa?: { nome?: string }
+  nMensagens?: number; importante?: string; origem?: string; encomenda?: { numero?: string }
 }
 
 const ICONE: Record<string, typeof CakeIcon> = {
@@ -228,6 +229,7 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
               {b.descricao ? ` · ${b.descricao}` : ''}
             </p>
             {extra && <p className="text-xs text-gray-500 truncate mt-0.5">{extra}</p>}
+            {b.importante && <p className="text-xs text-amber-800 bg-amber-50 rounded-md px-2 py-0.5 mt-1 truncate">⚠ {b.importante}</p>}
           </div>
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto pl-14 sm:pl-0">
             <span className="flex items-center gap-1 text-sm text-gray-700 bg-gray-50 rounded-full px-2.5 py-1">
@@ -242,6 +244,18 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
                 {t.pago_tudo}
               </span>
             ))}
+            {!!b.nMensagens && (
+              <span className="flex items-center gap-1 text-xs text-gray-600 bg-gray-50 rounded-full px-2.5 py-1" title={t.msg_titulo}>
+                <ChatBubbleLeftEllipsisIcon className="h-4 w-4 text-gray-400" />
+                {b.nMensagens}
+              </span>
+            )}
+            {b.encomenda?.numero && (
+              <span className="flex items-center gap-1 text-xs text-violet-700 bg-violet-50 rounded-full px-2.5 py-1" title={t.sec_encomenda}>
+                <ShoppingBagIcon className="h-4 w-4" />
+                #{b.encomenda.numero}
+              </span>
+            )}
             {b.estado !== 'booked' && (
               <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${b.estado === 'provisional' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
                 {t.estados[b.estado]}

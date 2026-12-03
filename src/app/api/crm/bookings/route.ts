@@ -50,14 +50,15 @@ export async function GET(req: Request) {
         .sort({ data: sentido, hora: sentido })
         .skip((pagina - 1) * porPagina)
         .limit(porPagina)
-        .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome')
+        .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome mensagens.texto mensagens.importante encomenda.numero')
         .lean(),
       Booking.countDocuments(filtro),
     ])
     const lista = bookings.map((b: any) => {
-      const { linhas, pagamentos, descontoCentimos, ...resto } = b
+      const { linhas, pagamentos, descontoCentimos, mensagens = [], ...resto } = b
       const t = totais({ linhas, pagamentos, descontoCentimos })
-      return { ...resto, total: t.bruto, emFalta: t.emFalta }
+      const importante = mensagens.find((m: any) => m.importante)?.texto ?? ''
+      return { ...resto, total: t.bruto, emFalta: t.emFalta, nMensagens: mensagens.length, importante: importante.slice(0, 140) }
     })
     return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / porPagina)) })
   } catch (e) {
