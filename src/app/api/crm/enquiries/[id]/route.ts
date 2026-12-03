@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry from '@/models/crm/Enquiry'
+import '@/models/crm/Booking' // regista o modelo para o populate('booking')
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
@@ -21,7 +22,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const enquiry = await Enquiry.findById(params.id).populate('cliente', 'nome apelido').lean()
+    const enquiry = await Enquiry.findById(params.id).populate('cliente', 'nome apelido').populate('booking', 'numero estado').lean()
     if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [atividades, historico] = await Promise.all([
       Atividade.find({ entidade: 'enquiry', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),

@@ -81,6 +81,21 @@ export default function DetalheEnquiry() {
     return r
   }
 
+  // Make Booking: cria a Booking com os dados da Enquiry e abre-a
+  const fazerBooking = async () => {
+    setAviso('')
+    if (!enquiry?.dataPretendida || !enquiry?.horaPretendida) return setAviso(t.make_booking_falta)
+    if (!confirm(t.make_booking_confirmar)) return
+    const r = await fetch('/api/crm/bookings', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enquiryId: id }),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) return setAviso(j.error === 'data_hora' ? t.make_booking_falta : t.erro)
+    router.push(`/crm/bookings/${j._id}`)
+  }
+
   const apagar = async () => {
     if (!confirm(t.apagar_confirmar)) return
     const r = await fetch(`/api/crm/enquiries/${id}`, { method: 'DELETE' })
@@ -134,6 +149,14 @@ export default function DetalheEnquiry() {
             </h1>
             <p className="text-sm text-gray-600 break-words">{e.titulo}</p>
           </div>
+          {!aEditar && e.booking && (
+            <Link href={`/crm/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">
+              {t.ver_booking} {e.booking.numero}
+            </Link>
+          )}
+          {!aEditar && !e.booking && e.fase !== 'lost' && (
+            <button onClick={fazerBooking} className="px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</button>
+          )}
           {!aEditar && (
             <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>
           )}

@@ -77,6 +77,8 @@ const pt = {
   guardar: 'Save',
   cancelar: 'Cancel',
   editar: 'Edit',
+  make_booking: 'Make Booking', ver_booking: 'Booking', make_booking_confirmar: 'Criar uma Booking com os dados desta Enquiry? A Enquiry passa a Booked.',
+  make_booking_falta: 'Para criar a Booking a Enquiry precisa de Data e Hora pretendidas. Edite a Enquiry primeiro.',
   apagar: 'Delete',
   apagar_confirmar: 'Apagar esta enquiry? Não dá para desfazer.',
   a_carregar: 'A carregar...',
@@ -110,6 +112,8 @@ const pt = {
 
 const en: typeof pt = {
   ...pt,
+  make_booking_confirmar: 'Create a Booking from this Enquiry? The Enquiry will move to Booked.',
+  make_booking_falta: 'The Enquiry needs a Preferred Date and Time to create a Booking. Edit the Enquiry first.',
   vista_abertas: 'Open',
   vista_minhas: 'My Enquiries',
   vista_todas: 'All',
