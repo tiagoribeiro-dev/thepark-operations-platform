@@ -1,6 +1,6 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { PlusIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
 
 type Produto = {
@@ -15,6 +15,7 @@ export default function Products() {
   const [atual, setAtual] = useState<Produto | null>(null)
   const [preco, setPreco] = useState('')
   const [erro, setErro] = useState('')
+  const [aviso, setAviso] = useState('')
 
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/produtos')
@@ -42,18 +43,35 @@ export default function Products() {
     carregar()
   }
 
-  const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
+  // Cria os produtos que se vendem no site (thepark.pt), com os mesmos nomes e preços
+  const importarSite = async () => {
+    setErro('')
+    const r = await fetch('/api/crm/produtos/importar-site', { method: 'POST' })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) return setErro(typeof j.error === 'string' ? j.error : t.erro)
+    setAviso(t.p_importados.replace('{n}', String(j.criados)).replace('{m}', String(j.jaExistiam)))
+    carregar()
+  }
+
+  const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
   const mudar = <K extends keyof Produto>(k: K, v: Produto[K]) => setAtual(a => (a ? { ...a, [k]: v } : a))
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 border-b border-gray-200 flex items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.p_titulo}</h1>
-        <button onClick={() => abrir({ ...VAZIO })} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
+        <button onClick={importarSite} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-full text-gray-700 hover:bg-gray-50">
+          <ArrowDownTrayIcon className="h-4 w-4" />
+          {t.p_importar_site}
+        </button>
+        <button onClick={() => abrir({ ...VAZIO })} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-lg hover:bg-park-700">
           <PlusIcon className="h-4 w-4" />
           {t.p_novo}
         </button>
       </div>
+
+      {aviso && <p className="px-4 py-2 text-sm text-emerald-800 bg-emerald-50 border-b border-emerald-100">{aviso}</p>}
+      {!atual && erro && <p className="px-4 py-2 text-sm text-red-700 bg-red-50 border-b border-red-100">{erro}</p>}
 
       {atual && (
         <div className="p-4 border-b border-gray-200 bg-gray-50 space-y-3">
@@ -99,8 +117,8 @@ export default function Products() {
             </label>
           </div>
           <div className="flex justify-end gap-2">
-            <button onClick={() => setAtual(null)} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md bg-white">{t.cancelar}</button>
-            <button onClick={guardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">{t.guardar}</button>
+            <button onClick={() => setAtual(null)} className="px-4 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">{t.cancelar}</button>
+            <button onClick={guardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-lg hover:bg-park-700">{t.guardar}</button>
           </div>
         </div>
       )}

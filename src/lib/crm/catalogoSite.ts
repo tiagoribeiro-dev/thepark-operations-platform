@@ -1,0 +1,73 @@
+// O que se vende no site thepark.pt (WooCommerce + formulário de reserva do tema), visto a 03/12/2026.
+// Serve para criar os Products de uma vez e para ligar as encomendas do site aos Products.
+// Preços com IVA, em cêntimos. "codigo" = chave da oferta no site (tp_offer) ou do extra.
+
+export type ItemCatalogo = {
+  codigo: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
+  duracaoMinutos: number; porPessoa: boolean
+}
+
+const EXPERIENCIAS: [string, string][] = [
+  ['the-break-in', 'The Break-In'], ['mask-of-the-pharaoh', 'Mask of the Pharaoh'], ['dont-scream', 'Don’t Scream'],
+  ['roboclash', 'Roboclash'], ['nanoclash-focus', 'NanoClash Focus'], ['mission-planet-x', 'Mission Planet X'],
+  ['abyss-vault', 'Abyss Vault'],
+]
+
+export const CATALOGO_SITE: ItemCatalogo[] = [
+  ...EXPERIENCIAS.map(([codigo, nome]) => ({ codigo, nome, categoria: 'experience', precoCentimos: 2250, taxaIva: 23, duracaoMinutos: 60, porPessoa: true })),
+  { codigo: 'experiencia-grupo-11', nome: 'Experiência VR — grupo de 11+ pessoas', categoria: 'experience', precoCentimos: 1800, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
+  { codigo: 'carnival-showdown', nome: 'Carnival Showdown', categoria: 'experience', precoCentimos: 750, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
+  { codigo: 'play-again', nome: 'Play Again', categoria: 'experience', precoCentimos: 1500, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'aniversarios-semana', nome: 'Festa de Aniversário — semana', categoria: 'party', precoCentimos: 1800, taxaIva: 23, duracaoMinutos: 105, porPessoa: true },
+  { codigo: 'aniversarios-fim-de-semana', nome: 'Festa de Aniversário — fim de semana', categoria: 'party', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 105, porPessoa: true },
+  { codigo: 'menu-cake', nome: 'Menu de aniversário com bolo', categoria: 'food', precoCentimos: 650, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'menu-no-cake', nome: 'Menu de aniversário sem bolo', categoria: 'food', precoCentimos: 450, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'menu-own', nome: 'Taxa de ocupação — lanche próprio', categoria: 'food', precoCentimos: 200, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'bebidas', nome: 'Pack de bebidas', categoria: 'drinks', precoCentimos: 349, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'bar-aberto', nome: '1 hora de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
+  { codigo: 'coffee-break', nome: 'Coffee Break', categoria: 'food', precoCentimos: 1367, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'sandochas', nome: 'Almoço Sandochas', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'sandochas-vegan', nome: 'Sandochas Vegan', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'volante', nome: 'Almoço Volante', categoria: 'food', precoCentimos: 2763, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'volante-vegan', nome: 'Volante Vegan', categoria: 'food', precoCentimos: 2763, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'team-building', nome: 'Team Building (valor a confirmar)', categoria: 'teambuilding', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
+  { codigo: 'visitas-estudo', nome: 'Visita de Estudo — escolas e ATL (valor a confirmar)', categoria: 'school', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 90, porPessoa: true },
+  { codigo: 'sala-reuniao', nome: 'Sala de Reunião (valor a confirmar)', categoria: 'room', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
+  { codigo: 'sala-formacao', nome: 'Sala de Formação (valor a confirmar)', categoria: 'room', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
+]
+
+/** Ofertas do formulário de reserva do site -> tipo de Booking e duração (horas) */
+export function tipoDaOferta(oferta: string, pessoas: number): { tipo: string; horas: number } {
+  if (oferta === 'aniversarios') return { tipo: 'kids_party', horas: pessoas > 18 ? 2 : 1.5 }
+  if (oferta.startsWith('team-building') || oferta === 'eventos') return { tipo: 'teambuilding', horas: 2 }
+  if (oferta === 'visitas-estudo') return { tipo: 'school', horas: 1.5 }
+  if (oferta.startsWith('sala') || oferta === 'salas') return { tipo: 'room_rental', horas: 1 }
+  if (oferta === 'carnival-showdown') return { tipo: 'experience', horas: 0.25 }
+  return { tipo: 'experience', horas: 1 }
+}
+
+/** Ofertas do formulário de reserva do site: nome que fica na encomenda ("Experiência / produto") -> chave */
+export const OFERTAS_SITE: Record<string, string> = {
+  'the-break-in': 'The Break-In', 'mask-of-the-pharaoh': 'Mask of the Pharaoh', 'dont-scream': 'Don’t Scream',
+  roboclash: 'Roboclash', 'nanoclash-focus': 'NanoClash Focus', 'mission-planet-x': 'Mission Planet X',
+  'abyss-vault': 'Abyss Vault', 'carnival-showdown': 'Carnival Showdown', aniversarios: 'Festa de Aniversário',
+  'team-building': 'Team Building', 'team-building-ate-25': 'Team Building — até 25 participantes',
+  'team-building-26-45': 'Team Building — 26 a 45 participantes', salas: 'Aluguer de Salas',
+  'sala-formacao': 'Sala de Formação', 'sala-reuniao': 'Sala de Reunião',
+}
+
+const simples = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[’']/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** "Mission Planet X" -> "mission-planet-x" (ou '' se não for uma oferta conhecida) */
+export function ofertaPeloNome(nome: string): string {
+  const n = simples(nome)
+  return Object.entries(OFERTAS_SITE).find(([, v]) => simples(v) === n)?.[0] ?? ''
+}
+
+/** Produtos do WooCommerce (ID) -> código do Product. 1113 = cartão presente (não é reserva). */
+export const PRODUTOS_WOO: Record<number, string> = {
+  1089: 'play-again', 1106: 'bebidas', 1107: 'bar-aberto', 1108: 'coffee-break',
+  1109: 'sandochas', 1110: 'sandochas-vegan', 1111: 'volante', 1112: 'volante-vegan',
+  1133: 'menu-cake', 1134: 'menu-no-cake', 1135: 'menu-own',
+}
+export const CARTAO_PRESENTE_WOO = 1113
