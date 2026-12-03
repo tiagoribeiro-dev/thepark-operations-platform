@@ -1,0 +1,204 @@
+'use client'
+import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import { useLanguage } from '@/context/LanguageContext'
+import { translations } from '@/lib/translations'
+import { normalizarRole } from '@/lib/permissoes'
+import { nomeOrigem, mensagemErro } from '@/app/crm/textos'
+import FormCliente, { paraValores, type ValoresCliente } from '../FormCliente'
+
+type T = (typeof translations)['pt']
+type Historico = { _id: string; acao: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[]; createdAt: string }
+type Visita = { _id: string; data: string; tipo: string }
+
+const rotuloCampo = (t: T, campo: string) =>
+  ({
+    tipo: t.crm_type, nome: t.crm_first_name, apelido: t.crm_last_name, email: t.crm_email, telefone: t.crm_phone,
+    dataNascimento: t.crm_dob, cidade: t.crm_city, idioma: t.crm_language, aceitaMarketing: t.crm_marketing, notas: t.crm_notes,
+    'empresa.nome': t.crm_company_name, 'empresa.nif': t.crm_vat, 'empresa.email': t.crm_company_email,
+    'empresa.morada': t.crm_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
+  } as Record<string, string>)[campo] ?? campo
+
+const mostrar = (t: T, v: unknown) => (v === true ? t.crm_yes : v === false ? t.crm_no : v == null || v === '' ? '—' : String(v))
+
+export default function DetalheCliente() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const { language } = useLanguage()
+  const t = translations[language]
+  const { data: session } = useSession()
+  const isAdmin = normalizarRole(session?.user?.role) === 'admin'
+
+  const [cliente, setCliente] = useState<any>(null)
+  const [historico, setHistorico] = useState<Historico[]>([])
+  const [visitas, setVisitas] = useState<Visita[]>([])
+  const [estado, setEstado] = useState<'a_carregar' | 'ok' | 'erro'>('a_carregar')
+  const [erroTexto, setErroTexto] = useState('')
+  const [aEditar, setAEditar] = useState(false)
+
+  const carregar = useCallback(async () => {
+    const r = await fetch(`/api/crm/clientes/${id}`)
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) {
+      setErroTexto(mensagemErro(t, j.error))
+      return setEstado('erro')
+    }
+    setCliente(j.cliente)
+    setHistorico(j.historico)
+    setVisitas(j.visitas)
+    setEstado('ok')
+  }, [id, t])
+
+  useEffect(() => { carregar() }, [carregar])
+
+  const guardar = async (v: ValoresCliente) => {
+    const r = await fetch(`/api/crm/clientes/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(v),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) return { erro: j.error }
+    setAEditar(false)
+    await carregar()
+    return {}
+  }
+
+  const apagar = async () => {
+    if (!confirm(t.crm_delete_confirm)) return
+    const r = await fetch(`/api/crm/clientes/${id}`, { method: 'DELETE' })
+    if (r.ok) router.push('/crm/clientes')
+    else alert(t.crm_error)
+  }
+
+  if (estado === 'a_carregar') return <p className="text-center text-gray-400 py-12">{t.crm_loading}</p>
+  if (estado === 'erro')
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-600">{erroTexto}</p>
+        <Link href="/crm/clientes" className="text-park-700 hover:underline text-sm">{t.crm_nav_clients}</Link>
+      </div>
+    )
+
+  const nomeCompleto = [cliente.nome, cliente.apelido].filter(Boolean).join(' ')
+  const detalhes: [string, unknown][] = [
+    [t.crm_email, cliente.email],
+    [t.crm_phone, cliente.telefone],
+    [t.crm_dob, cliente.dataNascimento],
+    [t.crm_city, cliente.cidade],
+    [t.crm_language, cliente.idioma],
+    [t.crm_marketing, cliente.aceitaMarketing],
+    [t.crm_col_source, nomeOrigem(t, cliente.origem)],
+    [t.crm_col_created, new Date(cliente.createdAt).toLocaleString('pt-PT')],
+  ]
+  if (cliente.tipo === 'B2B') {
+    detalhes.push(
+      [t.crm_company_name, cliente.empresa?.nome],
+      [t.crm_vat, cliente.empresa?.nif],
+      [t.crm_company_email, cliente.empresa?.email],
+      [t.crm_address, [cliente.empresa?.morada, cliente.empresa?.codigoPostal, cliente.empresa?.cidade].filter(Boolean).join(', ')],
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Cabeçalho do registo */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-center gap-3">
+        <div className="mr-auto">
+          <p className="text-xs text-gray-500">{t.crm_nav_clients}</p>
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+            {nomeCompleto}
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cliente.tipo === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
+              {cliente.tipo}
+            </span>
+          </h1>
+        </div>
+        {!aEditar && (
+          <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
+            {t.crm_edit}
+          </button>
+        )}
+        {isAdmin && !aEditar && (
+          <button onClick={apagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">
+            {t.crm_delete}
+          </button>
+        )}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        {/* Detalhes / edição */}
+        <section className="lg:col-span-2 bg-white rounded-lg border border-gray-200 p-5">
+          <h2 className="font-semibold text-gray-800 mb-4">{t.crm_details}</h2>
+          {aEditar ? (
+            <FormCliente inicial={paraValores(cliente)} aoGuardar={guardar} aoCancelar={() => setAEditar(false)} />
+          ) : (
+            <>
+              <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3">
+                {detalhes.map(([rotulo, valor]) => (
+                  <div key={rotulo} className="border-b border-gray-100 pb-2">
+                    <dt className="text-xs text-gray-500">{rotulo}</dt>
+                    <dd className="text-sm text-gray-900 break-words">{mostrar(t, valor)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {cliente.notas && (
+                <div className="mt-4">
+                  <p className="text-xs text-gray-500">{t.crm_notes}</p>
+                  <p className="text-sm text-gray-900 whitespace-pre-wrap">{cliente.notas}</p>
+                </div>
+              )}
+            </>
+          )}
+        </section>
+
+        <div className="space-y-4">
+          {/* Visitas */}
+          <section className="bg-white rounded-lg border border-gray-200 p-5">
+            <h2 className="font-semibold text-gray-800 mb-3">{t.crm_visits} ({visitas.length})</h2>
+            {visitas.length === 0 ? (
+              <p className="text-sm text-gray-400">{t.crm_no_visits}</p>
+            ) : (
+              <ul className="space-y-1 text-sm">
+                {visitas.map(v => (
+                  <li key={v._id} className="flex justify-between">
+                    <span>{v.data}</span>
+                    <span className="text-gray-500">{v.tipo}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {/* Histórico */}
+          <section className="bg-white rounded-lg border border-gray-200 p-5">
+            <h2 className="font-semibold text-gray-800 mb-3">{t.crm_history}</h2>
+            {historico.length === 0 ? (
+              <p className="text-sm text-gray-400">{t.crm_no_history}</p>
+            ) : (
+              <ul className="space-y-3 text-sm">
+                {historico.map(h => {
+                  const u = h.utilizador?.nome || '—'
+                  return (
+                    <li key={h._id} className="border-l-2 border-park-200 pl-3">
+                      <p className="text-xs text-gray-500">{new Date(h.createdAt).toLocaleString('pt-PT')}</p>
+                      <p className="text-gray-800">
+                        {h.acao === 'criado' ? t.crm_hist_created.replace('{u}', u) : h.acao === 'apagado' ? t.crm_hist_deleted.replace('{u}', u) : t.crm_hist_changed.replace('{u}', u)}
+                      </p>
+                      {h.alteracoes.map(a => (
+                        <p key={a.campo} className="text-xs text-gray-600">
+                          <span className="font-medium">{rotuloCampo(t, a.campo)}:</span> {mostrar(t, a.de)} → {mostrar(t, a.para)}
+                        </p>
+                      ))}
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
