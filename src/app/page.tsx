@@ -38,7 +38,7 @@ export default function LoginPage() {
       })
 
       if (result?.error) {
-        setError(t.login_error)
+        setError(result.error === 'DemasiadasTentativas' ? t.login_blocked : t.login_error)
         setLoading(false)
       } else if (result?.ok) {
         // Vai direto para o portal (sem animação de boas-vindas)

@@ -5,6 +5,7 @@ import CredentialsProvider from 'next-auth/providers/credentials'
 import { getEmployeeByNameForAuth, getEmployeeById } from '@/lib/employeeService'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
 import bcrypt from 'bcryptjs'
+import { estaBloqueado, registarFalha, limparFalhas, ipDoPedido, ERRO_BLOQUEADO } from '@/lib/limiteLogin'
 
 // De quanto em quanto tempo a sessão volta a ler a role e os quadrados da base de dados.
 // Assim, quando o admin muda a role/quadrados de alguém, a mudança chega a essa pessoa
@@ -19,19 +20,24 @@ export const authOptions: NextAuthOptions = {
         name: { label: "Nome", type: "text" },
         password: { label: "Password", type: "password" }
       },
-      async authorize(credentials) {
+      async authorize(credentials, req) {
         if (typeof credentials?.name !== 'string' || typeof credentials.password !== 'string' ||
             !credentials.name || !credentials.password) {
           return null
         }
-        const employee = await getEmployeeByNameForAuth(credentials.name);
-        if (!employee) { return null }
+        const nome = credentials.name.slice(0, 100)
+        const ip = ipDoPedido(req?.headers as Record<string, unknown> | undefined)
 
-        const passwordsMatch = await bcrypt.compare(
-          credentials.password,
-          employee.password
-        )
-        if (!passwordsMatch) { return null }
+        // Demasiadas falhas nos últimos 15 minutos: recusa sem sequer verificar a password
+        if (await estaBloqueado(nome, ip)) throw new Error(ERRO_BLOQUEADO)
+
+        const employee = await getEmployeeByNameForAuth(nome);
+        const passwordsMatch = !!employee && await bcrypt.compare(credentials.password, employee.password)
+        if (!employee || !passwordsMatch) {
+          await registarFalha(nome, ip)
+          return null
+        }
+        await limparFalhas(nome)
 
         return {
           id: employee._id.toString(),
