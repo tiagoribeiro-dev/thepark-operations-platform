@@ -36,6 +36,7 @@ type Livros = Record<string, Record<string, LivroFuncionario>>
 // Um ficheiro de livro de ponto escolhido na janela de importação
 interface FicheiroLivro {
   fileName: string
+  livroName: string  // nome escrito no livro (o mais recente preenchido); vale para todos os meses
   meses: MesLivro[]
   employeeId: string // "" = ainda não escolhido
   erro: boolean      // não parece um livro de ponto
@@ -195,15 +196,9 @@ export default function GestaoHorasPage() {
 
   // --- Importar livros de ponto (Excel escrito pelos funcionários) ---
   const [livroFicheiros, setLivroFicheiros] = useState<FicheiroLivro[] | null>(null) // null = janela fechada
-  const [livroMes, setLivroMes] = useState('')
   const [livroLendo, setLivroLendo] = useState(false)
   const [livroGuardando, setLivroGuardando] = useState(false)
   const [livroErro, setLivroErro] = useState('')
-
-  const mesesNosLivros = useMemo(
-    () => Array.from(new Set((livroFicheiros ?? []).flatMap(f => f.meses.map(m => m.month)))).sort().reverse(),
-    [livroFicheiros],
-  )
 
   const abrirLivros = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const ficheiros = Array.from(e.target.files ?? [])
@@ -229,14 +224,12 @@ export default function GestaoHorasPage() {
         const sugerido = conhecido ?? (nome ? sugerirFuncionario(nome, pessoas) : null)
         lidos.push({
           fileName: f.name,
+          livroName: nome,
           meses,
           employeeId: sugerido != null && !estaExcluido(sugerido) ? String(sugerido) : '',
           erro: meses.length === 0,
         })
       }
-      const todosMeses = Array.from(new Set(lidos.flatMap(f => f.meses.map(m => m.month)))).sort().reverse()
-      // Por defeito compara o mês que está aberto na página (se existir nos livros)
-      setLivroMes(todosMeses.includes(month) ? month : todosMeses[0] ?? '')
       setLivroErro('')
       setLivroFicheiros(lidos)
     } catch (err: any) {
@@ -246,12 +239,11 @@ export default function GestaoHorasPage() {
     }
   }
 
-  const livrosParaImportar = (livroFicheiros ?? [])
-    .map(f => ({ f, mes: f.meses.find(m => m.month === livroMes) }))
-    .filter(x => x.mes && x.f.employeeId !== '')
+  // Livros com funcionário escolhido e com pelo menos um mês com horas
+  const livrosParaImportar = (livroFicheiros ?? []).filter(f => f.meses.length > 0 && f.employeeId !== '')
 
   const importarLivros = async () => {
-    const ids = livrosParaImportar.map(x => x.f.employeeId)
+    const ids = livrosParaImportar.map(f => f.employeeId)
     if (new Set(ids).size !== ids.length) {
       setLivroErro(t.hm_book_duplicate)
       return
@@ -263,23 +255,28 @@ export default function GestaoHorasPage() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          livros: livrosParaImportar.map(({ f, mes }) => ({
-            month: livroMes,
-            employeeId: Number(f.employeeId),
-            employeeName: pessoas.find(([id]) => String(id) === f.employeeId)?.[1] ?? '',
-            livroName: mes!.name,
-            fileName: f.fileName,
-            days: mes!.days,
-          })),
+          // Um registo por cada mês de cada livro (o servidor substitui o que já houver desse funcionário/mês)
+          livros: livrosParaImportar.flatMap(f =>
+            f.meses.map(mes => ({
+              month: mes.month,
+              employeeId: Number(f.employeeId),
+              employeeName: pessoas.find(([id]) => String(id) === f.employeeId)?.[1] ?? '',
+              livroName: f.livroName || mes.name,
+              fileName: f.fileName,
+              days: mes.days,
+            })),
+          ),
         }),
       })
       const data = await res.json()
       if (!res.ok) throw new Error(erroApi(data))
       setLivroFicheiros(null)
-      setMessage(t.hm_book_done.replace('{n}', String(data.total)).replace('{month}', nomeMes(livroMes)))
-      await carregar()
-      setMonth(livroMes) // abre o separador do mês importado
-      setWeek('')
+      setMessage(
+        t.hm_book_done
+          .replace('{n}', String(livrosParaImportar.length))
+          .replace('{months}', String(data.total)),
+      )
+      await carregar() // fica no mês que estava aberto, já com a conferência atualizada
     } catch (err: any) {
       setLivroErro(err.message)
     } finally {
@@ -287,6 +284,8 @@ export default function GestaoHorasPage() {
     }
   }
 
+  const mesCurto = (m?: string) =>
+    m ? new Intl.DateTimeFormat(locale, { month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z')).replace('.', '') : ''
   const nomeMes = (m: string) =>
     new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(m + '-01T00:00:00Z'))
 
@@ -783,15 +782,6 @@ export default function GestaoHorasPage() {
               </button>
             </div>
 
-            <label className="block text-sm font-semibold text-gray-700 sm:w-72">
-              {t.hm_book_month}
-              <select className={selectClass} value={livroMes} onChange={e => setLivroMes(e.target.value)}>
-                {mesesNosLivros.map(m => (
-                  <option key={m} value={m}>{nomeMes(m)}</option>
-                ))}
-              </select>
-            </label>
-
             <div className="overflow-x-auto border border-gray-100 rounded-lg">
               <table className="w-full text-sm">
                 <thead className="bg-gray-50">
@@ -804,25 +794,37 @@ export default function GestaoHorasPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-100">
                   {livroFicheiros.map((f, i) => {
-                    const mes = f.meses.find(m => m.month === livroMes)
+                    const mesAberto = f.meses.find(m => m.month === month)
+                    const primeiro = f.meses[0]?.month
+                    const ultimo = f.meses[f.meses.length - 1]?.month
                     return (
                       <tr key={i}>
                         <td className={`${td} max-w-[14rem] truncate`} title={f.fileName}>{f.fileName}</td>
-                        <td className={td}>{mes?.name || '—'}</td>
+                        <td className={td}>{f.livroName || '—'}</td>
                         <td className={td}>
                           {f.erro ? (
                             <span className="text-red-600">{t.hm_book_unreadable}</span>
-                          ) : mes ? (
-                            `${horas(mes.total)} · ${mes.days.length} d`
                           ) : (
-                            <span className="text-gray-400">{t.hm_book_no_month}</span>
+                            <>
+                              <span className="capitalize">
+                                {t.hm_book_months
+                                  .replace('{n}', String(f.meses.length))
+                                  .replace('{from}', mesCurto(primeiro))
+                                  .replace('{to}', mesCurto(ultimo))}
+                              </span>
+                              {mesAberto && (
+                                <span className="block text-xs text-gray-500">
+                                  {t.hm_book_this_month.replace('{month}', nomeMes(month)).replace('{h}', horas(mesAberto.total))}
+                                </span>
+                              )}
+                            </>
                           )}
                         </td>
                         <td className={td}>
                           <select
                             className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500"
                             value={f.employeeId}
-                            disabled={!mes}
+                            disabled={f.meses.length === 0}
                             onChange={e =>
                               setLivroFicheiros(fs => fs!.map((x, j) => (j === i ? { ...x, employeeId: e.target.value } : x)))
                             }

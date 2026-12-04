@@ -21,7 +21,8 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Pedido inválido.', code: 'bad_request' }, { status: 400 })
   }
   const livros = Array.isArray(input?.livros) ? input.livros : null
-  if (!livros || livros.length === 0 || livros.length > 100) {
+  // Até ~12 meses por livro de ponto x nº de funcionários
+  if (!livros || livros.length === 0 || livros.length > 1000) {
     return NextResponse.json({ error: 'Não há livros de ponto para importar.', code: 'no_books' }, { status: 400 })
   }
 
