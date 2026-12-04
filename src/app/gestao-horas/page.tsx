@@ -8,6 +8,8 @@ import {
   ArrowDownTrayIcon,
   PencilSquareIcon,
   TableCellsIcon,
+  TrashIcon,
+  ExclamationTriangleIcon,
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
@@ -375,6 +377,46 @@ export default function GestaoHorasPage() {
   const datasMes = mensais.map(r => r.date).sort()
   const intervalo = datasMes.length ? `${dataPT(datasMes[0])} – ${dataPT(datasMes[datasMes.length - 1])}` : ''
 
+  // --- Apagar as horas do mês (relógio ou Excel) para começar de novo ---
+  const [apagarAberto, setApagarAberto] = useState(false)
+  const [apagarTipo, setApagarTipo] = useState<'relogio' | 'excel' | null>(null) // null = a escolher
+  const [aApagar, setAApagar] = useState(false)
+
+  const marcacoesDoMes = records.filter(r => r.date.startsWith(month))
+  const correcoesDoMes = marcacoesDoMes.filter(r => r.revision > 0).length
+  const livrosDoMes = Object.keys(livros[month] ?? {}).length
+
+  const abrirApagar = () => {
+    setApagarTipo(null)
+    setApagarAberto(true)
+  }
+
+  const apagarMes = async () => {
+    if (!apagarTipo || !month) return
+    setAApagar(true)
+    setError('')
+    setMessage('')
+    try {
+      const res = await fetch(`/api/horas/mes?month=${month}&tipo=${apagarTipo}`, { method: 'DELETE' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(erroApi(data))
+      setMessage(
+        (apagarTipo === 'relogio' ? t.hm_del_done_clock : t.hm_del_done_excel)
+          .replace('{n}', String(data.apagadas ?? 0))
+          .replace('{month}', nomeMes(month)),
+      )
+      setApagarAberto(false)
+      setAberto(null)
+      setWeek('')
+      await carregar()
+    } catch (err: any) {
+      setError(err.message)
+      setApagarAberto(false)
+    } finally {
+      setAApagar(false)
+    }
+  }
+
   // --- Exportar Excel (folhas Resumo e Marcações, como no site antigo) ---
   const exportarExcel = async () => {
     const XLSX = await import('xlsx')
@@ -469,7 +511,7 @@ export default function GestaoHorasPage() {
                     ativo ? 'bg-park-600 text-white shadow' : 'text-gray-700 hover:bg-gray-100'
                   }`}
                 >
-                  <span className="block font-semibold capitalize">{nomeMes(m)}</span>
+                  <span className="block font-semibold first-letter:uppercase">{nomeMes(m)}</span>
                   <span className={`block text-xs ${ativo ? 'text-park-100' : 'text-gray-500'}`}>
                     {[temRelogio && t.hm_tab_clock, nLivros > 0 && t.hm_tab_books.replace('{n}', String(nLivros))]
                       .filter(Boolean)
@@ -535,6 +577,14 @@ export default function GestaoHorasPage() {
               <ArrowDownTrayIcon className="h-5 w-5" />
               {t.hm_export}
             </button>
+            <button
+              onClick={abrirApagar}
+              disabled={!month || (marcacoesDoMes.length === 0 && livrosDoMes === 0)}
+              className="flex items-center gap-2 px-4 py-2 bg-white text-red-600 border border-red-300 rounded-lg hover:bg-red-50 disabled:opacity-50 transition"
+            >
+              <TrashIcon className="h-5 w-5" />
+              {t.hm_del_button}
+            </button>
             {intervalo && <span className="text-sm text-gray-500 ml-auto">{intervalo}</span>}
           </div>
           {message && <p className="mt-4 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3">{message}</p>}
@@ -594,7 +644,7 @@ export default function GestaoHorasPage() {
             <section className="bg-white rounded-xl shadow-lg overflow-hidden">
               <div className="px-6 pt-6 pb-4">
                 <h2 className="text-xl font-bold text-gray-800">
-                  {t.hm_comparison} · <span className="capitalize">{month && nomeMes(month)}</span>
+                  {t.hm_comparison} · <span className="inline-block first-letter:uppercase">{month && nomeMes(month)}</span>
                   {week && <span className="text-gray-500 font-normal text-base"> · {t.hm_week_of.replace('{date}', dataPT(week))}</span>}
                 </h2>
                 <p className="text-sm text-gray-500 mt-1">{temConferencia ? t.hm_comparison_desc : t.hm_comparison_empty}</p>
@@ -768,6 +818,98 @@ export default function GestaoHorasPage() {
         )}
       </div>
 
+      {/* Janela de apagar as horas do mês */}
+      {apagarAberto && (
+        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => !aApagar && setApagarAberto(false)}>
+          <div onClick={e => e.stopPropagation()} className="bg-white rounded-xl shadow-2xl w-full max-w-lg p-6 space-y-4">
+            <div className="flex justify-between items-start gap-4">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  {t.hm_del_title.replace('{month}', nomeMes(month))}
+                </h2>
+                <p className="text-sm text-gray-500 mt-1">{t.hm_del_hint}</p>
+              </div>
+              <button type="button" onClick={() => setApagarAberto(false)} disabled={aApagar} className="text-gray-400 hover:text-gray-600">
+                <XMarkIcon className="h-6 w-6" />
+              </button>
+            </div>
+
+            {apagarTipo === null ? (
+              // 1.º passo: escolher o que apagar
+              <div className="space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setApagarTipo('relogio')}
+                  disabled={marcacoesDoMes.length === 0}
+                  className="w-full text-left p-4 rounded-xl border border-gray-200 hover:border-red-300 hover:bg-red-50 disabled:opacity-50 disabled:hover:bg-white disabled:hover:border-gray-200 transition"
+                >
+                  <p className="font-semibold text-gray-900 flex items-center gap-2">
+                    <ArrowUpTrayIcon className="h-5 w-5 text-park-600" />
+                    {t.hm_del_clock}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {marcacoesDoMes.length === 0
+                      ? t.hm_del_nothing
+                      : t.hm_del_clock_desc.replace('{n}', String(marcacoesDoMes.length)) +
+                        (correcoesDoMes > 0 ? t.hm_del_fixes.replace('{c}', String(correcoesDoMes)) : '')}
+                  </p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setApagarTipo('excel')}
+                  disabled={livrosDoMes === 0}
+                  className="w-full text-left p-4 rounded-xl border border-gray-200 hover:border-red-300 hover:bg-red-50 disabled:opacity-50 disabled:hover:bg-white disabled:hover:border-gray-200 transition"
+                >
+                  <p className="font-semibold text-gray-900 flex items-center gap-2">
+                    <TableCellsIcon className="h-5 w-5 text-park-800" />
+                    {t.hm_del_excel}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {livrosDoMes === 0 ? t.hm_del_nothing : t.hm_del_excel_desc.replace('{n}', String(livrosDoMes))}
+                  </p>
+                </button>
+                <div className="flex justify-end">
+                  <button type="button" onClick={() => setApagarAberto(false)} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition">
+                    {t.hm_cancel}
+                  </button>
+                </div>
+              </div>
+            ) : (
+              // 2.º passo: confirmar
+              <div className="space-y-4">
+                <div className="flex gap-3 p-4 rounded-xl bg-red-50 border border-red-200">
+                  <ExclamationTriangleIcon className="h-6 w-6 text-red-600 shrink-0" />
+                  <p className="text-sm text-red-800">
+                    {(apagarTipo === 'relogio' ? t.hm_del_confirm_clock : t.hm_del_confirm_excel)
+                      .replace('{n}', String(apagarTipo === 'relogio' ? marcacoesDoMes.length : livrosDoMes))
+                      .replace('{fixes}', correcoesDoMes > 0 ? t.hm_del_and_fixes.replace('{c}', String(correcoesDoMes)) : '')
+                      .replace('{month}', nomeMes(month))}
+                  </p>
+                </div>
+                <div className="flex gap-3 justify-end">
+                  <button type="button" onClick={() => setApagarTipo(null)} disabled={aApagar} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition">
+                    {t.hm_del_back}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={apagarMes}
+                    disabled={aApagar}
+                    className="flex items-center gap-2 px-4 py-2 bg-red-600 text-white font-semibold rounded-lg hover:bg-red-700 disabled:opacity-60 transition"
+                  >
+                    {aApagar ? (
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    ) : (
+                      <TrashIcon className="h-5 w-5" />
+                    )}
+                    {t.hm_del_yes}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Janela de importação dos livros de ponto */}
       {livroFicheiros && (
         <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setLivroFicheiros(null)}>
@@ -806,7 +948,7 @@ export default function GestaoHorasPage() {
                             <span className="text-red-600">{t.hm_book_unreadable}</span>
                           ) : (
                             <>
-                              <span className="capitalize">
+                              <span>
                                 {t.hm_book_months
                                   .replace('{n}', String(f.meses.length))
                                   .replace('{from}', mesCurto(primeiro))

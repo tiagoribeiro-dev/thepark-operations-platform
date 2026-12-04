@@ -113,10 +113,10 @@ export default function SeletorSemanas({ value, onChange, locale, semanasGuardad
         <button
           type="button"
           onClick={() => { setAnoGrelha(anoAtual); setGrelhaAberta(a => !a) }}
-          className="flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold text-gray-800 capitalize hover:bg-park-50 hover:text-park-700"
+          className="flex items-center gap-1 px-3 py-1.5 rounded-lg font-bold text-gray-800 hover:bg-park-50 hover:text-park-700"
           aria-expanded={grelhaAberta}
         >
-          {nomeMes}
+          <span className="inline-block first-letter:uppercase">{nomeMes}</span>
           <ChevronDownIcon className={`w-4 h-4 transition-transform ${grelhaAberta ? 'rotate-180' : ''}`} />
         </button>
 
