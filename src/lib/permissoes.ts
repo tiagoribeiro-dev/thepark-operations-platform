@@ -23,6 +23,7 @@ export type Quadrado =
   | 'criarHorarios'
   | 'crm'
   | 'bookings'
+  | 'minhasHoras'
 
 export const HREF: Record<Quadrado, string> = {
   reservas: '/gestao-reserva',
@@ -36,10 +37,11 @@ export const HREF: Record<Quadrado, string> = {
   criarHorarios: '/criar-horarios',
   crm: '/crm',
   bookings: '/bookings',
+  minhasHoras: '/minhas-horas',
 }
 
 // Os 4 de sempre: toda a gente (Host, Manager, Admin) vê-os, não se podem tirar
-export const QUADRADOS_BASE: Quadrado[] = ['reservas', 'checkin', 'disponibilidade', 'horario']
+export const QUADRADOS_BASE: Quadrado[] = ['reservas', 'checkin', 'disponibilidade', 'horario', 'minhasHoras']
 
 // Os que o admin pode dar a mais a um Host/Manager
 export const QUADRADOS_EXTRA: Quadrado[] = ['funcionarios', 'adminpanel', 'clientes', 'horas', 'criarHorarios', 'crm', 'bookings']
@@ -47,13 +49,13 @@ export const QUADRADOS_EXTRA: Quadrado[] = ['funcionarios', 'adminpanel', 'clien
 // Ordem em que aparecem no portal "simples" (Host/Manager)
 export const ORDEM_QUADRADOS: Quadrado[] = [
   'reservas', 'checkin', 'funcionarios', 'adminpanel',
-  'disponibilidade', 'horario', 'clientes', 'horas', 'criarHorarios', 'crm', 'bookings',
+  'disponibilidade', 'horario', 'minhasHoras', 'clientes', 'horas', 'criarHorarios', 'crm', 'bookings',
 ]
 
 // Grupos (as secções grandes do portal dos admins e do menu de permissões)
 export type Grupo = 'rh' | 'administracao' | 'comercial'
 export const GRUPOS: Record<Grupo, Quadrado[]> = {
-  rh: ['reservas', 'disponibilidade', 'horario', 'horas', 'criarHorarios'],
+  rh: ['reservas', 'disponibilidade', 'horario', 'minhasHoras', 'horas', 'criarHorarios'],
   administracao: ['checkin', 'funcionarios', 'clientes', 'adminpanel'],
   comercial: ['crm', 'bookings'],
 }

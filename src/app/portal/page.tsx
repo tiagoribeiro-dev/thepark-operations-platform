@@ -7,6 +7,7 @@ import {
   UsersIcon,
   UserGroupIcon,
   ClockIcon,
+  PencilSquareIcon,
   ArrowRightOnRectangleIcon,
   ArrowLeftIcon,
   ArrowRightIcon,
@@ -51,6 +52,7 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
   criarHorarios: { icon: PlusCircleIcon, title: 'create_schedules', desc: 'create_schedules_desc' },
   crm: { icon: PresentationChartLineIcon, title: 'crm_card', desc: 'crm_card_desc' },
   bookings: { icon: CalendarDaysIcon, title: 'bookings_card', desc: 'bookings_card_desc' },
+  minhasHoras: { icon: PencilSquareIcon, title: 'mh_card', desc: 'mh_card_desc' },
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 

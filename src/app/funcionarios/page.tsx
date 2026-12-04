@@ -49,6 +49,7 @@ export default function FuncionariosPage(): JSX.Element {
     criarHorarios: t.create_schedules,
     crm: t.crm_card,
     bookings: t.bookings_card,
+    minhasHoras: t.mh_card,
   }
   const nomeGrupo: Record<Grupo, string> = { rh: t.sec_rh, administracao: t.sec_admin, comercial: t.sec_comercial }
 
