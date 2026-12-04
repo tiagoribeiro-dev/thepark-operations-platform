@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, PencilSquareIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, PencilSquareIcon, ExclamationTriangleIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -79,7 +79,7 @@ export default function MinhasHoras() {
   const nomeMes = new Date(`${mes}-15T12:00:00`).toLocaleDateString(local, { month: 'long', year: 'numeric' })
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-park-50 to-park-100 p-4 sm:p-8 font-sans">
+    <div className="min-h-screen bg-gradient-to-br from-park-50 to-park-100 p-3 sm:p-8 font-sans">
       <div className="max-w-3xl mx-auto space-y-4">
         <header className="flex flex-wrap justify-between items-center gap-3 bg-white p-5 sm:p-6 rounded-xl shadow-lg">
           <div className="min-w-0">
@@ -118,12 +118,12 @@ export default function MinhasHoras() {
         )}
 
         {/* Mês, pessoa (gestores) e total */}
-        <section className="bg-white rounded-xl shadow-lg p-5 space-y-4">
+        <section className="bg-white rounded-xl shadow-lg p-4 sm:p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <button onClick={() => setMes(somarMes(mes, -1))} className="p-2 rounded-full hover:bg-gray-100" aria-label="‹">
               <ChevronLeftIcon className="h-5 w-5" />
             </button>
-            <p className="text-lg font-bold text-gray-900 first-letter:uppercase">{nomeMes}</p>
+            <p className="text-base sm:text-lg font-bold text-gray-900 whitespace-nowrap first-letter:uppercase">{nomeMes}</p>
             <button
               onClick={() => setMes(somarMes(mes, 1))}
               disabled={mes >= hoje.slice(0, 7)}
@@ -250,22 +250,27 @@ function EditarDia({ date, dia, turnos, userId, t, aoFechar, aoGuardar }: {
     setAGuardar(false)
   }
 
-  const campo = 'w-full px-3 py-2 text-base border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
+  const campo = 'w-full min-w-0 px-2 sm:px-3 py-2 text-base border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
   return (
     <div className="px-4 pb-4 pt-1 space-y-3 border-t border-gray-100">
       {periodos.map((p, i) => (
         <div key={i} className="flex items-end gap-2">
-          <label className="flex-1 text-xs text-gray-500">
+          <label className="flex-1 min-w-0 text-xs text-gray-500">
             {t.mh_from}
             <input type="time" value={p[0]} onChange={e => mudar(i, 0, e.target.value)} className={campo} />
           </label>
-          <label className="flex-1 text-xs text-gray-500">
+          <label className="flex-1 min-w-0 text-xs text-gray-500">
             {t.mh_to}
             <input type="time" value={p[1]} onChange={e => mudar(i, 1, e.target.value)} className={campo} />
           </label>
           {periodos.length > 1 && (
-            <button onClick={() => setPeriodos(ps => ps.filter((_, k) => k !== i))} className="px-2 py-2 text-sm text-gray-400 hover:text-red-600">
-              {t.mh_remove_period}
+            <button
+              onClick={() => setPeriodos(ps => ps.filter((_, k) => k !== i))}
+              aria-label={t.mh_remove_period}
+              title={t.mh_remove_period}
+              className="shrink-0 p-2.5 rounded-lg text-gray-400 hover:text-red-600 hover:bg-red-50"
+            >
+              <XMarkIcon className="h-5 w-5" />
             </button>
           )}
         </div>
