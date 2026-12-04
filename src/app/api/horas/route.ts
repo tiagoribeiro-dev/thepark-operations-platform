@@ -4,7 +4,6 @@ import HorasCorrecao from '@/models/HorasCorrecao'
 import HorasLivro from '@/models/HorasLivro'
 import HorasLivroNome from '@/models/HorasLivroNome'
 import { ligarBD, exigirAdmin, semCache } from '@/lib/horas/servidor'
-import { livroPonto } from '@/lib/horas/livroPonto'
 import { IDS_EXCLUIDOS, type Marcacao, type LivroFuncionario } from '@/lib/horas/regras'
 
 export const dynamic = 'force-dynamic'
@@ -58,8 +57,7 @@ export async function GET() {
     // nome normalizado no livro -> ID no relógio (escolhas feitas em importações anteriores)
     const nomesLivro: Record<string, number> = Object.fromEntries(nomesBD.map(n => [n.nome, n.employeeId]))
 
-    // comparison = totais antigos recuperados do site do chefe (só totais), usados quando não há livro importado
-    return NextResponse.json({ records, comparison: livroPonto, livros, nomesLivro }, { headers: semCache })
+    return NextResponse.json({ records, livros, nomesLivro }, { headers: semCache })
   } catch (e) {
     console.error('Erro ao carregar horas:', e)
     return NextResponse.json({ error: 'Não foi possível carregar as horas.', code: 'load_failed' }, { status: 500 })

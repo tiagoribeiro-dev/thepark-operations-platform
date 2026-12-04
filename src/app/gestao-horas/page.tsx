@@ -31,7 +31,6 @@ import {
 import { lerLivroPonto } from '@/lib/horas/livroPontoExcel'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 
-type Comparacao = Record<string, Record<string, number | null>>
 type Livros = Record<string, Record<string, LivroFuncionario>>
 
 // Um ficheiro de livro de ponto escolhido na janela de importação
@@ -63,7 +62,6 @@ export default function GestaoHorasPage() {
   const erroApi = (data: any) => (data?.code && (t as any)[`hm_err_${data.code}`]) || data?.error || t.hm_err_load_failed
 
   const [records, setRecords] = useState<Marcacao[]>([])
-  const [comparison, setComparison] = useState<Comparacao>({})
   const [livros, setLivros] = useState<Livros>({})
   const [nomesLivro, setNomesLivro] = useState<Record<string, number>>({})
   const [loading, setLoading] = useState(true)
@@ -91,7 +89,6 @@ export default function GestaoHorasPage() {
       const data = await res.json()
       if (!res.ok) throw new Error(erroApi(data))
       setRecords(data.records)
-      setComparison(data.comparison)
       setLivros(data.livros ?? {})
       setNomesLivro(data.nomesLivro ?? {})
     } catch (e: any) {
@@ -322,10 +319,8 @@ export default function GestaoHorasPage() {
   const totalPendentes = grupos.reduce((n, g) => n + g.missing, 0)
   // --- Conferência relógio vs. livro de ponto ---
   // Usa os livros importados (dia a dia, por isso funciona também por semana).
-  // Se não houver livro importado, usa os totais antigos do site do chefe (só mês inteiro).
   const naSemana = (date: string) => !week || segundaFeira(date) === week
   const livrosMes = livros[month] ?? {}
-  const legado = !week ? comparison[month] ?? {} : {}
 
   const idsConferencia = new Set<number>(grupos.map(g => g.id))
   for (const id of Object.keys(livrosMes)) if (!person || id === person) idsConferencia.add(Number(id))
@@ -333,9 +328,7 @@ export default function GestaoHorasPage() {
       .map(id => {
         const g = grupos.find(x => x.id === id)
         const livro = livrosMes[String(id)]
-        const book = livro
-          ? livro.days.filter(d => naSemana(d.date)).reduce((n, d) => n + d.minutes, 0)
-          : legado[String(id)] !== undefined ? legado[String(id)] : null
+        const book = livro ? livro.days.filter(d => naSemana(d.date)).reduce((n, d) => n + d.minutes, 0) : null
         return { id, name: g?.name ?? livro?.employeeName ?? String(id), clock: g?.minutes ?? 0, missing: g?.missing ?? 0, book, livro }
       })
     .sort((a, b) => a.name.localeCompare(b.name, 'pt'))
