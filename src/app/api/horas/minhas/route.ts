@@ -6,7 +6,7 @@ import { getEmployeeById } from '@/lib/employeeService'
 import HorasRegisto from '@/models/HorasRegisto'
 import HorasMesFechado from '@/models/HorasMesFechado'
 import Shift from '@/models/Shifts'
-import { ligarBD, semCache } from '@/lib/horas/servidor'
+import { ligarBD, semCache, diasEsquecidos } from '@/lib/horas/servidor'
 import { validarPeriodos, hojeLisboa } from '@/lib/horas/regras'
 
 export const dynamic = 'force-dynamic'
@@ -38,10 +38,11 @@ export async function GET(req: Request) {
   const p = await pessoa(searchParams.get('userId'))
   if (p.erro) return p.erro
   const doMes = { $gte: `${month}-01`, $lte: `${month}-31` }
-  const [dias, turnos, fechado] = await Promise.all([
+  const [dias, turnos, fechado, esquecidos] = await Promise.all([
     HorasRegisto.find({ userId: p.emp.id, date: doMes }).sort({ date: 1 }).lean<any[]>(),
     p.emp.code ? Shift.find({ employeeCode: p.emp.code, date: doMes }).sort({ date: 1, startTime: 1 }).lean<any[]>() : [],
     HorasMesFechado.exists({ month }),
+    diasEsquecidos(p.emp),
   ])
   return NextResponse.json(
     {
@@ -50,6 +51,7 @@ export async function GET(req: Request) {
       gestor: p.gestor,
       fechado: !!fechado,
       hoje: hojeLisboa(),
+      esquecidos, // dias que trabalhou e não escreveu (últimos 31 dias)
       dias: dias.map(d => ({
         date: d.date, periods: d.periods, minutes: d.minutes,
         escritoEm: d.createdAt, alteradoEm: d.updatedAt, escritoPor: d.escritoPor || '',

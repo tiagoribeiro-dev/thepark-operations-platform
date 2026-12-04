@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, PencilSquareIcon } from '@heroicons/react/24/outline'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, PencilSquareIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -9,7 +9,7 @@ import { formatarHoras, dataPT, hojeLisboa } from '@/lib/horas/regras'
 
 type Dia = { date: string; periods: [string, string][]; minutes: number; escritoEm: string; alteradoEm: string; escritoPor: string }
 type Turno = { date: string; start: string; end: string }
-type Dados = { nome: string; meuId: string; gestor: boolean; fechado: boolean; hoje: string; dias: Dia[]; turnos: Turno[] }
+type Dados = { nome: string; meuId: string; gestor: boolean; fechado: boolean; hoje: string; dias: Dia[]; turnos: Turno[]; esquecidos: string[] }
 
 const somarMes = (m: string, n: number) => {
   const d = new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)) - 1 + n, 1))
@@ -38,23 +38,43 @@ export default function MinhasHoras() {
   const [dados, setDados] = useState<Dados | null>(null)
   const [aberto, setAberto] = useState<string | null>(null)
 
+  // Só conta a resposta do último pedido (ao mudar de pessoa/mês, uma resposta antiga não pode chegar depois e passar por cima)
+  const ultimoPedido = useRef(0)
   const carregar = useCallback(async () => {
+    const n = ++ultimoPedido.current
     const r = await fetch(`/api/horas/minhas?month=${mes}${userId ? `&userId=${userId}` : ''}`)
-    if (r.ok) setDados(await r.json())
+    const j = r.ok ? await r.json() : null
+    if (j && n === ultimoPedido.current) setDados(j)
   }, [mes, userId])
   useEffect(() => { carregar() }, [carregar])
 
-  // Quem tem a Gestão de Horas pode escolher outra pessoa
+  // Quem tem a Gestão de Horas pode escolher outra pessoa (os admins não escrevem horas, não aparecem)
   useEffect(() => {
-    if (dados?.gestor && !pessoas.length) {
-      fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(l => setPessoas(l.map((e: any) => ({ id: e.id, name: e.name }))))
-    }
-  }, [dados?.gestor, pessoas.length])
+    if (!dados?.gestor || pessoas.length) return
+    fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then((l: any[]) => {
+      const lista = l.filter(e => e.role !== 'admin').map(e => ({ id: e.id as string, name: e.name as string }))
+      setPessoas(lista)
+      // Um admin não tem horas suas: abre logo na primeira pessoa
+      if (!lista.some(p => p.id === dados.meuId) && lista[0]) setUserId(lista[0].id)
+    })
+  }, [dados?.gestor, dados?.meuId, pessoas.length])
+
+  // Vindo do aviso do portal: /minhas-horas?dia=2026-12-02 abre esse dia
+  useEffect(() => {
+    const dia = new URLSearchParams(window.location.search).get('dia')
+    if (dia && /^\d{4}-\d{2}-\d{2}$/.test(dia)) irPara(dia)
+  }, [])
+
+  const irPara = (dia: string) => {
+    setMes(dia.slice(0, 7))
+    setAberto(dia)
+    setTimeout(() => document.getElementById(`dia-${dia}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300)
+  }
 
   const hoje = dados?.hoje ?? hojeLisboa()
   const dias = useMemo(() => diasDoMes(mes, hoje), [mes, hoje])
   const total = dados?.dias.reduce((n, d) => n + d.minutes, 0) ?? 0
-  const porEscrever = dados ? dados.turnos.filter(s => s.date < hoje && !dados.dias.some(d => d.date === s.date)).map(s => s.date) : []
+  const porEscrever = dados?.esquecidos ?? []
   const podeMexer = !!dados && (!dados.fechado || dados.gestor)
   const nomeMes = new Date(`${mes}-15T12:00:00`).toLocaleDateString(local, { month: 'long', year: 'numeric' })
 
@@ -74,6 +94,28 @@ export default function MinhasHoras() {
             </Link>
           </div>
         </header>
+
+        {/* Aviso: trabalhou e não escreveu as horas */}
+        {porEscrever.length > 0 && (
+          <section className="bg-amber-50 border border-amber-300 rounded-xl shadow p-5">
+            <p className="flex items-center gap-2 font-bold text-amber-900">
+              <ExclamationTriangleIcon className="h-6 w-6 shrink-0" />
+              {t.mh_forgot_title}
+            </p>
+            <p className="text-sm text-amber-800 mt-1">{t.mh_forgot_desc}</p>
+            <div className="flex flex-wrap gap-2 mt-3">
+              {porEscrever.map(d => (
+                <button
+                  key={d}
+                  onClick={() => irPara(d)}
+                  className="px-3 py-1.5 rounded-full bg-white border border-amber-300 text-sm font-semibold text-amber-900 hover:bg-amber-100 first-letter:uppercase"
+                >
+                  {new Date(`${d}T12:00:00`).toLocaleDateString(local, { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Mês, pessoa (gestores) e total */}
         <section className="bg-white rounded-xl shadow-lg p-5 space-y-4">
@@ -130,10 +172,10 @@ export default function MinhasHoras() {
             {dias.map(date => {
               const dia = dados.dias.find(d => d.date === date)
               const turnos = dados.turnos.filter(s => s.date === date)
-              const falta = !dia && turnos.length > 0 && date < hoje
+              const falta = !dia && porEscrever.includes(date)
               const escrito = dia ? diaLisboa(dia.escritoEm) : ''
               return (
-                <li key={date} className={`bg-white rounded-xl shadow-sm border ${falta ? 'border-amber-200' : 'border-transparent'}`}>
+                <li key={date} id={`dia-${date}`} className={`bg-white rounded-xl shadow-sm border ${falta ? 'border-amber-200' : 'border-transparent'}`}>
                   <button
                     onClick={() => podeMexer && setAberto(aberto === date ? null : date)}
                     className={`w-full text-left px-4 py-3 flex items-center gap-3 ${podeMexer ? 'hover:bg-gray-50 rounded-xl' : 'cursor-default'}`}

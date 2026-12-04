@@ -7,6 +7,7 @@ import {
   UsersIcon,
   UserGroupIcon,
   ClockIcon,
+  ExclamationTriangleIcon,
   PencilSquareIcon,
   ArrowRightOnRectangleIcon,
   ArrowLeftIcon,
@@ -92,6 +93,13 @@ export default function PortalPage() {
   // Host/Manager: os 4 de sempre + os quadrados extra que o admin lhes deu
   const cartoesFuncionario = quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao)
 
+  // Dias em que trabalhou e não escreveu as horas (os admins não escrevem horas)
+  const [esquecidos, setEsquecidos] = useState<string[]>([])
+  useEffect(() => {
+    if (status !== 'authenticated' || isAdmin) return
+    fetch('/api/horas/minhas').then(r => (r.ok ? r.json() : null)).then(d => setEsquecidos(d?.esquecidos ?? []))
+  }, [status, isAdmin])
+
   // Secção aberta (só admins). Fica no endereço (#rh, #financeira, #administracao) para o
   // botão "voltar" do browser/telemóvel fechar a secção em vez de sair do portal.
   const [secaoAberta, setSecaoAberta] = useState<Secao | null>(null)
@@ -167,6 +175,21 @@ export default function PortalPage() {
             </button>
           </div>
         </header>
+
+        {esquecidos.length > 0 && (
+          <Link
+            href={`/minhas-horas?dia=${esquecidos[0]}`}
+            className="flex flex-col sm:flex-row sm:items-center gap-3 mb-6 bg-amber-50 border-2 border-amber-300 text-amber-900 p-4 sm:p-5 rounded-2xl shadow hover:bg-amber-100 transition"
+          >
+            <ExclamationTriangleIcon className="h-8 w-8 shrink-0 text-amber-600" />
+            <p className="flex-1 font-semibold">
+              {t.mh_forgot_portal
+                .replace('{n}', String(esquecidos.length))
+                .replace('{dias}', esquecidos.map(d => d.slice(8, 10) + '/' + d.slice(5, 7)).join(', '))}
+            </p>
+            <span className="self-start sm:self-auto px-4 py-2 bg-amber-500 text-white font-bold rounded-lg">{t.mh_forgot_portal_btn}</span>
+          </Link>
+        )}
 
         <div className="bg-white p-4 sm:p-8 rounded-2xl shadow-lg">
           {!isAdmin ? (
