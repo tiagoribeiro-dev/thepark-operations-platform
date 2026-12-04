@@ -11,6 +11,9 @@ import {
   TrashIcon,
   ExclamationTriangleIcon,
   XMarkIcon,
+  LockClosedIcon,
+  LockOpenIcon,
+  LinkIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -25,24 +28,14 @@ import {
   lerRelatorioNGTeco,
   eRelatorioNGTeco,
   estaExcluido,
-  normalizarNome,
-  sugerirFuncionario,
   type LivroFuncionario,
-  type MesLivro,
 } from '@/lib/horas/regras'
-import { lerLivroPonto } from '@/lib/horas/livroPontoExcel'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 
 type Livros = Record<string, Record<string, LivroFuncionario>>
 
-// Um ficheiro de livro de ponto escolhido na janela de importação
-interface FicheiroLivro {
-  fileName: string
-  livroName: string  // nome escrito no livro (o mais recente preenchido); vale para todos os meses
-  meses: MesLivro[]
-  employeeId: string // "" = ainda não escolhido
-  erro: boolean      // não parece um livro de ponto
-}
+/** Data (em Portugal) em que algo foi escrito */
+const diaLisboa = (iso: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone: 'Europe/Lisbon' })
 
 interface Grupo {
   id: number
@@ -66,7 +59,9 @@ export default function GestaoHorasPage() {
 
   const [records, setRecords] = useState<Marcacao[]>([])
   const [livros, setLivros] = useState<Livros>({})
-  const [nomesLivro, setNomesLivro] = useState<Record<string, number>>({})
+  const [semLigacao, setSemLigacao] = useState<string[]>([]) // logins que escrevem horas sem ligação ao relógio
+  const [fechados, setFechados] = useState<string[]>([]) // meses fechados pelo admin
+  const [ligar, setLigar] = useState<Record<string, string>>({}) // nome do login -> ID escolhido
   const [loading, setLoading] = useState(true)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -93,7 +88,8 @@ export default function GestaoHorasPage() {
       if (!res.ok) throw new Error(erroApi(data))
       setRecords(data.records)
       setLivros(data.livros ?? {})
-      setNomesLivro(data.nomesLivro ?? {})
+      setSemLigacao(data.semLigacao ?? [])
+      setFechados(data.fechados ?? [])
     } catch (e: any) {
       setError(e.message)
     } finally {
@@ -196,94 +192,28 @@ export default function GestaoHorasPage() {
     [records],
   )
 
-  // --- Importar livros de ponto (Excel escrito pelos funcionários) ---
-  const [livroFicheiros, setLivroFicheiros] = useState<FicheiroLivro[] | null>(null) // null = janela fechada
-  const [livroLendo, setLivroLendo] = useState(false)
-  const [livroGuardando, setLivroGuardando] = useState(false)
-  const [livroErro, setLivroErro] = useState('')
-
-  const abrirLivros = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const ficheiros = Array.from(e.target.files ?? [])
-    e.target.value = ''
-    if (!ficheiros.length) return
-    setLivroLendo(true)
-    setMessage('')
-    setError('')
-    try {
-      const XLSX = await import('xlsx')
-      const lidos: FicheiroLivro[] = []
-      for (const f of ficheiros) {
-        let meses: MesLivro[] = []
-        try {
-          meses = lerLivroPonto(XLSX, await f.arrayBuffer())
-        } catch {
-          meses = []
-        }
-        // Nome escrito no livro (o mais recente que estiver preenchido)
-        const nome = [...meses].reverse().find(m => m.name)?.name ?? ''
-        // 1.º a escolha feita numa importação anterior, 2.º um nome parecido no relógio
-        const conhecido = nome ? nomesLivro[normalizarNome(nome)] : undefined
-        const sugerido = conhecido ?? (nome ? sugerirFuncionario(nome, pessoas) : null)
-        lidos.push({
-          fileName: f.name,
-          livroName: nome,
-          meses,
-          employeeId: sugerido != null && !estaExcluido(sugerido) ? String(sugerido) : '',
-          erro: meses.length === 0,
-        })
-      }
-      setLivroErro('')
-      setLivroFicheiros(lidos)
-    } catch (err: any) {
-      setError(err.message)
-    } finally {
-      setLivroLendo(false)
-    }
+  // --- Fechar / reabrir o mês (fechado, os funcionários já não mexem nas horas) ---
+  const mesFechado = fechados.includes(month)
+  const alternarFecho = async () => {
+    if (!confirm((mesFechado ? t.hm_reopen_confirm : t.hm_close_confirm).replace('{month}', nomeMes(month)))) return
+    const res = await fetch('/api/horas/fecho', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ month, fechado: !mesFechado }),
+    })
+    if (!res.ok) return setError(erroApi(await res.json().catch(() => null)))
+    await carregar()
   }
 
-  // Livros com funcionário escolhido e com pelo menos um mês com horas
-  const livrosParaImportar = (livroFicheiros ?? []).filter(f => f.meses.length > 0 && f.employeeId !== '')
-
-  const importarLivros = async () => {
-    const ids = livrosParaImportar.map(f => f.employeeId)
-    if (new Set(ids).size !== ids.length) {
-      setLivroErro(t.hm_book_duplicate)
-      return
-    }
-    setLivroGuardando(true)
-    setLivroErro('')
-    try {
-      const res = await fetch('/api/horas/livro', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          // Um registo por cada mês de cada livro (o servidor substitui o que já houver desse funcionário/mês)
-          livros: livrosParaImportar.flatMap(f =>
-            f.meses.map(mes => ({
-              month: mes.month,
-              employeeId: Number(f.employeeId),
-              employeeName: pessoas.find(([id]) => String(id) === f.employeeId)?.[1] ?? '',
-              livroName: f.livroName || mes.name,
-              fileName: f.fileName,
-              days: mes.days,
-            })),
-          ),
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) throw new Error(erroApi(data))
-      setLivroFicheiros(null)
-      setMessage(
-        t.hm_book_done
-          .replace('{n}', String(livrosParaImportar.length))
-          .replace('{months}', String(data.total)),
-      )
-      await carregar() // fica no mês que estava aberto, já com a conferência atualizada
-    } catch (err: any) {
-      setLivroErro(err.message)
-    } finally {
-      setLivroGuardando(false)
-    }
+  // --- Ligar um login (horas escritas no site) ao funcionário do relógio ---
+  const ligarLogin = async (nome: string) => {
+    const res = await fetch('/api/horas/ligacao', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ nome, employeeId: Number(ligar[nome]) }),
+    })
+    if (!res.ok) return setError(erroApi(await res.json().catch(() => null)))
+    await carregar()
   }
 
   const mesCurto = (m?: string) =>
@@ -561,14 +491,6 @@ export default function GestaoHorasPage() {
               {importing ? t.hm_importing : t.hm_import}
               <input type="file" accept=".csv,.xlsx,.xls" className="hidden" onChange={importar} disabled={importing} />
             </label>
-            <label
-              className={`flex items-center gap-2 px-4 py-2 bg-park-800 text-white rounded-lg hover:bg-park-900 transition cursor-pointer ${livroLendo ? 'opacity-60 pointer-events-none' : ''}`}
-            >
-              <TableCellsIcon className="h-5 w-5" />
-              {livroLendo ? t.hm_book_reading : t.hm_import_book}
-              {/* multiple: o chefe pode escolher os livros de todos os funcionários de uma vez */}
-              <input type="file" accept=".xlsx,.xls,.xlsm" multiple className="hidden" onChange={abrirLivros} disabled={livroLendo} />
-            </label>
             <button
               onClick={exportarExcel}
               disabled={!selecionadas.length}
@@ -585,8 +507,25 @@ export default function GestaoHorasPage() {
               <TrashIcon className="h-5 w-5" />
               {t.hm_del_button}
             </button>
+            {month && (
+              <button
+                onClick={alternarFecho}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg border transition ${
+                  mesFechado ? 'bg-gray-800 text-white border-gray-800 hover:bg-gray-700' : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'
+                }`}
+              >
+                {mesFechado ? <LockOpenIcon className="h-5 w-5" /> : <LockClosedIcon className="h-5 w-5" />}
+                {mesFechado ? t.hm_reopen_month : t.hm_close_month}
+              </button>
+            )}
             {intervalo && <span className="text-sm text-gray-500 ml-auto">{intervalo}</span>}
           </div>
+          {mesFechado && (
+            <p className="mt-4 flex items-center gap-2 text-sm text-gray-700 bg-gray-100 rounded-lg px-4 py-3">
+              <LockClosedIcon className="h-4 w-4 shrink-0" />
+              {t.hm_month_closed}
+            </p>
+          )}
           {message && <p className="mt-4 text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-4 py-3">{message}</p>}
           {error && <p className="mt-4 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg px-4 py-3">{error}</p>}
         </section>
@@ -648,6 +587,33 @@ export default function GestaoHorasPage() {
                   {week && <span className="text-gray-500 font-normal text-base"> · {t.hm_week_of.replace('{date}', dataPT(week))}</span>}
                 </h2>
                 <p className="text-sm text-gray-500 mt-1">{temConferencia ? t.hm_comparison_desc : t.hm_comparison_empty}</p>
+                {semLigacao.length > 0 && (
+                  <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-2">
+                    <p className="text-sm font-semibold text-amber-900">{t.hm_unlinked_title}</p>
+                    <p className="text-xs text-amber-800">{t.hm_unlinked_desc}</p>
+                    {semLigacao.map(nome => (
+                      <div key={nome} className="flex flex-wrap items-center gap-2 text-sm">
+                        <span className="font-medium text-gray-900 min-w-[8rem]">{nome}</span>
+                        <select
+                          className={selectClass.replace('w-full', 'flex-1 min-w-[12rem] mt-0')}
+                          value={ligar[nome] ?? ''}
+                          onChange={e => setLigar(l => ({ ...l, [nome]: e.target.value }))}
+                        >
+                          <option value="">{t.hm_choose_clock}</option>
+                          {pessoas.map(([id, n]) => <option key={id} value={String(id)}>{n}</option>)}
+                        </select>
+                        <button
+                          onClick={() => ligarLogin(nome)}
+                          disabled={!ligar[nome]}
+                          className="flex items-center gap-1 px-3 py-1.5 bg-park-600 text-white rounded-lg hover:bg-park-700 disabled:opacity-50"
+                        >
+                          <LinkIcon className="h-4 w-4" />
+                          {t.hm_link}
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
               {temConferencia && (
                 <div className="overflow-x-auto">
@@ -687,14 +653,18 @@ export default function GestaoHorasPage() {
                                   <div className="flex justify-between items-center py-2">
                                     <p className="text-sm font-semibold text-gray-700">
                                       {t.hm_day_detail}
-                                      {l.livro!.livroName && <span className="font-normal text-gray-500"> · {t.hm_book_name}: {l.livro!.livroName}</span>}
+                                      {l.livro!.site ? (
+                                        <span className="font-normal text-gray-500"> · {t.hm_from_site} ({l.livro!.livroName})</span>
+                                      ) : (
+                                        l.livro!.livroName && <span className="font-normal text-gray-500"> · {t.hm_book_name}: {l.livro!.livroName}</span>
+                                      )}
                                     </p>
-                                    <button
+                                    {!l.livro!.site && <button
                                       onClick={() => apagarLivro(l.id, l.name)}
                                       className="text-xs text-red-600 hover:bg-red-50 px-2 py-1 rounded"
                                     >
                                       {t.hm_book_delete}
-                                    </button>
+                                    </button>}
                                   </div>
                                   <table className="w-full text-sm bg-white rounded-lg overflow-hidden">
                                     <thead className="bg-gray-50">
@@ -727,6 +697,9 @@ export default function GestaoHorasPage() {
                                               <>
                                                 <span className="text-gray-500">{d.dia.periods.map(p => p.join('–')).join(', ')}</span>{' '}
                                                 <b>{horas(d.dia.minutes)}</b>
+                                                {d.dia.escritoEm && diaLisboa(d.dia.escritoEm) > d.date && (
+                                                  <span className="ml-1 text-xs text-amber-700">· {t.hm_written_late.replace('{d}', dataPT(diaLisboa(d.dia.escritoEm)))}</span>
+                                                )}
                                               </>
                                             ) : (
                                               <span className="text-gray-400">—</span>
@@ -906,98 +879,6 @@ export default function GestaoHorasPage() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
-
-      {/* Janela de importação dos livros de ponto */}
-      {livroFicheiros && (
-        <div className="fixed inset-0 bg-black/40 flex items-center justify-center p-4 z-50" onClick={() => setLivroFicheiros(null)}>
-          <div onClick={e => e.stopPropagation()} className="bg-white rounded-xl shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
-            <div className="flex justify-between items-start gap-4">
-              <div>
-                <h2 className="text-xl font-bold text-gray-900">{t.hm_book_title}</h2>
-                <p className="text-sm text-gray-500 mt-1">{t.hm_book_hint}</p>
-              </div>
-              <button type="button" onClick={() => setLivroFicheiros(null)} className="text-gray-400 hover:text-gray-600">
-                <XMarkIcon className="h-6 w-6" />
-              </button>
-            </div>
-
-            <div className="overflow-x-auto border border-gray-100 rounded-lg">
-              <table className="w-full text-sm">
-                <thead className="bg-gray-50">
-                  <tr>
-                    <th className={th}>{t.hm_book_file}</th>
-                    <th className={th}>{t.hm_book_name}</th>
-                    <th className={th}>{t.hm_book_hours}</th>
-                    <th className={th}>{t.hm_book_employee}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100">
-                  {livroFicheiros.map((f, i) => {
-                    const mesAberto = f.meses.find(m => m.month === month)
-                    const primeiro = f.meses[0]?.month
-                    const ultimo = f.meses[f.meses.length - 1]?.month
-                    return (
-                      <tr key={i}>
-                        <td className={`${td} max-w-[14rem] truncate`} title={f.fileName}>{f.fileName}</td>
-                        <td className={td}>{f.livroName || '—'}</td>
-                        <td className={td}>
-                          {f.erro ? (
-                            <span className="text-red-600">{t.hm_book_unreadable}</span>
-                          ) : (
-                            <>
-                              <span>
-                                {t.hm_book_months
-                                  .replace('{n}', String(f.meses.length))
-                                  .replace('{from}', mesCurto(primeiro))
-                                  .replace('{to}', mesCurto(ultimo))}
-                              </span>
-                              {mesAberto && (
-                                <span className="block text-xs text-gray-500">
-                                  {t.hm_book_this_month.replace('{month}', nomeMes(month)).replace('{h}', horas(mesAberto.total))}
-                                </span>
-                              )}
-                            </>
-                          )}
-                        </td>
-                        <td className={td}>
-                          <select
-                            className="px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500"
-                            value={f.employeeId}
-                            disabled={f.meses.length === 0}
-                            onChange={e =>
-                              setLivroFicheiros(fs => fs!.map((x, j) => (j === i ? { ...x, employeeId: e.target.value } : x)))
-                            }
-                          >
-                            <option value="">{t.hm_book_choose}</option>
-                            {pessoas.map(([id, name]) => (
-                              <option key={id} value={String(id)}>{name}</option>
-                            ))}
-                          </select>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {livroErro && <p className="text-sm text-red-700" role="alert">{livroErro}</p>}
-            <div className="flex gap-3 justify-end">
-              <button type="button" onClick={() => setLivroFicheiros(null)} className="px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition">
-                {t.hm_cancel}
-              </button>
-              <button
-                type="button"
-                onClick={importarLivros}
-                disabled={livroGuardando || livrosParaImportar.length === 0}
-                className="px-4 py-2 bg-park-800 text-white font-semibold rounded-lg hover:bg-park-900 disabled:opacity-60 transition"
-              >
-                {t.hm_book_import_btn.replace('{n}', String(livrosParaImportar.length))}
-              </button>
-            </div>
           </div>
         </div>
       )}
