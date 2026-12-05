@@ -1,8 +1,28 @@
 'use client'
-import { Suspense } from 'react'
+import Link from 'next/link'
+import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import FormBooking, { bookingVazia, type ValoresBooking } from '../FormBooking'
-import { useTextosBooking } from '../textos'
+import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon } from '@heroicons/react/24/outline'
+import { useTextosBooking, euros, hojeISO } from '../textos'
+import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
+
+type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number }
+type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
+
+const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
+const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
+const METODOS = ['cash', 'card', 'mbway'] as const
+const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
+const HORAS = Array.from({ length: 56 }, (_, i) => hhmm(600 + i * 15)) // 10:00 .. 23:45
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string }
+
+const agoraArredondado = () => {
+  const d = new Date()
+  const m = Math.ceil(d.getMinutes() / 15) * 15
+  d.setMinutes(m, 0, 0)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
 
 export default function Pagina() {
   return (
@@ -13,29 +33,276 @@ export default function Pagina() {
 }
 
 function NovaBooking() {
-  const router = useRouter()
   const t = useTextosBooking()
+  const router = useRouter()
   const params = useSearchParams()
+  const [produtos, setProdutos] = useState<Produto[] | null>(null)
+  const [itens, setItens] = useState<Item[]>([])
+  const [pessoas, setPessoas] = useState(2)
+  const [nome, setNome] = useState('')
+  const [telefone, setTelefone] = useState('')
+  const [email, setEmail] = useState('')
   // Vindo do Diário: já com o dia escolhido
-  const data = params.get('data') ?? ''
-  const inicial = { ...bookingVazia(), ...(/^\d{4}-\d{2}-\d{2}$/.test(data) ? { data } : {}) }
+  const [data, setData] = useState(/^\d{4}-\d{2}-\d{2}$/.test(params.get('data') ?? '') ? params.get('data')! : hojeISO())
+  const [hora, setHora] = useState(() => (HORAS.includes(agoraArredondado()) ? agoraArredondado() : '15:00'))
+  const [origem, setOrigem] = useState<string>('walk_in')
+  const [sugestoes, setSugestoes] = useState<ClienteCRM[]>([])
+  const [doDia, setDoDia] = useState<Ocupacao[] | null>(null)
+  const [metodo, setMetodo] = useState<string>('')
+  const [mensagem, setMensagem] = useState('')
+  const [aCriar, setACriar] = useState(false)
+  const [erro, setErro] = useState('')
 
-  const guardar = async (v: ValoresBooking) => {
-    const r = await fetch('/api/crm/bookings', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(v),
-    })
-    const j = await r.json().catch(() => ({}))
-    if (!r.ok) return { erro: j.error ?? 'erro' }
-    router.push(`/bookings/${j._id}`)
-    return {}
+  useEffect(() => {
+    fetch('/api/crm/produtos?ativos=1').then(r => (r.ok ? r.json() : [])).then(setProdutos)
+  }, [])
+
+  // Reservas do dia que ocupam campos (experiências VR) para ver a lotação
+  useEffect(() => {
+    let atual = true
+    setDoDia(null)
+    fetch(`/api/crm/bookings?de=${data}&ate=${data}&todas=1`)
+      .then(r => (r.ok ? r.json() : { bookings: [] }))
+      .then(j => {
+        if (atual)
+          setDoDia((j.bookings ?? []).filter((b: any) => b.tipo === 'experience' && b.estado !== 'cancelled' && b.estado !== 'no_show' && b.hora))
+      })
+    return () => { atual = false }
+  }, [data])
+
+  // Procura no CRM enquanto se escreve o nome, email ou telemóvel
+  const procura = [email, telefone, nome].map(s => s.trim()).find(s => s.length >= 3) ?? ''
+  useEffect(() => {
+    if (!procura) return setSugestoes([])
+    const id = setTimeout(() => {
+      fetch(`/api/crm/clientes?q=${encodeURIComponent(procura)}`)
+        .then(r => (r.ok ? r.json() : { clientes: [] }))
+        .then(j => setSugestoes((j.clientes ?? []).slice(0, 4)))
+    }, 300)
+    return () => clearTimeout(id)
+  }, [procura])
+  const outros = sugestoes.filter(c => (c.email ?? '') !== email.trim().toLowerCase()) // o escolhido já não aparece
+  const escolherCliente = (c: ClienteCRM) => {
+    setNome([c.nome, c.apelido].filter(Boolean).join(' '))
+    setEmail(c.email ?? '')
+    setTelefone(c.telefone ?? '')
+    setSugestoes([])
   }
 
+  const porCategoria = useMemo(() => {
+    const g: Record<string, Produto[]> = {}
+    for (const p of produtos ?? []) (g[p.categoria] ??= []).push(p)
+    return ORDEM_CATEGORIAS.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
+  }, [produtos])
+
+  const juntar = (p: Produto) =>
+    setItens(lista => {
+      const i = lista.findIndex(x => x.produto._id === p._id)
+      if (i >= 0) return lista.map((x, j) => (j === i ? { ...x, quantidade: x.quantidade + (p.porPessoa ? 0 : 1) } : x))
+      return [...lista, { produto: p, quantidade: p.porPessoa ? pessoas : 1, auto: p.porPessoa }]
+    })
+  const mudarQtd = (id: string, delta: number) =>
+    setItens(lista => lista.flatMap(x => (x.produto._id !== id ? [x] : x.quantidade + delta <= 0 ? [] : [{ ...x, quantidade: x.quantidade + delta, auto: false }])))
+  const mudarPessoas = (n: number) => {
+    const v = Math.max(1, Math.min(500, n))
+    setPessoas(v)
+    setItens(lista => lista.map(x => (x.auto ? { ...x, quantidade: v } : x)))
+  }
+
+  const total = itens.reduce((s, x) => s + x.quantidade * x.produto.precoCentimos, 0)
+  const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
+  const joga = tipo === 'experience' && itens.some(x => x.produto.categoria === 'experience')
+  const campos = joga && doDia ? verHora(doDia, hora, pessoas) : null
+  const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas) : []
+  const clienteOk = nome.trim() && telefone.trim() && EMAIL.test(email.trim())
+  const horas = Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
+
+  const criar = async () => {
+    setErro('')
+    if (!clienteOk) return setErro(email.trim() && !EMAIL.test(email.trim()) ? t.w_email_mau : t.w_falta_cliente)
+    setACriar(true)
+    const post = (url: string, corpo: unknown) =>
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+    try {
+      const r = await post('/api/crm/bookings', {
+        estado: 'booked', tipo, origem, data, hora, horas, pessoas,
+        nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(),
+        descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
+      })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) throw new Error(j.error === 'email' ? t.erro : t.erro)
+      for (const x of itens) await post(`/api/crm/bookings/${j._id}/linhas`, { produtoId: x.produto._id, quantidade: x.quantidade, hora })
+      if (metodo && total > 0) await post(`/api/crm/bookings/${j._id}/pagamentos`, { valorCentimos: total, metodo, nota: '' })
+      if (mensagem.trim()) await post(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
+      router.push(`/bookings/${j._id}`)
+    } catch {
+      setErro(t.erro)
+      setACriar(false)
+    }
+  }
+
+  const caixa = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
+
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-7 max-w-4xl mx-auto">
-      <h1 className="text-2xl font-bold text-gray-900 mb-6">{t.nova}</h1>
-      <FormBooking inicial={inicial} aoGuardar={guardar} aoCancelar={() => router.back()} />
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+      {/* Produtos */}
+      <section className="lg:col-span-2 space-y-5">
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5">
+          <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><PlusCircleIcon className="h-6 w-6 text-park-600" />{t.nova}</h1>
+          <p className="text-sm text-gray-500 mt-1">{t.w_desc}</p>
+        </div>
+        {produtos === null ? (
+          <p className="text-center text-gray-400 py-10">{t.a_carregar}</p>
+        ) : produtos.length === 0 ? (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
+            {t.w_sem_produtos} <Link href="/bookings/products" className="text-park-700 font-medium hover:underline">{t.p_titulo}</Link>
+          </div>
+        ) : (
+          porCategoria.map(([cat, lista]) => (
+            <div key={cat}>
+              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat]}</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
+                {lista.map(p => {
+                  const no = itens.find(x => x.produto._id === p._id)
+                  return (
+                    <button
+                      key={p._id}
+                      onClick={() => juntar(p)}
+                      className={`text-left rounded-2xl border p-3 transition shadow-sm ${
+                        no ? 'border-park-500 bg-park-50 ring-2 ring-park-200' : 'border-gray-100 bg-white hover:border-park-300 hover:shadow'
+                      }`}
+                    >
+                      <p className="font-semibold text-gray-900 text-sm leading-snug">{p.nome}</p>
+                      <p className="text-sm text-park-700 mt-1">
+                        {p.precoCentimos ? euros(p.precoCentimos) : '—'}
+                        {p.porPessoa && p.precoCentimos ? <span className="text-xs text-gray-400"> /pp</span> : null}
+                      </p>
+                      {no && <p className="text-xs font-semibold text-park-700 mt-1">× {no.quantidade}</p>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          ))
+        )}
+      </section>
+
+      {/* Resumo + dados */}
+      <aside className="lg:sticky lg:top-4 self-start bg-white rounded-2xl shadow-md border border-gray-100 p-5 space-y-4">
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-gray-700">{t.pessoas}</span>
+          <div className="flex items-center gap-2">
+            <button onClick={() => mudarPessoas(pessoas - 1)} className="h-9 w-9 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50"><MinusIcon className="h-4 w-4" /></button>
+            <input value={pessoas} onChange={e => mudarPessoas(Number(e.target.value) || 1)} inputMode="numeric" className="w-14 text-center text-xl font-bold border-0 focus:ring-0" />
+            <button onClick={() => mudarPessoas(pessoas + 1)} className="h-9 w-9 rounded-full border border-gray-200 flex items-center justify-center hover:bg-gray-50"><PlusIcon className="h-4 w-4" /></button>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.w_carrinho}</p>
+          {itens.length === 0 ? (
+            <p className="text-sm text-gray-400">{t.w_vazio}</p>
+          ) : (
+            <ul className="space-y-2">
+              {itens.map(x => (
+                <li key={x.produto._id} className="flex items-center gap-2 text-sm">
+                  <div className="flex items-center gap-1">
+                    <button onClick={() => mudarQtd(x.produto._id, -1)} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><MinusIcon className="h-3 w-3" /></button>
+                    <span className="w-6 text-center font-semibold">{x.quantidade}</span>
+                    <button onClick={() => mudarQtd(x.produto._id, 1)} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><PlusIcon className="h-3 w-3" /></button>
+                  </div>
+                  <span className="flex-1 text-gray-800 truncate">{x.produto.nome}</span>
+                  <span className="text-gray-900 font-medium">{euros(x.quantidade * x.produto.precoCentimos)}</span>
+                  <button onClick={() => mudarQtd(x.produto._id, -x.quantidade)} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <div className="flex items-baseline justify-between border-t border-gray-100 mt-3 pt-3">
+            <span className="text-sm text-gray-500">Total</span>
+            <span className="text-2xl font-bold text-gray-900">{euros(total)}</span>
+          </div>
+        </div>
+
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.w_pago}</p>
+          <div className="grid grid-cols-2 gap-2">
+            {[...METODOS, ''].map(m => (
+              <button
+                key={m || 'nao'}
+                onClick={() => setMetodo(m)}
+                className={`py-2 text-sm rounded-xl border font-medium ${metodo === m ? 'bg-park-600 text-white border-park-600' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}
+              >
+                {m ? t.metodos[m] : t.w_ainda_nao}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t.w_quem}</p>
+          <input value={nome} onChange={e => setNome(e.target.value)} placeholder={`${t.w_nome_ph} *`} maxLength={160} required className={caixa} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-2">
+            <input type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder={`${t.telefoneCliente} *`} maxLength={30} required className={caixa} />
+            <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email *" maxLength={200} required className={caixa} />
+          </div>
+          {outros.length > 0 && (
+            <div className="rounded-xl border border-park-100 bg-park-50/60 p-2">
+              <p className="text-xs text-gray-500 mb-1">{t.w_existe}</p>
+              {outros.map(c => (
+                <button key={c._id} onClick={() => escolherCliente(c)} className="block w-full text-left px-2 py-1.5 rounded-lg hover:bg-white text-sm">
+                  <span className="font-medium text-gray-900">{[c.nome, c.apelido].filter(Boolean).join(' ')}</span>
+                  <span className="text-gray-500 text-xs"> · {[c.telefone, c.email].filter(Boolean).join(' · ')}</span>
+                </button>
+              ))}
+            </div>
+          )}
+          <select value={origem} onChange={e => setOrigem(e.target.value)} aria-label={t.w_origem} className={caixa}>
+            {ORIGENS.map(o => <option key={o} value={o}>{t.w_origem} {t.origens[o]}</option>)}
+          </select>
+        </div>
+
+        <div className="space-y-2">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{t.w_quando}</p>
+          <div className="grid grid-cols-2 gap-2">
+            <input type="date" value={data} onChange={e => setData(e.target.value)} className={caixa} />
+            <select value={hora} onChange={e => setHora(e.target.value)} className={caixa}>
+              {HORAS.map(h => <option key={h} value={h}>{h}</option>)}
+            </select>
+          </div>
+          {campos && (
+            <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas === 1 ? 'bg-green-50 text-green-800' : campos.rondas ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
+              <p className="font-medium">
+                {campos.rondas === 1
+                  ? t.c_ok.replace('{p}', String(pessoas)).replace('{c}', String(campos.precisa))
+                  : campos.rondas
+                    ? t.c_rondas.replace('{l}', String(campos.livres)).replace('{r}', String(campos.rondas))
+                    : t.c_cheio.replace('{h}', hora)}
+              </p>
+              {livres.length > 0 && (
+                <p className="mt-1 flex flex-wrap items-center gap-1">
+                  <span>{t.c_sugestoes}</span>
+                  {livres.map(h => (
+                    <button key={h} onClick={() => setHora(h)} className="px-2 py-0.5 rounded-full bg-white border border-current/20 font-semibold hover:bg-gray-50">{h}</button>
+                  ))}
+                </p>
+              )}
+              {!campos.rondas && <p className="text-xs mt-1">{t.c_mesmo_assim}</p>}
+            </div>
+          )}
+        </div>
+
+        <textarea value={mensagem} onChange={e => setMensagem(e.target.value)} rows={2} maxLength={2000} placeholder={t.w_mensagem_ph} className={caixa} />
+
+        {erro && <p className="text-sm text-red-700">{erro}</p>}
+        <button
+          onClick={criar}
+          disabled={aCriar || itens.length === 0 || !hora || !data}
+          className="w-full py-3 text-base font-bold rounded-full bg-park-600 text-white hover:bg-park-700 disabled:opacity-40 shadow"
+        >
+          {aCriar ? t.w_a_criar : `${t.w_criar}${total ? ` · ${euros(total)}` : ''}`}
+        </button>
+      </aside>
     </div>
   )
 }

@@ -2,11 +2,14 @@
 import { useLanguage } from '@/context/LanguageContext'
 
 const pt = {
-  walkin: 'Walk-in', w_titulo: 'Reserva ao balcão (walk-in)', w_desc: 'Escolha o que a pessoa vai fazer, quantas pessoas são e se já pagou.',
-  w_o_que: 'O que vão fazer?', w_carrinho: 'Resumo', w_vazio: 'Toque nos produtos para os juntar.', w_quem: 'Cliente (opcional)',
-  w_nome_ph: 'Walk-in', w_pago: 'Já pagou?', w_ainda_nao: 'Ainda não', w_criar: 'Criar reserva', w_a_criar: 'A criar...',
+  w_desc: 'Escolha o que vão fazer, quantas pessoas são, o dia e a hora, e os dados do cliente.',
+  w_o_que: 'O que vão fazer?', w_carrinho: 'Resumo', w_vazio: 'Toque nos produtos para os juntar.', w_quem: 'Cliente',
+  w_nome_ph: 'Nome e apelido', w_pago: 'Já pagou?', w_ainda_nao: 'Ainda não', w_criar: 'Criar reserva', w_a_criar: 'A criar...',
   w_mensagem_ph: 'Mensagem importante (opcional): ex. nº da fatura, pedido especial...', w_sem_produtos: 'Ainda não há produtos.',
-  w_quando: 'Quando',
+  w_quando: 'Quando', w_origem: 'Como reservou?', w_existe: 'Já é cliente:', w_falta_cliente: 'Preencha o nome, o email e o telemóvel do cliente.',
+  w_email_mau: 'O email não parece válido.',
+  c_ok: 'Há lugar: {p} jogam em {c} campo(s).', c_rondas: 'Só há {l} campo(s) livre(s): jogam em {r} rondas.',
+  c_cheio: 'Os 3 campos estão ocupados às {h}.', c_sugestoes: 'Horas com lugar:', c_mesmo_assim: 'Pode criar na mesma.',
   msg_titulo: 'Mensagens', msg_nova: 'Nova mensagem', msg_ph: 'Escreva algo importante sobre esta reserva (pedido do cliente, nº da fatura, ...)',
   msg_importante: 'Importante', msg_enviar: 'Guardar mensagem', msg_vazio: 'Sem mensagens.', msg_cliente: 'Cliente (no site)', msg_sistema: 'Sistema',
   msg_apagar: 'Apagar esta mensagem?',
@@ -66,10 +69,14 @@ const pt = {
 
 const en: typeof pt = {
   ...pt,
-  w_titulo: 'Walk-in booking', w_desc: 'Pick what they will do, how many people and whether they already paid.',
-  w_o_que: 'What will they do?', w_carrinho: 'Summary', w_vazio: 'Tap products to add them.', w_quem: 'Customer (optional)',
+  w_desc: 'Pick what they will do, how many people, the day and time, and the customer details.',
+  w_o_que: 'What will they do?', w_carrinho: 'Summary', w_vazio: 'Tap products to add them.', w_quem: 'Customer', w_nome_ph: 'First and last name',
   w_pago: 'Paid already?', w_ainda_nao: 'Not yet', w_criar: 'Create booking', w_a_criar: 'Creating...',
   w_mensagem_ph: 'Important message (optional): e.g. invoice number, special request...', w_sem_produtos: 'No products yet.', w_quando: 'When',
+  w_origem: 'How did they book?', w_existe: 'Existing customer:', w_falta_cliente: 'Fill in the customer name, email and phone.',
+  w_email_mau: 'That email does not look valid.',
+  c_ok: 'Room available: {p} play in {c} arena(s).', c_rondas: 'Only {l} free arena(s): they play in {r} rounds.',
+  c_cheio: 'All 3 arenas are busy at {h}.', c_sugestoes: 'Times with room:', c_mesmo_assim: 'You can still create it.',
   msg_titulo: 'Messages', msg_nova: 'New message', msg_ph: 'Write something important about this booking (customer request, invoice number, ...)',
   msg_importante: 'Important', msg_enviar: 'Save message', msg_vazio: 'No messages.', msg_cliente: 'Customer (website)', msg_sistema: 'System',
   msg_apagar: 'Delete this message?',
