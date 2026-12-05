@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
-import { useTextosBooking, euros, hojeISO } from '../textos'
+import { useTextosBooking, euros, hojeISO, paraCentimos } from '../textos'
 import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
 
 type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number }
@@ -51,6 +51,8 @@ function NovaBooking() {
   const [metodo, setMetodo] = useState<string>('')
   const [mensagem, setMensagem] = useState('')
   const [busca, setBusca] = useState('')
+  const [desconto, setDesconto] = useState('')
+  const [emPercentagem, setEmPercentagem] = useState(true)
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -116,7 +118,12 @@ function NovaBooking() {
     setItens(lista => lista.map(x => (x.auto ? { ...x, quantidade: v } : x)))
   }
 
-  const total = itens.reduce((s, x) => s + x.quantidade * x.produto.precoCentimos, 0)
+  const subtotal = itens.reduce((s, x) => s + x.quantidade * x.produto.precoCentimos, 0)
+  const valorDesconto = Number(desconto.replace(',', '.'))
+  const descontoCentimos = !(valorDesconto > 0)
+    ? 0
+    : Math.min(subtotal, emPercentagem ? Math.round((subtotal * Math.min(valorDesconto, 100)) / 100) : paraCentimos(desconto))
+  const total = subtotal - descontoCentimos
   const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
   const joga = tipo === 'experience' && itens.some(x => x.produto.categoria === 'experience')
   const campos = joga && doDia ? verHora(doDia, hora, pessoas) : null
@@ -132,7 +139,7 @@ function NovaBooking() {
       fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
     try {
       const r = await post('/api/crm/bookings', {
-        estado: 'booked', tipo, origem, data, hora, horas, pessoas,
+        estado: 'booked', tipo, origem, data, hora, horas, pessoas, descontoCentimos,
         nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
       })
@@ -249,7 +256,37 @@ function NovaBooking() {
               ))}
             </ul>
           )}
-          <div className="flex items-baseline justify-between border-t border-gray-100 mt-3 pt-3">
+          <div className="flex items-center justify-between gap-2 border-t border-gray-100 mt-3 pt-3 text-sm">
+            <span className="text-gray-500">{t.desconto}</span>
+            <div className="flex items-center gap-1">
+              <input
+                value={desconto}
+                onChange={e => setDesconto(e.target.value.replace(/[^\d.,]/g, ''))}
+                inputMode="decimal"
+                placeholder="0"
+                aria-label={t.desconto}
+                className="w-20 px-2 py-1 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500"
+              />
+              <div className="flex rounded-lg border border-gray-200 overflow-hidden">
+                {[true, false].map(p => (
+                  <button
+                    key={String(p)}
+                    onClick={() => setEmPercentagem(p)}
+                    className={`px-2.5 py-1 font-semibold ${emPercentagem === p ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
+                  >
+                    {p ? '%' : '€'}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          {descontoCentimos > 0 && (
+            <div className="flex justify-between text-sm mt-1">
+              <span className="text-gray-400 line-through">{euros(subtotal)}</span>
+              <span className="text-red-600 font-medium">−{euros(descontoCentimos)}</span>
+            </div>
+          )}
+          <div className="flex items-baseline justify-between mt-2">
             <span className="text-sm text-gray-500">Total</span>
             <span className="text-2xl font-bold text-gray-900">{euros(total)}</span>
           </div>
