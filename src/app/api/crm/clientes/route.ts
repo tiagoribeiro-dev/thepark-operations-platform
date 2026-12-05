@@ -11,7 +11,8 @@ const POR_PAGINA = 25
 
 // GET /api/crm/clientes?q=&tipo=B2C|B2B&pagina=1
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado('crm')
+  // bookings também: o New Booking procura clientes que já existem
+  const { erro } = await exigirQuadrado(['crm', 'bookings'])
   if (erro) return erro
 
   const p = new URL(req.url).searchParams
