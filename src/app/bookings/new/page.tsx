@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { Suspense, useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon } from '@heroicons/react/24/outline'
+import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
 import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
 
@@ -50,6 +50,7 @@ function NovaBooking() {
   const [doDia, setDoDia] = useState<Ocupacao[] | null>(null)
   const [metodo, setMetodo] = useState<string>('')
   const [mensagem, setMensagem] = useState('')
+  const [busca, setBusca] = useState('')
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
@@ -90,10 +91,16 @@ function NovaBooking() {
   }
 
   const porCategoria = useMemo(() => {
+    // Procura sem ligar a acentos nem maiúsculas, no nome ou na categoria (ex. "festa", "menu", "cafe")
+    const simples = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const palavras = simples(busca).split(/\s+/).filter(Boolean)
     const g: Record<string, Produto[]> = {}
-    for (const p of produtos ?? []) (g[p.categoria] ??= []).push(p)
+    for (const p of produtos ?? []) {
+      const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? ''}`)
+      if (palavras.every(w => texto.includes(w))) (g[p.categoria] ??= []).push(p)
+    }
     return ORDEM_CATEGORIAS.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
-  }, [produtos])
+  }, [produtos, busca, t])
 
   const juntar = (p: Produto) =>
     setItens(lista => {
@@ -151,12 +158,26 @@ function NovaBooking() {
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><PlusCircleIcon className="h-6 w-6 text-park-600" />{t.nova}</h1>
           <p className="text-sm text-gray-500 mt-1">{t.w_desc}</p>
         </div>
+        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-park-50/80 backdrop-blur rounded-2xl">
+          <label className="relative block">
+            <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+            <input
+              type="search"
+              value={busca}
+              onChange={e => setBusca(e.target.value)}
+              placeholder={t.w_procurar}
+              className="w-full pl-12 pr-4 py-3 text-base rounded-2xl border border-gray-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-park-500"
+            />
+          </label>
+        </div>
         {produtos === null ? (
           <p className="text-center text-gray-400 py-10">{t.a_carregar}</p>
         ) : produtos.length === 0 ? (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
             {t.w_sem_produtos} <Link href="/bookings/products" className="text-park-700 font-medium hover:underline">{t.p_titulo}</Link>
           </div>
+        ) : porCategoria.length === 0 ? (
+          <p className="text-center text-gray-500 py-10">{t.w_nada.replace('{q}', busca)}</p>
         ) : (
           porCategoria.map(([cat, lista]) => (
             <div key={cat}>
@@ -168,16 +189,26 @@ function NovaBooking() {
                     <button
                       key={p._id}
                       onClick={() => juntar(p)}
-                      className={`text-left rounded-2xl border p-3 transition shadow-sm ${
+                      className={`flex flex-col justify-between min-h-[7.5rem] text-left rounded-2xl border p-3 transition shadow-sm ${
                         no ? 'border-park-500 bg-park-50 ring-2 ring-park-200' : 'border-gray-100 bg-white hover:border-park-300 hover:shadow'
                       }`}
                     >
                       <p className="font-semibold text-gray-900 text-sm leading-snug">{p.nome}</p>
-                      <p className="text-sm text-park-700 mt-1">
-                        {p.precoCentimos ? euros(p.precoCentimos) : '—'}
-                        {p.porPessoa && p.precoCentimos ? <span className="text-xs text-gray-400"> /pp</span> : null}
-                      </p>
-                      {no && <p className="text-xs font-semibold text-park-700 mt-1">× {no.quantidade}</p>}
+                      <div className="mt-2">
+                        {p.precoCentimos ? (
+                          <p className="leading-tight">
+                            <span className="text-xl font-bold text-park-700">{euros(p.precoCentimos)}</span>
+                            <span className="block text-xs text-gray-500">{p.porPessoa ? t.w_por_pessoa : t.w_por_unidade}</span>
+                          </p>
+                        ) : (
+                          <p className="text-sm font-medium text-amber-700">{t.w_a_combinar}</p>
+                        )}
+                        {no && (
+                          <p className="mt-1.5 inline-block rounded-full bg-park-600 text-white text-xs font-semibold px-2 py-0.5">
+                            {no.quantidade} × {euros(p.precoCentimos)} = {euros(no.quantidade * p.precoCentimos)}
+                          </p>
+                        )}
+                      </div>
                     </button>
                   )
                 })}
