@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.1.0
+ * Version: 1.2.0
  * Author: The Park VR Porto
  *
  * Configuração (no wp-config.php, NUNCA no código):
@@ -145,3 +145,44 @@ function thepark_crm_estado_encomenda($orderId, $de, $para)
     }
 }
 add_action('woocommerce_order_status_changed', 'thepark_crm_estado_encomenda', 20, 3);
+
+// ---------------------------------------------------------------------------
+// Ferramentas > The Park CRM: envia as encomendas que já existiam antes de instalar o plugin.
+// A plataforma não duplica (reconhece a encomenda pelo número), por isso pode carregar-se mais que uma vez.
+// ---------------------------------------------------------------------------
+
+const THEPARK_CRM_DIAS_ATRAS = 90;
+
+function thepark_crm_pagina()
+{
+    if (!current_user_can('manage_woocommerce')) {
+        return;
+    }
+    $configurado = defined('THEPARK_CRM_URL') && defined('THEPARK_CRM_SECRET');
+    echo '<div class="wrap"><h1>The Park CRM</h1>';
+    if (!$configurado) {
+        echo '<div class="notice notice-error"><p>Falta pôr THEPARK_CRM_URL e THEPARK_CRM_SECRET no wp-config.php.</p></div></div>';
+        return;
+    }
+    if (isset($_POST['thepark_crm_enviar_todas']) && check_admin_referer('thepark_crm_enviar_todas') && function_exists('wc_get_orders')) {
+        $ids = wc_get_orders([
+            'limit' => -1,
+            'return' => 'ids',
+            'status' => ['processing', 'completed', 'on-hold', 'cancelled', 'refunded'],
+            'date_created' => '>' . (time() - THEPARK_CRM_DIAS_ATRAS * DAY_IN_SECONDS),
+        ]);
+        set_time_limit(0); // pode ser muitas encomendas (cada envio espera pela plataforma)
+        foreach ($ids as $id) {
+            thepark_crm_enviar_encomenda($id);
+        }
+        echo '<div class="notice notice-success"><p>' . count($ids) . ' encomendas enviadas para a plataforma.</p></div>';
+    }
+    echo '<p>As encomendas novas vão sozinhas. Este botão envia as dos últimos ' . THEPARK_CRM_DIAS_ATRAS . ' dias (as que já lá estão não se repetem).</p>';
+    echo '<form method="post">';
+    wp_nonce_field('thepark_crm_enviar_todas');
+    submit_button('Enviar encomendas existentes', 'primary', 'thepark_crm_enviar_todas');
+    echo '</form></div>';
+}
+add_action('admin_menu', function () {
+    add_management_page('The Park CRM', 'The Park CRM', 'manage_woocommerce', 'thepark-crm', 'thepark_crm_pagina');
+});
