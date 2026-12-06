@@ -2,10 +2,11 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.2.0
+ * Version: 1.3.0
  * Author: The Park VR Porto
  *
- * Configuração (no wp-config.php, NUNCA no código):
+ * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
+ * Também se pode pôr no wp-config.php, que tem prioridade:
  *   define('THEPARK_CRM_URL', 'https://endereco-da-plataforma');
  *   define('THEPARK_CRM_SECRET', 'a mesma chave que WORDPRESS_WEBHOOK_SECRET na plataforma');
  */
@@ -14,12 +15,21 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/** [endereço, chave] ou null se ainda não estiver configurado */
+function thepark_crm_config()
+{
+    $url = defined('THEPARK_CRM_URL') ? THEPARK_CRM_URL : get_option('thepark_crm_url', '');
+    $chave = defined('THEPARK_CRM_SECRET') ? THEPARK_CRM_SECRET : get_option('thepark_crm_secret', '');
+    return $url && $chave ? [rtrim($url, '/'), $chave] : null;
+}
+
 // Formulários que vão para o CRM: 3 = Contactos do website, 4 = Empresas, eventos e escolas
 const THEPARK_CRM_FORMULARIOS = [3, 4];
 
 function thepark_crm_enviar($entryId, $formData, $form)
 {
-    if (!defined('THEPARK_CRM_URL') || !defined('THEPARK_CRM_SECRET')) {
+    $config = thepark_crm_config();
+    if (!$config) {
         return;
     }
     $formId = is_object($form) ? (int) $form->id : (int) $form;
@@ -36,11 +46,11 @@ function thepark_crm_enviar($entryId, $formData, $form)
         $campos[$chave] = $valor;
     }
 
-    $resposta = wp_remote_post(rtrim(THEPARK_CRM_URL, '/') . '/api/integracoes/wordpress/formulario', [
+    $resposta = wp_remote_post($config[0] . '/api/integracoes/wordpress/formulario', [
         'timeout' => 8,
         'headers' => [
             'Content-Type' => 'application/json',
-            'X-ThePark-Secret' => THEPARK_CRM_SECRET,
+            'X-ThePark-Secret' => $config[1],
         ],
         'body' => wp_json_encode([
             'form_id' => $formId,
@@ -70,7 +80,8 @@ add_action('fluentform_submission_inserted', 'thepark_crm_enviar', 10, 3);
 
 function thepark_crm_enviar_encomenda($orderId)
 {
-    if (!defined('THEPARK_CRM_URL') || !defined('THEPARK_CRM_SECRET') || !function_exists('wc_get_order')) {
+    $config = thepark_crm_config();
+    if (!$config || !function_exists('wc_get_order')) {
         return;
     }
     $order = wc_get_order($orderId);
@@ -102,11 +113,11 @@ function thepark_crm_enviar_encomenda($orderId)
         return $d ? $d->date('c') : null;
     };
 
-    $resposta = wp_remote_post(rtrim(THEPARK_CRM_URL, '/') . '/api/integracoes/wordpress/encomenda', [
+    $resposta = wp_remote_post($config[0] . '/api/integracoes/wordpress/encomenda', [
         'timeout' => 8,
         'headers' => [
             'Content-Type' => 'application/json',
-            'X-ThePark-Secret' => THEPARK_CRM_SECRET,
+            'X-ThePark-Secret' => $config[1],
         ],
         'body' => wp_json_encode([
             'id' => (int) $order->get_id(),
@@ -158,12 +169,31 @@ function thepark_crm_pagina()
     if (!current_user_can('manage_woocommerce')) {
         return;
     }
-    $configurado = defined('THEPARK_CRM_URL') && defined('THEPARK_CRM_SECRET');
     echo '<div class="wrap"><h1>The Park CRM</h1>';
-    if (!$configurado) {
-        echo '<div class="notice notice-error"><p>Falta pôr THEPARK_CRM_URL e THEPARK_CRM_SECRET no wp-config.php.</p></div></div>';
+
+    // Guardar o endereço e a chave (a chave nunca volta a aparecer no ecrã)
+    if (isset($_POST['thepark_crm_guardar']) && check_admin_referer('thepark_crm_guardar')) {
+        update_option('thepark_crm_url', esc_url_raw(trim(wp_unslash($_POST['thepark_crm_url'] ?? ''))), false);
+        $nova = trim(wp_unslash($_POST['thepark_crm_secret'] ?? ''));
+        if ($nova !== '') {
+            update_option('thepark_crm_secret', $nova, false);
+        }
+        echo '<div class="notice notice-success"><p>Guardado.</p></div>';
+    }
+    $temChave = defined('THEPARK_CRM_SECRET') || get_option('thepark_crm_secret', '') !== '';
+    echo '<h2>Ligação à plataforma</h2><form method="post"><table class="form-table">';
+    wp_nonce_field('thepark_crm_guardar');
+    echo '<tr><th><label for="thepark_crm_url">Endereço da plataforma</label></th><td><input type="url" class="regular-text" id="thepark_crm_url" name="thepark_crm_url" placeholder="https://office.thepark.pt" value="' . esc_attr(get_option('thepark_crm_url', '')) . '"></td></tr>';
+    echo '<tr><th><label for="thepark_crm_secret">Chave secreta</label></th><td><input type="password" class="regular-text" id="thepark_crm_secret" name="thepark_crm_secret" autocomplete="new-password" placeholder="' . ($temChave ? 'Já está guardada (escreva só para mudar)' : '') . '"><p class="description">A mesma que WORDPRESS_WEBHOOK_SECRET na plataforma.</p></td></tr>';
+    echo '</table>';
+    submit_button('Guardar', 'secondary', 'thepark_crm_guardar');
+    echo '</form>';
+
+    if (!thepark_crm_config()) {
+        echo '<div class="notice notice-warning inline"><p>Preencha o endereço e a chave para as reservas e os formulários começarem a ir para a plataforma.</p></div></div>';
         return;
     }
+    echo '<h2>Encomendas antigas</h2>';
     if (isset($_POST['thepark_crm_enviar_todas']) && check_admin_referer('thepark_crm_enviar_todas') && function_exists('wc_get_orders')) {
         $ids = wc_get_orders([
             'limit' => -1,
