@@ -2,7 +2,7 @@ import { Schema, model, models } from 'mongoose'
 
 // Produto que se pode pôr numa Booking (experiências, festas, menus, bar, salas...). "Products" do Salesforce.
 // Preços em cêntimos, COM IVA (como aparecem ao cliente).
-export const CATEGORIAS_PRODUTO = ['experience', 'party', 'teambuilding', 'school', 'room', 'food', 'drinks', 'gift_card', 'other'] as const
+export const CATEGORIAS_PRODUTO = ['experience', 'party', 'teambuilding', 'school', 'room', 'food', 'snacks', 'drinks', 'gift_card', 'other'] as const
 export const TAXAS_IVA = [23, 13, 6, 0] as const
 
 const ProdutoSchema = new Schema(

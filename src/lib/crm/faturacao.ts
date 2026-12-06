@@ -6,7 +6,7 @@ const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
 export const temChave = () => !!process.env.VENDUS_API_KEY
 export const modo = (): 'normal' | 'tests' => (process.env.FATURACAO_MODO === 'normal' ? 'normal' : 'tests')
 
-export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string }
+export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string; reference: string; category_id: number; stock_control: number; stock: number }
 export type MetodoPos = { id: number; title: string; type: string; status: string }
 type Documento = { id: number; number: string; type: string; status?: string; external_reference?: string; amount_gross: string }
 
@@ -38,6 +38,7 @@ async function pos<T>(caminho: string, init?: RequestInit): Promise<T | null> {
 }
 
 export const produtosPos = async () => ((await pos<ProdutoPos[]>('products/?per_page=1000')) ?? []).filter(p => p.status === 'on')
+export const categoriasPos = async () => (await pos<{ id: number; title: string }[]>('products/categories/?per_page=1000')) ?? []
 export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymentmethods/')) ?? []).filter(m => m.status === 'on')
 /** A caixa tem de ser do tipo API (a do balcão não serve). */
 export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
@@ -66,7 +67,7 @@ export function nifValido(nif: string) {
 }
 
 const TIPO_METODO: Record<string, string> = { cash: 'NU', card: 'CD', mbway: 'MBWAY', transfer: 'TB' }
-const TAXA: Record<string, number> = { NOR: 23, INT: 13, RED: 6, ISE: 0, NS: 0 }
+export const TAXA: Record<string, number> = { NOR: 23, INT: 13, RED: 6, ISE: 0, NS: 0 }
 const eur = (c: number) => (c / 100).toFixed(2)
 
 type Dados = {

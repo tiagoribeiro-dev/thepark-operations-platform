@@ -43,6 +43,16 @@ export default function Products() {
     carregar()
   }
 
+  // Bebidas, snacks e comida do POS, com os preços de lá
+  const importarPos = async () => {
+    setErro('')
+    const r = await fetch('/api/crm/produtos/importar-pos', { method: 'POST' })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) return setErro(typeof j.error === 'string' ? j.error : t.erro)
+    setAviso(t.p_importados_pos.replace('{n}', String(j.criados)).replace('{m}', String(j.atualizados)))
+    carregar()
+  }
+
   // Cria os produtos que se vendem no site (thepark.pt), com os mesmos nomes e preços
   const importarSite = async () => {
     setErro('')
@@ -58,8 +68,12 @@ export default function Products() {
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-      <div className="p-4 border-b border-gray-200 flex items-center gap-3">
+      <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.p_titulo}</h1>
+        <button onClick={importarPos} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-full text-gray-700 hover:bg-gray-50">
+          <ArrowDownTrayIcon className="h-4 w-4" />
+          {t.p_importar_pos}
+        </button>
         <button onClick={importarSite} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-full text-gray-700 hover:bg-gray-50">
           <ArrowDownTrayIcon className="h-4 w-4" />
           {t.p_importar_site}

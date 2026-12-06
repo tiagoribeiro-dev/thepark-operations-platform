@@ -66,13 +66,15 @@ const pt = {
   origens: { website: 'Website', phone: 'Telefone', email: 'Email', walk_in: 'Ao balcão', enquiry: 'Enquiry', other: 'Outro' } as Record<string, string>,
   metodos: { cash: 'Dinheiro', card: 'Cartão', mbway: 'MB WAY', transfer: 'Transferência', stripe: 'Online (Stripe)', voucher: 'Voucher / Gift card', other: 'Outro' } as Record<string, string>,
   // Products
+  p_importar_pos: 'Atualizar do Cloudware', p_importados_pos: '{n} produtos novos do Cloudware, {m} atualizados.',
+  st_stock: 'Stock: {n}', st_sem_stock: 'Sem stock',
   p_importar_site: 'Importar do site', p_importados: '{n} produtos do site criados ({m} já existiam).',
   p_titulo: 'Products', p_novo: 'New Product', p_nome: 'Product Name', p_categoria: 'Categoria', p_preco: 'Preço com IVA (€)',
   p_taxa: 'Taxa de IVA', p_duracao: 'Duração (min)', p_porPessoa: 'Preço por pessoa', p_ativo: 'Ativo', p_codigo: 'Código',
   p_vazio: 'Ainda não há produtos. Crie os produtos que se vendem (experiências, festas, menus, bar...).', p_inativo: 'inativo',
   categorias: {
     experience: 'Experiência', party: 'Festa', teambuilding: 'Team Building', school: 'Escola', room: 'Sala',
-    food: 'Comida', drinks: 'Bebidas / Bar', gift_card: 'Cartão presente', other: 'Outro',
+    food: 'Comida', snacks: 'Snacks e gelados', drinks: 'Bebidas / Bar', gift_card: 'Cartão presente', other: 'Outro',
   } as Record<string, string>,
 }
 
@@ -120,10 +122,12 @@ const en: typeof pt = {
   tipos: { experience: 'Experience', kids_party: 'Kids party', adult_party: 'Adult party', teambuilding: 'Team Building', school: 'School', room_rental: 'Room rental', other: 'Other' },
   origens: { website: 'Website', phone: 'Phone', email: 'Email', walk_in: 'Walk-in', enquiry: 'Enquiry', other: 'Other' },
   metodos: { cash: 'Cash', card: 'Card', mbway: 'MB WAY', transfer: 'Bank transfer', stripe: 'Online (Stripe)', voucher: 'Voucher / Gift card', other: 'Other' },
+  p_importar_pos: 'Update from Cloudware', p_importados_pos: '{n} new Cloudware products, {m} updated.',
+  st_stock: 'Stock: {n}', st_sem_stock: 'Out of stock',
   p_importar_site: 'Import from website', p_importados: '{n} website products created ({m} already existed).',
   p_categoria: 'Category', p_preco: 'Price incl. VAT (€)', p_taxa: 'VAT rate', p_duracao: 'Duration (min)', p_porPessoa: 'Price per person',
   p_ativo: 'Active', p_codigo: 'Code', p_vazio: 'No products yet. Add what you sell (experiences, parties, menus, bar...).', p_inativo: 'inactive',
-  categorias: { experience: 'Experience', party: 'Party', teambuilding: 'Team Building', school: 'School', room: 'Room', food: 'Food', drinks: 'Drinks / Bar', gift_card: 'Gift card', other: 'Other' },
+  categorias: { experience: 'Experience', party: 'Party', teambuilding: 'Team Building', school: 'School', room: 'Room', food: 'Food', snacks: 'Snacks & ice cream', drinks: 'Drinks / Bar', gift_card: 'Gift card', other: 'Other' },
 }
 
 export type TextosBooking = typeof pt

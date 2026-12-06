@@ -6,15 +6,15 @@ import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon, MagnifyingGlassIcon } f
 import { useTextosBooking, euros, hojeISO, paraCentimos } from '../textos'
 import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
 
-type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number }
+type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number; posId?: number }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 
 // Cores dos botões grandes das categorias (como no EPOS do BookNow)
 const COR_CATEGORIA: Record<string, string> = {
-  experience: 'bg-sky-700', party: 'bg-pink-600', food: 'bg-emerald-600', drinks: 'bg-purple-600', teambuilding: 'bg-amber-600',
+  experience: 'bg-sky-700', party: 'bg-pink-600', food: 'bg-emerald-600', drinks: 'bg-purple-600', snacks: 'bg-rose-600', teambuilding: 'bg-amber-600',
   school: 'bg-indigo-600', room: 'bg-slate-600', gift_card: 'bg-orange-500', other: 'bg-gray-500',
 }
-const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
+const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'snacks', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const METODOS = ['cash', 'card', 'mbway'] as const
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
@@ -42,6 +42,7 @@ function NovaBooking() {
   const router = useRouter()
   const params = useSearchParams()
   const [produtos, setProdutos] = useState<Produto[] | null>(null)
+  const [stock, setStock] = useState<Record<string, number>>({}) // id no Cloudware -> quantidade
   const [itens, setItens] = useState<Item[]>([])
   const [pessoas, setPessoas] = useState(2)
   const [nome, setNome] = useState('')
@@ -67,6 +68,7 @@ function NovaBooking() {
 
   useEffect(() => {
     fetch('/api/crm/produtos?ativos=1').then(r => (r.ok ? r.json() : [])).then(setProdutos)
+    fetch('/api/crm/produtos/stock').then(r => (r.ok ? r.json() : {})).then(setStock).catch(() => {})
     fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {})
   }, [])
 
@@ -232,6 +234,7 @@ function NovaBooking() {
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
                 {lista.map(p => {
                   const no = itens.find(x => x.produto._id === p._id)
+                  const ha = p.posId === undefined ? undefined : stock[p.posId]
                   return (
                     <button
                       key={p._id}
@@ -249,6 +252,11 @@ function NovaBooking() {
                           </p>
                         ) : (
                           <p className="text-sm font-medium text-amber-700">{t.w_a_combinar}</p>
+                        )}
+                        {ha !== undefined && (
+                          <p className={`mt-1 text-xs font-medium ${ha < (no?.quantidade ?? 1) ? 'text-red-600' : 'text-gray-500'}`}>
+                            {ha > 0 ? t.st_stock.replace('{n}', String(ha)) : t.st_sem_stock}
+                          </p>
                         )}
                         {no && (
                           <p className="mt-1.5 inline-block rounded-full bg-park-600 text-white text-xs font-semibold px-2 py-0.5">
