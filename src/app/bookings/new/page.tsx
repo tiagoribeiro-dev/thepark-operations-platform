@@ -207,30 +207,19 @@ function NovaReserva() {
                 ))}
                 <input type="date" value={data} onChange={e => setData(e.target.value)} aria-label={t.data} className={`${caixa} col-span-2 sm:col-span-1`} />
               </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-gray-600">{t.n_hora}</p>
-                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                  {Array.from(new Set(HORAS.map(h => h.slice(0, 2)))).map(hh => (
-                    <button
-                      key={hh}
-                      onClick={() => setHora(daHora(hh).find(h => !cheia(h)) ?? `${hh}:00`)}
-                      aria-pressed={hora.startsWith(hh)}
-                      className={`py-3 rounded-xl border-2 text-lg font-semibold ${estilo(hora.startsWith(hh), daHora(hh).every(cheia))}`}
-                    >
-                      {hh}h
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-gray-600">{t.n_minutos}</p>
-                <div className="grid grid-cols-4 gap-2">
-                  {daHora(hora.slice(0, 2)).map(h => (
-                    <button key={h} onClick={() => setHora(h)} aria-pressed={hora === h} className={`py-3 rounded-xl border-2 text-lg font-semibold ${estilo(hora === h, cheia(h))}`}>
-                      {h}
-                    </button>
-                  ))}
-                </div>
+              <div className="sm:columns-2 gap-x-8">
+                {Array.from(new Set(HORAS.map(h => h.slice(0, 2)))).map(hh => (
+                  <div key={hh} className="flex items-center gap-2 pb-2 break-inside-avoid">
+                    <span className={`w-10 shrink-0 text-lg font-bold ${hora.startsWith(hh) ? 'text-park-700' : 'text-gray-700'}`}>{hh}h</span>
+                    <div className="grid grid-cols-4 gap-1.5 flex-1">
+                      {daHora(hh).map(h => (
+                        <button key={h} onClick={() => setHora(h)} aria-label={h} aria-pressed={hora === h} className={`py-2 rounded-lg border-2 font-semibold ${estilo(hora === h, cheia(h))}`}>
+                          {h.slice(3)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
           {campos && (
             <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas === 1 ? 'bg-green-50 text-green-800' : campos.rondas ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
