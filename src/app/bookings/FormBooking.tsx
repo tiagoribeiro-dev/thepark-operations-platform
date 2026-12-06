@@ -99,7 +99,7 @@ export default function FormBooking({
         </Campo>
         <Campo rotulo={t.tipo}>
           <select value={v.tipo} onChange={e => mudar('tipo', e.target.value)} className={campo}>
-            {Object.entries(t.tipos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+            {Object.entries(t.tipos).filter(([k]) => k !== 'sale').map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
         </Campo>
         <Campo rotulo={t.origem}>

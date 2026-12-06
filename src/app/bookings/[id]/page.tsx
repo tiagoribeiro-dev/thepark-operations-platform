@@ -113,7 +113,7 @@ export default function PaginaBooking() {
         <div className={`h-2 ${cor.faixa}`} />
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start gap-4">
-            <Link href={`/bookings?dia=${b.data}`} className="p-2 -ml-2 rounded-full text-gray-400 hover:text-park-700 hover:bg-park-50" title={t.nav_diario}>
+            <Link href={`/bookings/calendar?dia=${b.data}`} className="p-2 -ml-2 rounded-full text-gray-400 hover:text-park-700 hover:bg-park-50" title={t.nav_diario}>
               <ArrowLeftIcon className="h-5 w-5" />
             </Link>
             <span className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 ${cor.fundo} ${cor.texto}`}>

@@ -1,0 +1,304 @@
+'use client'
+import Link from 'next/link'
+import { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import {
+  ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon, UserGroupIcon, CakeIcon, BriefcaseIcon,
+  AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon, ShoppingCartIcon, ChatBubbleLeftEllipsisIcon, ShoppingBagIcon,
+} from '@heroicons/react/24/outline'
+import { useLanguage } from '@/context/LanguageContext'
+import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, type TextosBooking } from './textos'
+
+type Linha = {
+  _id: string; numero: string; estado: string; tipo: string; data: string; hora: string; horas?: number
+  pessoas: number; nomeCliente: string; descricao?: string; total: number; emFalta: number
+  festa?: { aniversariante?: string; idade?: number }; empresa?: { nome?: string }
+  nMensagens?: number; importante?: string; origem?: string; encomenda?: { numero?: string }
+}
+
+const ICONE: Record<string, typeof CakeIcon> = {
+  experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
+  school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
+}
+const inativa = (b: Linha) => b.estado === 'cancelled' || b.estado === 'no_show'
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+
+/** Segunda-feira da semana desta data */
+function inicioSemana(iso: string) {
+  const d = new Date(`${iso}T12:00:00`)
+  return somarDias(iso, -((d.getDay() + 6) % 7))
+}
+
+/** Reservas de um dia. soHoje = página de entrada; senão é o calendário, com a semana para escolher o dia. */
+export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: boolean; diaPedido?: string }) {
+  const t = useTextosBooking()
+  const { language } = useLanguage()
+  const local = language === 'en' ? 'en-GB' : 'pt-PT'
+  const router = useRouter()
+  const hoje = hojeISO()
+  const dia = !soHoje && DATA.test(diaPedido) ? diaPedido : hoje
+  const segunda = inicioSemana(dia)
+  const semana = useMemo(() => Array.from({ length: 7 }, (_, i) => somarDias(segunda, i)), [segunda])
+
+  const [lista, setLista] = useState<Linha[] | null>(null)
+  const [agora, setAgora] = useState(() => new Date())
+  useEffect(() => {
+    const i = setInterval(() => setAgora(new Date()), 60_000)
+    return () => clearInterval(i)
+  }, [])
+
+  const pedido = new URLSearchParams({ de: soHoje ? dia : semana[0], ate: soHoje ? dia : semana[6], todas: '1', vendas: '1' }).toString()
+  // Carrega a semana toda de uma vez (para os números da faixa dos dias)
+  useEffect(() => {
+    let atual = true
+    setLista(null)
+    fetch(`/api/crm/bookings?${pedido}`)
+      .then(r => (r.ok ? r.json() : { bookings: [] }))
+      .then(j => atual && setLista(j.bookings))
+    return () => { atual = false }
+  }, [pedido])
+
+  const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`)
+
+  const vendas = (lista ?? []).filter(b => b.data === dia && b.tipo === 'sale' && !inativa(b))
+  const doDia = (lista ?? []).filter(b => b.data === dia && b.tipo !== 'sale').sort((a, b) => a.hora.localeCompare(b.hora))
+  const ativas = doDia.filter(b => !inativa(b))
+  const canceladas = doDia.filter(inativa)
+  const stats = [
+    { nome: t.st_bookings, valor: String(ativas.length), icone: CalendarDaysIcon, cor: 'text-park-600 bg-park-100' },
+    { nome: t.st_pessoas, valor: String(ativas.reduce((s, b) => s + (b.pessoas || 0), 0)), icone: UserGroupIcon, cor: 'text-park-600 bg-park-100' },
+    { nome: t.st_faturacao, valor: euros([...ativas, ...vendas].reduce((s, b) => s + b.total, 0)), icone: SparklesIcon, cor: 'text-park-600 bg-park-100' },
+    { nome: t.st_receber, valor: euros(ativas.reduce((s, b) => s + Math.max(0, b.emFalta), 0)), icone: TicketIcon, cor: 'text-park-600 bg-park-100' },
+  ]
+
+  const dataGrande = new Date(`${dia}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const horaAgora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`
+  // Onde fica a linha "Agora" (só no dia de hoje)
+  const iAgora = dia === hoje ? ativas.findIndex(b => b.hora > horaAgora) : -2
+
+  return (
+    <div className="space-y-5">
+      {soHoje ? (
+        <section className="flex flex-wrap items-center gap-4">
+          <div className="mr-auto">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{t.h_titulo}</h1>
+            <p className="text-gray-500 first-letter:uppercase">{dataGrande}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 w-full md:w-auto">
+            <Link href="/bookings/new" className="flex items-center justify-center gap-2 px-4 sm:px-8 py-4 rounded-2xl bg-park-600 text-white font-bold text-base sm:text-lg shadow-md hover:bg-park-700">
+              <PlusIcon className="h-6 w-6 shrink-0" />
+              {t.nova}
+            </Link>
+            <Link href="/bookings/sell" className="flex items-center justify-center gap-2 px-4 sm:px-8 py-4 rounded-2xl bg-white border-2 border-park-200 text-park-800 font-bold text-base sm:text-lg shadow-sm hover:border-park-500">
+              <ShoppingCartIcon className="h-6 w-6 shrink-0" />
+              {t.v_titulo}
+            </Link>
+          </div>
+        </section>
+      ) : (
+      <section className="bg-white/80 backdrop-blur rounded-2xl shadow-sm border border-white p-4 sm:p-5">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1">
+            <button onClick={() => irPara(somarDias(dia, -1))} className="p-2 rounded-full hover:bg-park-50 text-gray-600" aria-label="-1">
+              <ChevronLeftIcon className="h-5 w-5" />
+            </button>
+            <button onClick={() => irPara(somarDias(dia, 1))} className="p-2 rounded-full hover:bg-park-50 text-gray-600" aria-label="+1">
+              <ChevronRightIcon className="h-5 w-5" />
+            </button>
+          </div>
+          <h1 className="text-xl sm:text-2xl font-bold text-gray-900 first-letter:uppercase mr-auto">{dataGrande}</h1>
+          {dia !== hoje && (
+            <button onClick={() => irPara(hoje)} className="px-4 py-1.5 text-sm font-medium rounded-full border border-park-200 text-park-700 hover:bg-park-50">
+              {t.hoje}
+            </button>
+          )}
+          <input
+            type="date"
+            value={dia}
+            onChange={e => e.target.value && irPara(e.target.value)}
+            className="px-3 py-1.5 text-sm border border-gray-200 rounded-full focus:outline-none focus:ring-2 focus:ring-park-500"
+          />
+        </div>
+
+        {/* Faixa da semana */}
+        <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mt-4">
+          {semana.map(d => {
+            const n = (lista ?? []).filter(b => b.data === d && b.tipo !== 'sale' && !inativa(b)).length
+            const data = new Date(`${d}T12:00:00`)
+            const escolhido = d === dia
+            return (
+              <button
+                key={d}
+                onClick={() => irPara(d)}
+                className={`flex flex-col items-center rounded-xl py-2 transition ${
+                  escolhido ? 'bg-park-600 text-white shadow-md' : d === hoje ? 'bg-park-50 text-park-800 ring-1 ring-park-200' : 'hover:bg-gray-50 text-gray-700'
+                }`}
+              >
+                <span className={`text-[11px] uppercase tracking-wide ${escolhido ? 'text-white/80' : 'text-gray-400'}`}>
+                  {data.toLocaleDateString(local, { weekday: 'short' }).replace('.', '').slice(0, 3)}
+                </span>
+                <span className="text-lg font-bold leading-tight">{data.getDate()}</span>
+                <span className={`mt-0.5 h-5 min-w-[1.25rem] px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center ${
+                  n ? (escolhido ? 'bg-white text-park-700' : 'bg-park-100 text-park-700') : 'opacity-0'
+                }`}>
+                  {n}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+      )}
+
+      {/* Números do dia */}
+      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {stats.map(s => (
+          <div key={s.nome} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3">
+            <span className={`h-11 w-11 rounded-xl flex items-center justify-center ${s.cor}`}>
+              <s.icone className="h-6 w-6" />
+            </span>
+            <div>
+              <p className="text-xs text-gray-500">{s.nome}</p>
+              <p className="text-xl font-bold text-gray-900">{lista ? s.valor : '…'}</p>
+            </div>
+          </div>
+        ))}
+      </section>
+
+      {/* Agenda do dia */}
+      <section className="space-y-3">
+        {lista === null ? (
+          <p className="text-center text-gray-400 py-12">{t.a_carregar}</p>
+        ) : ativas.length === 0 && canceladas.length === 0 ? (
+          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 py-14 text-center">
+            <CalendarDaysIcon className="h-14 w-14 mx-auto text-park-200" />
+            <p className="mt-3 text-gray-500">{t.sem_dia}</p>
+            <Link href={`/bookings/new?data=${dia}`} className="mt-4 inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold rounded-full bg-park-600 text-white hover:bg-park-700">
+              <PlusIcon className="h-4 w-4" />
+              {t.nova}
+            </Link>
+          </div>
+        ) : (
+          <>
+            {ativas.map((b, i) => (
+              <div key={b._id}>
+                {i === iAgora && <LinhaAgora t={t} hora={horaAgora} />}
+                <CartaoBooking b={b} t={t} />
+              </div>
+            ))}
+            {iAgora === -1 && ativas.length > 0 && <LinhaAgora t={t} hora={horaAgora} />}
+            {canceladas.length > 0 && (
+              <div className="pt-4">
+                <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{t.canceladas}</p>
+                <div className="space-y-2 opacity-60">
+                  {canceladas.map(b => <CartaoBooking key={b._id} b={b} t={t} />)}
+                </div>
+              </div>
+            )}
+          </>
+        )}
+      </section>
+
+      {vendas.length > 0 && (
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5">
+          <h2 className="font-semibold text-gray-900 flex items-center gap-2 mb-2">
+            <ShoppingCartIcon className="h-5 w-5 text-park-600" />
+            {t.v_vendas} ({vendas.length})
+          </h2>
+          <ul className="divide-y divide-gray-100 text-sm">
+            {vendas.map(v => (
+              <li key={v._id}>
+                <Link href={`/bookings/${v._id}`} className="flex gap-3 py-2 hover:bg-park-50 rounded-lg px-2 -mx-2">
+                  <span className="text-gray-500">{v.hora}</span>
+                  <span className="flex-1 min-w-0 truncate text-gray-800">{v.descricao}</span>
+                  <span className="font-semibold text-gray-900">{euros(v.total)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </div>
+  )
+}
+
+function LinhaAgora({ t, hora }: { t: TextosBooking; hora: string }) {
+  return (
+    <div className="flex items-center gap-2 my-2 text-rose-500">
+      <span className="text-xs font-bold w-14 sm:w-20 text-right">{hora}</span>
+      <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+      <span className="flex-1 h-px bg-rose-300" />
+      <span className="text-[11px] font-semibold uppercase">{t.agora}</span>
+    </div>
+  )
+}
+
+function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
+  const cor = COR_TIPO[b.tipo] ?? COR_TIPO.other
+  const Icone = ICONE[b.tipo] ?? TicketIcon
+  const fim = horaFim(b.hora, b.horas)
+  const riscada = inativa(b)
+  const extra = b.festa?.aniversariante
+    ? `🎂 ${b.festa.aniversariante}${b.festa.idade ? ` · ${t.idade_anos.replace('{n}', String(b.festa.idade))}` : ''}`
+    : b.empresa?.nome || ''
+
+  return (
+    <Link href={`/bookings/${b._id}`} className="group flex items-stretch gap-3">
+      {/* Hora */}
+      <div className="w-14 sm:w-20 shrink-0 text-right pt-3">
+        <p className={`text-base sm:text-lg font-bold ${riscada ? 'text-gray-400 line-through' : 'text-gray-900'}`}>{b.hora}</p>
+        {fim && <p className="text-[11px] text-gray-400">{t.ate} {fim}</p>}
+      </div>
+      {/* Cartão */}
+      <div className="flex-1 min-w-0 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex group-hover:shadow-md group-hover:border-park-200 transition">
+        <span className={`w-1.5 shrink-0 ${cor.faixa}`} />
+        <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${cor.fundo} ${cor.texto}`}>
+            <Icone className="h-5 w-5" />
+          </span>
+          <div className="min-w-[9rem] flex-1">
+            <p className="font-semibold text-gray-900 truncate">{b.nomeCliente}</p>
+            <p className="text-sm text-gray-500 truncate">
+              <span className={cor.texto}>{t.tipos[b.tipo]}</span>
+              {b.descricao ? ` · ${b.descricao}` : ''}
+            </p>
+            {extra && <p className="text-xs text-gray-500 truncate mt-0.5">{extra}</p>}
+            {b.importante && <p className="text-xs text-amber-800 bg-amber-50 rounded-md px-2 py-0.5 mt-1 truncate">⚠ {b.importante}</p>}
+          </div>
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto pl-14 sm:pl-0">
+            <span className="flex items-center gap-1 text-sm text-gray-700 bg-gray-50 rounded-full px-2.5 py-1">
+              <UserGroupIcon className="h-4 w-4 text-gray-400" />
+              {b.pessoas}
+            </span>
+            {b.total > 0 && (b.emFalta > 0 ? (
+              <span className="text-xs font-semibold rounded-full px-2.5 py-1 bg-rose-50 text-rose-700">{t.falta.replace('{v}', euros(b.emFalta))}</span>
+            ) : (
+              <span className="flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700">
+                <CheckCircleIcon className="h-4 w-4" />
+                {t.pago_tudo}
+              </span>
+            ))}
+            {!!b.nMensagens && (
+              <span className="flex items-center gap-1 text-xs text-gray-600 bg-gray-50 rounded-full px-2.5 py-1" title={t.msg_titulo}>
+                <ChatBubbleLeftEllipsisIcon className="h-4 w-4 text-gray-400" />
+                {b.nMensagens}
+              </span>
+            )}
+            {b.encomenda?.numero && (
+              <span className="flex items-center gap-1 text-xs text-violet-700 bg-violet-50 rounded-full px-2.5 py-1" title={t.sec_encomenda}>
+                <ShoppingBagIcon className="h-4 w-4" />
+                #{b.encomenda.numero}
+              </span>
+            )}
+            {b.estado !== 'booked' && (
+              <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${b.estado === 'provisional' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
+                {t.estados[b.estado]}
+              </span>
+            )}
+            <span className="text-[11px] text-gray-300 hidden md:inline">{b.numero}</span>
+          </div>
+        </div>
+      </div>
+    </Link>
+  )
+}

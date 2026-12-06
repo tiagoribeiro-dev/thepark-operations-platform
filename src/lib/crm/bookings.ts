@@ -99,7 +99,7 @@ const somarMinutos = (hora: string, minutos: number) => {
 /** Cria/atualiza a cópia da Booking em "reservations"; numa Booking cancelada, apaga-a.
  *  Os check-ins já feitos (clients[]) mantêm-se. Devolve o _id da reserva (ou null). */
 export async function sincronizarReserva(b: any): Promise<mongoose.Types.ObjectId | null> {
-  const ativa = !['cancelled', 'no_show'].includes(b.estado)
+  const ativa = b.tipo !== 'sale' && !['cancelled', 'no_show'].includes(b.estado)
   if (!ativa) {
     if (b.reservaOperacional) {
       // Só apaga se ninguém fez check-in nela

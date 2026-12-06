@@ -35,6 +35,10 @@ export async function GET(req: Request) {
     if (DATA.test(de)) filtro.data.$gte = de
     if (DATA.test(ate)) filtro.data.$lte = ate
   }
+  // As vendas ao balcão só vêm quando se pedem (?vendas=1 também, ?vendas=so só elas)
+  const vendas = p.get('vendas')
+  if (vendas === 'so') filtro.tipo = 'sale'
+  else if (vendas !== '1') filtro.tipo = { $ne: 'sale' }
   if ((ESTADOS_BOOKING as readonly string[]).includes(estado)) filtro.estado = estado
   if (q) {
     filtro.$and = q.split(/\s+/).map(s => {

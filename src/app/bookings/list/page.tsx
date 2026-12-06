@@ -18,7 +18,7 @@ export default function Pagina() {
   )
 }
 
-const VISTAS = ['hoje', 'proximas', 'passadas', 'todas'] as const
+const VISTAS = ['hoje', 'proximas', 'passadas', 'todas', 'vendas'] as const
 
 /** Intervalo de datas de cada vista (como as list views do BookNow). */
 function intervalo(vista: string) {
@@ -55,13 +55,13 @@ function ListaBookings() {
   useEffect(() => {
     setACarregar(true)
     const { de, ate } = intervalo(vista)
-    fetch(`/api/crm/bookings?${new URLSearchParams({ q, estado, de, ate, pagina: String(pagina), ordem: vista === 'passadas' ? 'desc' : '' })}`)
+    fetch(`/api/crm/bookings?${new URLSearchParams({ q, estado, de, ate, pagina: String(pagina), ordem: vista === 'passadas' || vista === 'vendas' ? 'desc' : '', vendas: vista === 'vendas' ? 'so' : '' })}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
   }, [q, estado, vista, pagina])
 
-  const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, passadas: t.vista_passadas, todas: t.vista_todas }
+  const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, passadas: t.vista_passadas, todas: t.vista_todas, vendas: t.v_vendas }
   const linhas = dados?.bookings ?? []
 
   return (

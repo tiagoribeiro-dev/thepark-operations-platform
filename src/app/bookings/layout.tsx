@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, ListBulletIcon, CubeIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowLeftIcon, CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import { useTextosBooking } from './textos'
 
@@ -11,7 +11,8 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
   const pathname = usePathname()
   const t = useTextosBooking()
   const separadores = [
-    { href: '/bookings', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname === '/bookings' },
+    { href: '/bookings', nome: t.hoje, icone: ClockIcon, ativo: pathname === '/bookings' },
+    { href: '/bookings/calendar', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname.startsWith('/bookings/calendar') },
     { href: '/bookings/list', nome: t.nav_lista, icone: ListBulletIcon, ativo: pathname.startsWith('/bookings/list') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
   ]
@@ -29,8 +30,13 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <p className="text-lg font-bold tracking-tight">Bookings</p>
               <p className="text-xs text-white/70 hidden sm:block">The Park Porto</p>
             </div>
+            <Link href="/bookings/sell" className="flex items-center gap-1.5 border border-white/60 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full hover:bg-white/10" title={t.v_titulo}>
+              <ShoppingCartIcon className="h-4 w-4" />
+              <span className="hidden sm:inline">{t.v_titulo}</span>
+            </Link>
             <Link
               href="/bookings/new"
+              title={t.nova}
               className="flex items-center gap-1.5 bg-white text-park-700 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full shadow hover:bg-park-50"
             >
               <PlusIcon className="h-4 w-4" />
