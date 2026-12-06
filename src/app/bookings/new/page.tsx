@@ -9,6 +9,11 @@ import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
 type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 
+// Cores dos botões grandes das categorias (como no EPOS do BookNow)
+const COR_CATEGORIA: Record<string, string> = {
+  experience: 'bg-sky-700', party: 'bg-pink-600', food: 'bg-emerald-600', drinks: 'bg-purple-600', teambuilding: 'bg-amber-600',
+  school: 'bg-indigo-600', room: 'bg-slate-600', gift_card: 'bg-orange-500', other: 'bg-gray-500',
+}
 const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const METODOS = ['cash', 'card', 'mbway'] as const
@@ -51,6 +56,7 @@ function NovaBooking() {
   const [metodo, setMetodo] = useState<string>('')
   const [mensagem, setMensagem] = useState('')
   const [busca, setBusca] = useState('')
+  const [categoria, setCategoria] = useState('experience')
   const [desconto, setDesconto] = useState('')
   const [emPercentagem, setEmPercentagem] = useState(true)
   const [aCriar, setACriar] = useState(false)
@@ -103,6 +109,9 @@ function NovaBooking() {
     }
     return ORDEM_CATEGORIAS.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
   }, [produtos, busca, t])
+  const categorias = ORDEM_CATEGORIAS.filter(c => produtos?.some(p => p.categoria === c))
+  // Com pesquisa mostra tudo o que encontrar; sem pesquisa só a categoria escolhida
+  const aMostrar = busca.trim() ? porCategoria : porCategoria.filter(([c]) => c === categoria)
 
   const juntar = (p: Produto) =>
     setItens(lista => {
@@ -165,7 +174,26 @@ function NovaBooking() {
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><PlusCircleIcon className="h-6 w-6 text-park-600" />{t.nova}</h1>
           <p className="text-sm text-gray-500 mt-1">{t.w_desc}</p>
         </div>
-        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-park-50/80 backdrop-blur rounded-2xl">
+        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-park-50/80 backdrop-blur rounded-2xl space-y-2">
+          {categorias.length > 0 && (
+            <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-2">
+              {categorias.map(c => {
+                const ativa = !busca.trim() && c === categoria
+                return (
+                  <button
+                    key={c}
+                    onClick={() => { setCategoria(c); setBusca('') }}
+                    aria-pressed={ativa}
+                    className={`${COR_CATEGORIA[c]} text-white font-semibold text-sm sm:text-base rounded-2xl min-h-[4rem] px-2 shadow-sm transition ${
+                      ativa ? 'ring-4 ring-offset-2 ring-park-400 scale-[1.02]' : 'opacity-80 hover:opacity-100'
+                    }`}
+                  >
+                    {t.categorias[c]}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <label className="relative block">
             <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
             <input
@@ -183,10 +211,10 @@ function NovaBooking() {
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
             {t.w_sem_produtos} <Link href="/bookings/products" className="text-park-700 font-medium hover:underline">{t.p_titulo}</Link>
           </div>
-        ) : porCategoria.length === 0 ? (
+        ) : aMostrar.length === 0 ? (
           <p className="text-center text-gray-500 py-10">{t.w_nada.replace('{q}', busca)}</p>
         ) : (
-          porCategoria.map(([cat, lista]) => (
+          aMostrar.map(([cat, lista]) => (
             <div key={cat}>
               <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat]}</h2>
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
