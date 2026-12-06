@@ -59,11 +59,15 @@ function NovaBooking() {
   const [categoria, setCategoria] = useState('experience')
   const [desconto, setDesconto] = useState('')
   const [emPercentagem, setEmPercentagem] = useState(true)
+  const [faturacao, setFaturacao] = useState<{ pronta: boolean; modo: string } | null>(null)
+  const [querFatura, setQuerFatura] = useState(true)
+  const [nif, setNif] = useState('')
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
   useEffect(() => {
     fetch('/api/crm/produtos?ativos=1').then(r => (r.ok ? r.json() : [])).then(setProdutos)
+    fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {})
   }, [])
 
   // Reservas do dia que ocupam campos (experiências VR) para ver a lotação
@@ -140,6 +144,9 @@ function NovaBooking() {
   const clienteOk = nome.trim() && telefone.trim() && EMAIL.test(email.trim())
   const horas = Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
 
+  const podeFaturar = !!faturacao?.pronta && !!metodo && total > 0
+  const faturar = podeFaturar && querFatura
+
   const criar = async () => {
     setErro('')
     if (!clienteOk) return setErro(email.trim() && !EMAIL.test(email.trim()) ? t.w_email_mau : t.w_falta_cliente)
@@ -157,6 +164,11 @@ function NovaBooking() {
       for (const x of itens) await post(`/api/crm/bookings/${j._id}/linhas`, { produtoId: x.produto._id, quantidade: x.quantidade, hora })
       if (metodo && total > 0) await post(`/api/crm/bookings/${j._id}/pagamentos`, { valorCentimos: total, metodo, nota: '' })
       if (mensagem.trim()) await post(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
+      if (faturar) {
+        // Se a fatura falhar a reserva já existe: o motivo aparece na página dela, onde se tenta outra vez
+        const f = await post(`/api/crm/bookings/${j._id}/fatura`, { nif, nome: nome.trim() }).catch(() => null)
+        if (!f?.ok) sessionStorage.setItem(`fatura-${j._id}`, (await f?.json().catch(() => null))?.error ?? t.erro)
+      }
       router.push(`/bookings/${j._id}`)
     } catch {
       setErro(t.erro)
@@ -333,6 +345,16 @@ function NovaBooking() {
               </button>
             ))}
           </div>
+          {podeFaturar && (
+            <div className="mt-3 space-y-2">
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={querFatura} onChange={e => setQuerFatura(e.target.checked)} className="h-4 w-4 accent-park-600" />
+                {t.w_faturar}
+              </label>
+              {querFatura && <input value={nif} onChange={e => setNif(e.target.value)} inputMode="numeric" maxLength={15} placeholder={t.fat_nif} aria-label={t.fat_nif} className={caixa} />}
+              {querFatura && faturacao?.modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
+            </div>
+          )}
         </div>
 
         <div className="space-y-2">
@@ -396,7 +418,7 @@ function NovaBooking() {
           disabled={aCriar || itens.length === 0 || !hora || !data}
           className="w-full py-3 text-base font-bold rounded-full bg-park-600 text-white hover:bg-park-700 disabled:opacity-40 shadow"
         >
-          {aCriar ? t.w_a_criar : `${t.w_criar}${total ? ` · ${euros(total)}` : ''}`}
+          {aCriar ? t.w_a_criar : `${faturar ? t.w_criar_faturar : t.w_criar}${total ? ` · ${euros(total)}` : ''}`}
         </button>
       </aside>
     </div>

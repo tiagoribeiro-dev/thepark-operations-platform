@@ -516,6 +516,15 @@ function PainelFatura({ id, b, tot, aoMudar }: { id: string; b: Booking; tot: To
   const fechada = f?.modo === 'normal'
   const linhas = b.linhas.filter(l => l.precoCentimos > 0)
 
+  // Vindo do New Booking com a fatura recusada: mostra porquê e abre logo o formulário
+  useEffect(() => {
+    const motivo = sessionStorage.getItem(`fatura-${id}`)
+    if (!motivo) return
+    sessionStorage.removeItem(`fatura-${id}`)
+    abrir().then(() => setErro(t.fat_falhou.replace('{e}', motivo)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   const abrir = async () => {
     setErro('')
     setOcupado(true)

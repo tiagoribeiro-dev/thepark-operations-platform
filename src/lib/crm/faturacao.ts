@@ -43,10 +43,14 @@ export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymen
 export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
 
+// As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras
+const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${numero}` : numero)
+
 /** Fatura já emitida para esta reserva (para nunca emitir duas vezes). */
 export async function procurarFatura(numero: string) {
-  const lista = await pos<Documento[]>(`documents/?mode=${modo()}&type=FR&external_reference=${encodeURIComponent(numero)}`)
-  return lista?.find(d => d.external_reference === numero && d.status !== 'A')
+  const ref = referencia(numero, modo())
+  const lista = await pos<Documento[]>(`documents/?mode=${modo()}&type=FR&external_reference=${encodeURIComponent(ref)}`)
+  return lista?.find(d => d.external_reference === ref && d.status !== 'A')
 }
 
 export async function emitir(corpo: object) {
@@ -110,7 +114,8 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       mode: m,
       type: 'FR',
       register_id: caixa,
-      external_reference: b.numero,
+      external_reference: referencia(b.numero, m),
+      ...(m === 'tests' ? { notes: 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.' } : {}),
       tx_id: `thepark-${m}-${b.numero}`,
       stock_operation: m === 'normal' ? 'out' : 'none',
       items,
