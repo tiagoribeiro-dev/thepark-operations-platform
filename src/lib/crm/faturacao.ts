@@ -6,7 +6,7 @@ const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
 export const temChave = () => !!process.env.VENDUS_API_KEY
 export const modo = (): 'normal' | 'tests' => (process.env.FATURACAO_MODO === 'normal' ? 'normal' : 'tests')
 
-export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string; reference: string; category_id: number; stock_control: number; stock: number }
+export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string; reference: string; category_id: number; stock_control: number; stock: number; unit_id: number }
 export type MetodoPos = { id: number; title: string; type: string; status: string }
 type Documento = { id: number; number: string; type: string; status?: string; external_reference?: string; amount_gross: string }
 
@@ -68,7 +68,51 @@ export function nifValido(nif: string) {
 
 const TIPO_METODO: Record<string, string> = { cash: 'NU', card: 'CD', mbway: 'MBWAY', transfer: 'TB' }
 export const TAXA: Record<string, number> = { NOR: 23, INT: 13, RED: 6, ISE: 0, NS: 0 }
+const TAXA_ID: Record<number, string> = { 23: 'NOR', 13: 'INT', 6: 'RED' }
 const eur = (c: number) => (c / 100).toFixed(2)
+
+type NovoPos = { nome: string; precoCentimos: number; taxaIva: number; referencia: string; categoriaId: number; controlarStock: boolean; stock: number }
+
+/** Cria o produto no Cloudware. Devolve o id de lá e se o stock inicial ficou gravado. */
+export async function criarProdutoPos(p: NovoPos) {
+  const taxa = TAXA_ID[p.taxaIva]
+  if (!taxa) throw new ErroPos('os produtos isentos de IVA têm de ser criados lá.')
+  const [existentes, lojas, categorias] = await Promise.all([
+    pos<ProdutoPos[]>('products/?per_page=1000&status=all'),
+    pos<{ id: number; status: string }[]>('stores/'),
+    categoriasPos(),
+  ])
+  const simples = (x: string) => x.trim().toLowerCase()
+  if (existentes?.some(x => simples(x.title) === simples(p.nome))) throw new ErroPos('já existe lá um produto com este nome.')
+  if (!categorias.some(c => c.id === p.categoriaId)) throw new ErroPos('escolha a categoria.')
+  const loja = lojas?.find(l => l.status === 'on')
+  if (p.controlarStock && !loja) throw new ErroPos('não há nenhuma loja ativa.')
+
+  const novo = await pos<ProdutoPos>('products/', {
+    method: 'POST',
+    body: JSON.stringify({
+      title: p.nome,
+      reference: p.referencia,
+      gross_price: eur(p.precoCentimos),
+      tax_id: taxa,
+      category_id: p.categoriaId,
+      type_id: p.controlarStock ? 'P' : 'S',
+      stock_control: p.controlarStock ? 1 : 0,
+      ...(p.controlarStock ? { stock_type: 'M' } : {}),
+      ...(existentes?.[0] ? { unit_id: existentes[0].unit_id } : {}),
+    }),
+  })
+  const id = Number(novo?.id)
+  if (!id) throw new Error('Resposta inesperada do Cloudware')
+  if (!p.controlarStock || p.stock <= 0) return { id, stockOk: true }
+  try {
+    await pos('products/stocks/', { method: 'POST', body: JSON.stringify({ product_id: id, type: 'reset', amount: p.stock, store_id: loja!.id, obs: 'Stock inicial (Bookings)' }) })
+    return { id, stockOk: true }
+  } catch (e) {
+    console.error('Erro ao gravar stock no Cloudware:', e)
+    return { id, stockOk: false } // o produto já lá está; só falta o stock
+  }
+}
 
 type Dados = {
   booking: any

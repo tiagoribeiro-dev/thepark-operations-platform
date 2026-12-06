@@ -1,13 +1,15 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { PlusIcon, ArrowDownTrayIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
 
 type Produto = {
   _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
-  duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string
+  duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string; posId?: number
 }
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
+
+const COM_STOCK = ['food', 'snacks', 'drinks'] // o bar tem stock; experiências, festas e salas não
 
 export default function Products() {
   const t = useTextosBooking()
@@ -16,29 +18,58 @@ export default function Products() {
   const [preco, setPreco] = useState('')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
+  const [busca, setBusca] = useState('')
+  const [categoria, setCategoria] = useState('')
+  const [stock, setStock] = useState<Record<string, number>>({})
+  const [categoriasPos, setCategoriasPos] = useState<{ id: number; nome: string }[]>([])
+  const [noPos, setNoPos] = useState(true)
+  const [categoriaPos, setCategoriaPos] = useState('')
+  const [temStock, setTemStock] = useState(false)
+  const [stockInicial, setStockInicial] = useState('')
+  const [aGuardar, setAGuardar] = useState(false)
 
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/produtos')
     if (r.ok) setLista(await r.json())
+    fetch('/api/crm/produtos/stock').then(x => (x.ok ? x.json() : {})).then(setStock).catch(() => {})
   }, [])
   useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { fetch('/api/crm/produtos/categorias-pos').then(r => (r.ok ? r.json() : [])).then(setCategoriasPos).catch(() => {}) }, [])
+
+  const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const aMostrar = lista.filter(p => (!categoria || p.categoria === categoria) && simples(p.nome).includes(simples(busca.trim())))
+  const criarNoPos = !!atual && !atual._id && noPos && categoriasPos.length > 0
 
   const abrir = (p: Produto) => {
     setAtual(p)
     setPreco(p._id ? (p.precoCentimos / 100).toFixed(2).replace('.', ',') : '')
     setErro('')
+    setAviso('')
+    setNoPos(true)
+    setCategoriaPos('')
+    setTemStock(COM_STOCK.includes(p.categoria))
+    setStockInicial('')
   }
 
   const guardar = async () => {
-    if (!atual) return
+    if (!atual || aGuardar) return
     const centimos = paraCentimos(preco)
     if (!atual.nome.trim() || !Number.isFinite(centimos) || centimos < 0) return setErro(t.erro)
+    if (criarNoPos && !categoriaPos) return setErro(t.p_escolha_cat)
+    setErro('')
+    setAGuardar(true)
     const r = await fetch(atual._id ? `/api/crm/produtos/${atual._id}` : '/api/crm/produtos', {
       method: atual._id ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...atual, precoCentimos: centimos }),
-    })
-    if (!r.ok) return setErro(t.erro)
+      body: JSON.stringify({
+        ...atual, precoCentimos: centimos,
+        ...(criarNoPos ? { pos: { categoriaId: Number(categoriaPos), controlarStock: temStock, stock: temStock ? Number(stockInicial) || 0 : 0 } } : {}),
+      }),
+    }).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    setAGuardar(false)
+    if (!r?.ok) return setErro(j?.error && j.error !== 'Erro' && j.error !== 'obrigatorio' ? j.error : t.erro)
+    if (!atual._id) setAviso((criarNoPos ? t.p_criado_pos : t.p_criado).replace('{n}', atual.nome.trim()) + (j?.stockOk === false ? ` ${t.p_stock_falhou}` : ''))
     setAtual(null)
     carregar()
   }
@@ -97,7 +128,7 @@ export default function Products() {
             </label>
             <label className="block">
               <span className="block text-xs text-gray-600 mb-1">{t.p_categoria}</span>
-              <select value={atual.categoria} onChange={e => mudar('categoria', e.target.value)} className={campo}>
+              <select value={atual.categoria} onChange={e => { mudar('categoria', e.target.value); setTemStock(COM_STOCK.includes(e.target.value)) }} className={campo}>
                 {Object.entries(t.categorias).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
               </select>
             </label>
@@ -130,9 +161,39 @@ export default function Products() {
               {t.p_ativo}
             </label>
           </div>
+          {atual.posId && <p className="text-xs text-gray-500">{t.p_ligado}</p>}
+          {!atual._id && categoriasPos.length > 0 && (
+            <div className="rounded-xl border border-park-200 bg-white p-3 space-y-3 text-sm text-gray-700">
+              <label className="flex items-center gap-2 font-medium">
+                <input type="checkbox" checked={noPos} onChange={e => setNoPos(e.target.checked)} className="h-4 w-4 accent-park-600" />
+                {t.p_no_cloudware}
+              </label>
+              {noPos && (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-end">
+                  <label className="block">
+                    <span className="block text-xs text-gray-600 mb-1">{t.p_cat_cloudware}</span>
+                    <select value={categoriaPos} onChange={e => setCategoriaPos(e.target.value)} className={campo}>
+                      <option value="">{t.fat_escolher}</option>
+                      {categoriasPos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                    </select>
+                  </label>
+                  <label className="flex items-center gap-2 py-1.5">
+                    <input type="checkbox" checked={temStock} onChange={e => setTemStock(e.target.checked)} className="h-4 w-4 accent-park-600" />
+                    {t.p_tem_stock}
+                  </label>
+                  {temStock && (
+                    <label className="block">
+                      <span className="block text-xs text-gray-600 mb-1">{t.p_stock_inicial}</span>
+                      <input type="number" min={0} max={100000} value={stockInicial} onChange={e => setStockInicial(e.target.value)} placeholder="0" className={campo} />
+                    </label>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           <div className="flex justify-end gap-2">
             <button onClick={() => setAtual(null)} className="px-4 py-1.5 text-sm border border-gray-300 rounded-lg bg-white">{t.cancelar}</button>
-            <button onClick={guardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-lg hover:bg-park-700">{t.guardar}</button>
+            <button onClick={guardar} disabled={aGuardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-lg hover:bg-park-700 disabled:opacity-40">{aGuardar ? t.p_a_guardar : t.guardar}</button>
           </div>
         </div>
       )}
@@ -140,6 +201,21 @@ export default function Products() {
       {lista.length === 0 ? (
         <p className="p-6 text-sm text-gray-400 text-center">{t.p_vazio}</p>
       ) : (
+        <>
+        <div className="p-4 space-y-3 border-b border-gray-200">
+          <label className="relative block">
+            <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder={t.w_procurar} className={`${campo} pl-10`} />
+          </label>
+          <div className="flex flex-wrap gap-2">
+            {['', ...Object.keys(t.categorias).filter(c => lista.some(p => p.categoria === c))].map(c => (
+              <button key={c || 'todas'} onClick={() => setCategoria(c)} aria-pressed={categoria === c} className={`px-3 py-1 text-sm rounded-full border ${categoria === c ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+                {c ? t.categorias[c] : t.p_todas} ({c ? lista.filter(p => p.categoria === c).length : lista.length})
+              </button>
+            ))}
+          </div>
+          {aMostrar.length === 0 && <p className="text-sm text-gray-500">{t.w_nada.replace('{q}', busca)}</p>}
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
@@ -148,11 +224,12 @@ export default function Products() {
                 <th className="px-4 py-2">{t.p_categoria}</th>
                 <th className="px-4 py-2 text-right">{t.p_preco}</th>
                 <th className="px-4 py-2">{t.p_taxa}</th>
+                <th className="px-4 py-2 text-right">{t.p_stock}</th>
                 <th className="px-4 py-2">{t.p_duracao}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {lista.map(p => (
+              {aMostrar.map(p => (
                 <tr key={p._id} className="hover:bg-gray-50 cursor-pointer" onClick={() => abrir(p)}>
                   <td className="px-4 py-2 font-medium text-park-700">
                     {p.nome}
@@ -161,12 +238,14 @@ export default function Products() {
                   <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria]}</td>
                   <td className="px-4 py-2 text-right text-gray-900">{euros(p.precoCentimos)}{p.porPessoa ? ' /pp' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.taxaIva}%</td>
+                  <td className={`px-4 py-2 text-right ${p.posId && stock[p.posId] <= 0 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>{p.posId ? stock[p.posId] ?? '' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
+        </>
       )}
     </div>
   )
