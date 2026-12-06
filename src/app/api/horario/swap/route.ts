@@ -6,7 +6,7 @@ import { getServerSession } from 'next-auth';
 import { authOptions } from '@/lib/auth';
 import clientPromise from '@/lib/mongodb';
 import { ObjectId } from 'mongodb';
-import { normalizarRole } from '@/lib/permissoes';
+import { normalizarRole, foraDoHorario } from '@/lib/permissoes';
 
 
 // Helper: convert "HH:MM" to minutes
@@ -106,8 +106,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // O turno só pode passar para um funcionário que existe
-    if (!(await db.collection('employees').findOne({ code: newEmployee }, { projection: { _id: 1 } }))) {
+    // O turno só pode passar para um funcionário que existe e faz turnos (admins e managers não)
+    const destino = await db.collection('employees').findOne({ code: newEmployee }, { projection: { role: 1 } })
+    if (!destino || foraDoHorario(destino.role)) {
       return NextResponse.json({ error: 'Funcionário não encontrado.' }, { status: 400 });
     }
 

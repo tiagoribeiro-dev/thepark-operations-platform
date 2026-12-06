@@ -30,7 +30,7 @@
   import { useLanguage } from '@/context/LanguageContext';
   import { translations } from '@/lib/translations';
   import { useSession } from 'next-auth/react';
-  import { podeVer } from '@/lib/permissoes';
+  import { podeVer, foraDoHorario } from '@/lib/permissoes';
 
   // ✅ MOCK DO LINK
   const Link = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
@@ -47,7 +47,7 @@
     id: string;
     name: string;
     code: string;
-    role: 'admin' | 'employee';
+    role: string;
     unavailable?: {
       weekdays: UnavailableWeekday[];
       specificDates: UnavailableSlot[];
@@ -269,7 +269,7 @@
 
     // 🔥 Helper para verificar disponibilidade
     const checkSpecificSlotAvailability = useCallback((emp: Employee, cell: {slot: string, day: string}) => {
-      if (emp.role === 'admin' && emp.code !== 'TR') return false;
+      if (foraDoHorario(emp.role) && emp.code !== 'TR') return false;
 
       const dayIndex = WEEK_DAYS.indexOf(cell.day);
       const dayOfWeekJS = (dayIndex + 1) % 7;
@@ -335,7 +335,7 @@
                 const isBoss = emp.name.toLowerCase().includes('jose marques') ||
                               emp.name.toLowerCase().includes('josé marques');
                 if (emp.code === 'TR') return true;
-                const isAdmin = emp.role === 'admin';
+                const isAdmin = foraDoHorario(emp.role);
                 return !isAdmin && !isBoss;
               });
               loadedEmployees = filteredData.map((emp: any) => ({
@@ -607,7 +607,7 @@
 
     // 🔥 Helper para % disponibilidade visual
     const checkEmployeeAvailabilityRate = useCallback((emp: Employee) => {
-      if (emp.role === 'admin' && emp.code !== 'TR') return 0;
+      if (foraDoHorario(emp.role) && emp.code !== 'TR') return 0;
 
       let availableCount = 0;
       let totalCount = editingCells.length;
@@ -1210,7 +1210,7 @@
                 const isBigGroup = shiftMaxDemand >= 5;
 
                 const candidates = employees.filter(emp => {
-                  if (emp.role === 'admin' && emp.code !== 'TR') return false;
+                  if (foraDoHorario(emp.role) && emp.code !== 'TR') return false;
 
                   // Permitir voltar no mesmo dia (Split Shift) - Limite 13h por segurança
                   if (dailyHours[emp.id] >= 13) return false;

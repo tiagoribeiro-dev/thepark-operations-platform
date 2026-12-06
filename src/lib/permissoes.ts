@@ -10,6 +10,11 @@ export function normalizarRole(role: unknown): Role {
   return 'host' // 'employee' antigo ou sem role
 }
 
+/** Admins e managers não fazem turnos: não aparecem no horário, nas trocas nem nas horas. */
+export function foraDoHorario(role: unknown) {
+  return normalizarRole(role) !== 'host'
+}
+
 // Todos os quadrados do portal
 export type Quadrado =
   | 'reservas'

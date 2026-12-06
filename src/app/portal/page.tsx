@@ -28,7 +28,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
-import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, type Quadrado } from '@/lib/permissoes'
+import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, foraDoHorario, type Quadrado } from '@/lib/permissoes'
 
 type Chave = keyof (typeof translations)['pt']
 type Icone = ComponentType<SVGProps<SVGSVGElement>>
@@ -93,12 +93,12 @@ export default function PortalPage() {
   // Host/Manager: os 4 de sempre + os quadrados extra que o admin lhes deu
   const cartoesFuncionario = quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao)
 
-  // Dias em que trabalhou e não escreveu as horas (os admins não escrevem horas)
+  // Dias em que trabalhou e não escreveu as horas (os admins e managers não escrevem horas)
   const [esquecidos, setEsquecidos] = useState<string[]>([])
   useEffect(() => {
-    if (status !== 'authenticated' || isAdmin) return
+    if (status !== 'authenticated' || foraDoHorario(session?.user?.role)) return
     fetch('/api/horas/minhas').then(r => (r.ok ? r.json() : null)).then(d => setEsquecidos(d?.esquecidos ?? []))
-  }, [status, isAdmin])
+  }, [status, session?.user?.role])
 
   // Secção aberta (só admins). Fica no endereço (#rh, #financeira, #administracao) para o
   // botão "voltar" do browser/telemóvel fechar a secção em vez de sair do portal.

@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeftIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, PencilSquareIcon, ExclamationTriangleIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
+import { foraDoHorario } from '@/lib/permissoes'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import { formatarHoras, dataPT, hojeLisboa } from '@/lib/horas/regras'
@@ -48,11 +49,11 @@ export default function MinhasHoras() {
   }, [mes, userId])
   useEffect(() => { carregar() }, [carregar])
 
-  // Quem tem a Gestão de Horas pode escolher outra pessoa (os admins não escrevem horas, não aparecem)
+  // Quem tem a Gestão de Horas pode escolher outra pessoa (os admins e managers não escrevem horas, não aparecem)
   useEffect(() => {
     if (!dados?.gestor || pessoas.length) return
     fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then((l: any[]) => {
-      const lista = l.filter(e => e.role !== 'admin').map(e => ({ id: e.id as string, name: e.name as string }))
+      const lista = l.filter(e => !foraDoHorario(e.role)).map(e => ({ id: e.id as string, name: e.name as string }))
       setPessoas(lista)
       // Um admin não tem horas suas: abre logo na primeira pessoa
       if (!lista.some(p => p.id === dados.meuId) && lista[0]) setUserId(lista[0].id)

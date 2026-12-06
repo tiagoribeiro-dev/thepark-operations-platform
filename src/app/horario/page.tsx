@@ -9,6 +9,7 @@ import {
   XMarkIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
+import { foraDoHorario } from '@/lib/permissoes'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 
@@ -782,7 +783,7 @@ export default function HorarioPage() {
               >
                 <option value="">{t.horario_select_employee}</option>
                 {employees
-                  .filter(e => e.code !== swapModal.originalEmployee && e.role !== 'admin')
+                  .filter(e => e.code !== swapModal.originalEmployee && !foraDoHorario(e.role))
                   .sort((a, b) => a.name.localeCompare(b.name))
                   .map(emp => (
                     <option key={emp.id} value={emp.code}>
