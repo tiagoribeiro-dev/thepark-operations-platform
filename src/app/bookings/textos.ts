@@ -76,8 +76,8 @@ const pt = {
   p_taxa: 'Taxa de IVA', p_duracao: 'Duração (min)', p_porPessoa: 'Preço por pessoa', p_ativo: 'Ativo', p_codigo: 'Código',
   p_vazio: 'Ainda não há produtos. Crie os produtos que se vendem (experiências, festas, menus, bar...).', p_inativo: 'inativo',
   categorias: {
-    experience: 'Experiência', party: 'Festa', teambuilding: 'Team Building', school: 'Escola', room: 'Sala',
-    food: 'Comida', snacks: 'Snacks e gelados', drinks: 'Bebidas / Bar', gift_card: 'Cartão presente', other: 'Outro',
+    experience: 'Experiência', party: 'Festas de Aniversário', teambuilding: 'Team Building', school: 'Escola', room: 'Sala',
+    food: 'Comida', snacks: 'Snacks', ice_cream: 'Gelados', chocolates: 'Chocolates', drinks: 'Bebidas / Bar', gift_card: 'Cartão presente', other: 'Outro',
   } as Record<string, string>,
 }
 
@@ -133,7 +133,7 @@ const en: typeof pt = {
   p_importar_site: 'Import from website', p_importados: '{n} website products created ({m} already existed).',
   p_categoria: 'Category', p_preco: 'Price incl. VAT (€)', p_taxa: 'VAT rate', p_duracao: 'Duration (min)', p_porPessoa: 'Price per person',
   p_ativo: 'Active', p_codigo: 'Code', p_vazio: 'No products yet. Add what you sell (experiences, parties, menus, bar...).', p_inativo: 'inactive',
-  categorias: { experience: 'Experience', party: 'Party', teambuilding: 'Team Building', school: 'School', room: 'Room', food: 'Food', snacks: 'Snacks & ice cream', drinks: 'Drinks / Bar', gift_card: 'Gift card', other: 'Other' },
+  categorias: { experience: 'Experience', party: 'Birthday Parties', teambuilding: 'Team Building', school: 'School', room: 'Room', food: 'Food', snacks: 'Snacks', ice_cream: 'Ice cream', chocolates: 'Chocolates', drinks: 'Drinks / Bar', gift_card: 'Gift card', other: 'Other' },
 }
 
 export type TextosBooking = typeof pt

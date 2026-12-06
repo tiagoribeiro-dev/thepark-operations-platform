@@ -9,7 +9,7 @@ type Produto = {
 }
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
 
-const COM_STOCK = ['food', 'snacks', 'drinks'] // o bar tem stock; experiências, festas e salas não
+const COM_STOCK = ['food', 'snacks', 'ice_cream', 'chocolates', 'drinks'] // o bar tem stock; experiências, festas e salas não
 
 export default function Products() {
   const t = useTextosBooking()

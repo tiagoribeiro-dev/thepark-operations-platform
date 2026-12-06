@@ -2,7 +2,7 @@ import { Schema, model, models } from 'mongoose'
 
 // Produto que se pode pôr numa Booking (experiências, festas, menus, bar, salas...). "Products" do Salesforce.
 // Preços em cêntimos, COM IVA (como aparecem ao cliente).
-export const CATEGORIAS_PRODUTO = ['experience', 'party', 'teambuilding', 'school', 'room', 'food', 'snacks', 'drinks', 'gift_card', 'other'] as const
+export const CATEGORIAS_PRODUTO = ['experience', 'party', 'teambuilding', 'school', 'room', 'food', 'snacks', 'ice_cream', 'chocolates', 'drinks', 'gift_card', 'other'] as const
 export const TAXAS_IVA = [23, 13, 6, 0] as const
 
 const ProdutoSchema = new Schema(
@@ -14,6 +14,7 @@ const ProdutoSchema = new Schema(
     duracaoMinutos: { type: Number, min: 0, max: 1440, default: 0 },
     porPessoa: { type: Boolean, default: false }, // preço por pessoa (quantidade = nº de pessoas)
     ativo: { type: Boolean, default: true },
+    subcategoria: { type: String, trim: true, maxlength: 80, default: '' }, // categoria no Cloudware (ex. Vinhos, Cerveja)
     posId: { type: Number }, // id do produto no Cloudware (faturação)
     codigo: { type: String, trim: true, maxlength: 50, default: '' }, // ref. no site / faturação
   },

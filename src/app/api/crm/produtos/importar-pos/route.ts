@@ -10,7 +10,7 @@ export const maxDuration = 60
 // Categorias do Cloudware que se vendem como extras (os menus e experiências já cá estão, vindos do site)
 const CATEGORIA: Record<string, string> = {
   'Águas': 'drinks', 'Café': 'drinks', 'Chá': 'drinks', Cerveja: 'drinks', Refrigerantes: 'drinks', Vinhos: 'drinks', 'Vinho do Porto': 'drinks', Gin: 'drinks', Whisky: 'drinks', Champanhe: 'drinks',
-  Snacks: 'snacks', Chocolates: 'snacks', Gelados: 'snacks', 'Pastilha Elástica': 'snacks', Comida: 'food',
+  Snacks: 'snacks', Chocolates: 'chocolates', Gelados: 'ice_cream', 'Pastilha Elástica': 'snacks', Comida: 'food',
 }
 
 // Produtos do site (código) -> o mesmo produto no Cloudware (referência), para a fatura
@@ -36,12 +36,13 @@ export async function POST() {
     let criados = 0
     let atualizados = 0
     for (const p of produtos) {
-      const categoria = CATEGORIA[nomeCategoria.get(p.category_id) ?? '']
+      const subcategoria = nomeCategoria.get(p.category_id) ?? ''
+      const categoria = CATEGORIA[subcategoria]
       const precoCentimos = Math.round(Number(p.gross_price) * 100)
       if (!categoria || !p.reference || !(precoCentimos > 0) || TAXA[p.tax_id] === undefined) continue
       const r = await Produto.updateOne(
         { codigo: p.reference },
-        { $set: { posId: p.id, precoCentimos, taxaIva: TAXA[p.tax_id] }, $setOnInsert: { nome: p.title.replace(/\s*\\s*/g, ' / ').slice(0, 150), categoria, ativo: true } },
+        { $set: { posId: p.id, subcategoria, precoCentimos, taxaIva: TAXA[p.tax_id] }, $setOnInsert: { nome: p.title.replace(/\s*\\s*/g, ' / ').slice(0, 150), categoria, ativo: true } },
         { upsert: true },
       )
       criados += r.upsertedCount

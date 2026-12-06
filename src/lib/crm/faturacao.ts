@@ -84,7 +84,8 @@ export async function criarProdutoPos(p: NovoPos) {
   ])
   const simples = (x: string) => x.trim().toLowerCase()
   if (existentes?.some(x => simples(x.title) === simples(p.nome))) throw new ErroPos('já existe lá um produto com este nome.')
-  if (!categorias.some(c => c.id === p.categoriaId)) throw new ErroPos('escolha a categoria.')
+  const categoria = categorias.find(c => c.id === p.categoriaId)?.title
+  if (!categoria) throw new ErroPos('escolha a categoria.')
   const loja = lojas?.find(l => l.status === 'on')
   if (p.controlarStock && !loja) throw new ErroPos('não há nenhuma loja ativa.')
 
@@ -104,13 +105,13 @@ export async function criarProdutoPos(p: NovoPos) {
   })
   const id = Number(novo?.id)
   if (!id) throw new Error('Resposta inesperada do Cloudware')
-  if (!p.controlarStock || p.stock <= 0) return { id, stockOk: true }
+  if (!p.controlarStock || p.stock <= 0) return { id, categoria, stockOk: true }
   try {
     await pos('products/stocks/', { method: 'POST', body: JSON.stringify({ product_id: id, type: 'reset', amount: p.stock, store_id: loja!.id, obs: 'Stock inicial (Bookings)' }) })
-    return { id, stockOk: true }
+    return { id, categoria, stockOk: true }
   } catch (e) {
     console.error('Erro ao gravar stock no Cloudware:', e)
-    return { id, stockOk: false } // o produto já lá está; só falta o stock
+    return { id, categoria, stockOk: false } // o produto já lá está; só falta o stock
   }
 }
 

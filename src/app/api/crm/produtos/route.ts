@@ -42,6 +42,7 @@ export async function POST(req: Request) {
         novo.codigo = p.codigo || `TP-${String(novo._id).slice(-10).toUpperCase()}`
         const r = await criarProdutoPos({ ...p, referencia: novo.codigo, categoriaId: Number(corpo.pos.categoriaId), controlarStock: corpo.pos.controlarStock === true, stock })
         novo.posId = r.id
+        novo.subcategoria = r.categoria
         stockOk = r.stockOk
       } catch (e) {
         console.error('Erro ao criar no Cloudware:', e)

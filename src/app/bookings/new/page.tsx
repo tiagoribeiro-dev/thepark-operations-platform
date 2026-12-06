@@ -6,15 +6,10 @@ import { MinusIcon, PlusIcon, XMarkIcon, PlusCircleIcon, MagnifyingGlassIcon } f
 import { useTextosBooking, euros, hojeISO, paraCentimos } from '../textos'
 import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
 
-type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number; posId?: number }
+type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number; posId?: number; subcategoria?: string }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 
-// Cores dos botões grandes das categorias (como no EPOS do BookNow)
-const COR_CATEGORIA: Record<string, string> = {
-  experience: 'bg-sky-700', party: 'bg-pink-600', food: 'bg-emerald-600', drinks: 'bg-purple-600', snacks: 'bg-rose-600', teambuilding: 'bg-amber-600',
-  school: 'bg-indigo-600', room: 'bg-slate-600', gift_card: 'bg-orange-500', other: 'bg-gray-500',
-}
-const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'snacks', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
+const ORDEM_CATEGORIAS = ['experience', 'party', 'food', 'snacks', 'ice_cream', 'chocolates', 'drinks', 'teambuilding', 'school', 'room', 'gift_card', 'other']
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const METODOS = ['cash', 'card', 'mbway'] as const
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
@@ -58,6 +53,7 @@ function NovaBooking() {
   const [mensagem, setMensagem] = useState('')
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState('experience')
+  const [subcategoria, setSubcategoria] = useState('') // ex. Vinhos, Cerveja; vazio = todas
   const [desconto, setDesconto] = useState('')
   const [emPercentagem, setEmPercentagem] = useState(true)
   const [faturacao, setFaturacao] = useState<{ pronta: boolean; modo: string } | null>(null)
@@ -110,14 +106,17 @@ function NovaBooking() {
     const palavras = simples(busca).split(/\s+/).filter(Boolean)
     const g: Record<string, Produto[]> = {}
     for (const p of produtos ?? []) {
-      const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? ''}`)
+      const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? ''} ${p.subcategoria ?? ''}`)
       if (palavras.every(w => texto.includes(w))) (g[p.categoria] ??= []).push(p)
     }
     return ORDEM_CATEGORIAS.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
   }, [produtos, busca, t])
   const categorias = ORDEM_CATEGORIAS.filter(c => produtos?.some(p => p.categoria === c))
   // Com pesquisa mostra tudo o que encontrar; sem pesquisa só a categoria escolhida
-  const aMostrar = busca.trim() ? porCategoria : porCategoria.filter(([c]) => c === categoria)
+  const aMostrar = busca.trim()
+    ? porCategoria
+    : porCategoria.filter(([c]) => c === categoria).map(([c, l]) => [c, l.filter(p => !subcategoria || p.subcategoria === subcategoria)] as const)
+  const subcategorias = Array.from(new Set((produtos ?? []).filter(p => p.categoria === categoria && p.subcategoria).map(p => p.subcategoria!))).sort((a, b) => a.localeCompare(b, 'pt'))
 
   const juntar = (p: Produto) =>
     setItens(lista => {
@@ -196,16 +195,30 @@ function NovaBooking() {
                 return (
                   <button
                     key={c}
-                    onClick={() => { setCategoria(c); setBusca('') }}
+                    onClick={() => { setCategoria(c); setSubcategoria(''); setBusca('') }}
                     aria-pressed={ativa}
-                    className={`${COR_CATEGORIA[c]} text-white font-semibold text-sm sm:text-base rounded-2xl min-h-[4rem] px-2 shadow-sm transition ${
-                      ativa ? 'ring-4 ring-offset-2 ring-park-400 scale-[1.02]' : 'opacity-80 hover:opacity-100'
+                    className={`font-semibold text-sm sm:text-base rounded-2xl min-h-[4rem] px-2 shadow-sm transition border-2 ${
+                      ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
                     }`}
                   >
                     {t.categorias[c]}
                   </button>
                 )
               })}
+            </div>
+          )}
+          {!busca.trim() && subcategorias.length > 1 && (
+            <div className="flex flex-wrap gap-2">
+              {['', ...subcategorias].map(s => (
+                <button
+                  key={s || 'todas'}
+                  onClick={() => setSubcategoria(s)}
+                  aria-pressed={subcategoria === s}
+                  className={`px-4 py-2 text-sm font-semibold rounded-full border ${subcategoria === s ? 'bg-park-800 border-park-800 text-white' : 'bg-white border-park-200 text-park-800 hover:bg-park-50'}`}
+                >
+                  {s || t.p_todas}
+                </button>
+              ))}
             </div>
           )}
           <label className="relative block">
