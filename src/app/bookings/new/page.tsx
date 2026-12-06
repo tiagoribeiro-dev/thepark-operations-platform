@@ -9,7 +9,6 @@ import { useCarrinho, EscolherProdutos, ResumoCarrinho, Metodos, OpcaoFatura, AT
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
 const HORAS = Array.from({ length: 56 }, (_, i) => hhmm(600 + i * 15)) // 10:00 .. 23:45
-const HORAS_BOTOES = HORAS.filter((_, i) => i % 2 === 0 && i < 48) // de meia em meia hora; as outras estão na lista
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ICONES = [SparklesIcon, CalendarDaysIcon, UserIcon, BanknotesIcon]
 type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string }
@@ -208,11 +207,11 @@ function NovaReserva() {
                 ))}
                 <input type="date" value={data} onChange={e => setData(e.target.value)} aria-label={t.data} className={`${caixa} col-span-2 sm:col-span-1`} />
               </div>
-              <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
-                {HORAS_BOTOES.map(h => {
+              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
+                {HORAS.map(h => {
                   const cor = corHora(h)
                   return (
-                    <button key={h} onClick={() => setHora(h)} aria-pressed={hora === h} className={`relative py-3 rounded-xl border-2 font-semibold ${hora === h ? 'bg-park-600 border-park-600 text-white' : 'border-gray-100 text-gray-800 hover:border-park-400'}`}>
+                    <button key={h} onClick={() => setHora(h)} aria-pressed={hora === h} className={`relative py-2.5 rounded-xl border-2 text-sm font-semibold ${hora === h ? 'bg-park-600 border-park-600 text-white' : 'border-gray-100 text-gray-800 hover:border-park-400'}`}>
                       {h}
                       {cor && <span className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-1 ring-white ${cor}`} />}
                     </button>
@@ -220,12 +219,6 @@ function NovaReserva() {
                 })}
               </div>
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
-                <label className="flex items-center gap-2 mr-auto">
-                  {t.n_outra_hora}
-                  <select value={hora} onChange={e => setHora(e.target.value)} className="px-3 py-2 border border-gray-200 rounded-lg">
-                    {HORAS.map(h => <option key={h} value={h}>{h}</option>)}
-                  </select>
-                </label>
                 {joga && [['bg-green-500', t.n_legenda_ok], ['bg-amber-400', t.n_legenda_rondas], ['bg-red-500', t.n_legenda_cheio]].map(([c, n]) => (
                   <span key={n} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${c}`} />{n}</span>
                 ))}
