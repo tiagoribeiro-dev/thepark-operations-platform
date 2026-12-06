@@ -187,7 +187,7 @@ function NovaBooking() {
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><PlusCircleIcon className="h-6 w-6 text-park-600" />{t.nova}</h1>
           <p className="text-sm text-gray-500 mt-1">{t.w_desc}</p>
         </div>
-        <div className="sticky top-0 z-10 -mx-1 px-1 py-1 bg-park-50/80 backdrop-blur rounded-2xl space-y-2">
+        <div className="sm:sticky top-0 z-10 -mx-1 px-1 py-1 bg-park-50/80 backdrop-blur rounded-2xl space-y-2">
           {categorias.length > 0 && (
             <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-2">
               {categorias.map(c => {
