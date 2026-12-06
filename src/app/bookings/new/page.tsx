@@ -8,7 +8,7 @@ import { useCarrinho, EscolherProdutos, ResumoCarrinho, Metodos, OpcaoFatura, AT
 
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
-const HORAS = Array.from({ length: 56 }, (_, i) => hhmm(600 + i * 15)) // 10:00 .. 23:45
+const HORAS = Array.from({ length: 41 }, (_, i) => hhmm(600 + i * 15)) // 10:00 .. 20:00
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ICONES = [SparklesIcon, CalendarDaysIcon, UserIcon, BanknotesIcon]
 type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string }
@@ -90,7 +90,7 @@ function NovaReserva() {
   const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
   const joga = tipo === 'experience' && itens.some(x => x.produto.categoria === 'experience')
   const campos = joga && doDia ? verHora(doDia, hora, pessoas) : null
-  const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas) : []
+  const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00') : []
   const clienteOk = nome.trim() && telefone.trim() && EMAIL.test(email.trim())
   const horas = Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
 
@@ -142,11 +142,11 @@ function NovaReserva() {
   }
   const hoje = hojeISO()
   const amanha = somarDias(hoje, 1)
-  const corHora = (h: string) => {
-    if (!joga || !doDia) return ''
-    const r = verHora(doDia, h, pessoas).rondas
-    return r === 1 ? 'bg-green-500' : r ? 'bg-amber-400' : 'bg-red-500'
-  }
+  // Sem nenhum campo livre a essa hora (só interessa nas experiências VR)
+  const cheia = (h: string) => joga && !!doDia && verHora(doDia, h, pessoas).rondas === 0
+  const daHora = (hh: string) => HORAS.filter(x => x.startsWith(hh))
+  const estilo = (escolhida: boolean, ocupada: boolean) =>
+    escolhida ? 'bg-park-600 border-park-600 text-white' : ocupada ? 'bg-gray-100 border-gray-100 text-gray-400 line-through' : 'border-park-200 text-park-800 hover:border-park-500'
 
   return (
     <div className="max-w-6xl mx-auto space-y-5">
@@ -207,21 +207,30 @@ function NovaReserva() {
                 ))}
                 <input type="date" value={data} onChange={e => setData(e.target.value)} aria-label={t.data} className={`${caixa} col-span-2 sm:col-span-1`} />
               </div>
-              <div className="grid grid-cols-4 sm:grid-cols-8 gap-2">
-                {HORAS.map(h => {
-                  const cor = corHora(h)
-                  return (
-                    <button key={h} onClick={() => setHora(h)} aria-pressed={hora === h} className={`relative py-2.5 rounded-xl border-2 text-sm font-semibold ${hora === h ? 'bg-park-600 border-park-600 text-white' : 'border-gray-100 text-gray-800 hover:border-park-400'}`}>
-                      {h}
-                      {cor && <span className={`absolute top-1.5 right-1.5 h-2 w-2 rounded-full ring-1 ring-white ${cor}`} />}
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-600">{t.n_hora}</p>
+                <div className="grid grid-cols-4 sm:grid-cols-6 gap-2">
+                  {Array.from(new Set(HORAS.map(h => h.slice(0, 2)))).map(hh => (
+                    <button
+                      key={hh}
+                      onClick={() => setHora(daHora(hh).find(h => !cheia(h)) ?? `${hh}:00`)}
+                      aria-pressed={hora.startsWith(hh)}
+                      className={`py-3 rounded-xl border-2 text-lg font-semibold ${estilo(hora.startsWith(hh), daHora(hh).every(cheia))}`}
+                    >
+                      {hh}h
                     </button>
-                  )
-                })}
+                  ))}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-gray-600">
-                {joga && [['bg-green-500', t.n_legenda_ok], ['bg-amber-400', t.n_legenda_rondas], ['bg-red-500', t.n_legenda_cheio]].map(([c, n]) => (
-                  <span key={n} className="flex items-center gap-1.5"><span className={`h-2 w-2 rounded-full ${c}`} />{n}</span>
-                ))}
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-600">{t.n_minutos}</p>
+                <div className="grid grid-cols-4 gap-2">
+                  {daHora(hora.slice(0, 2)).map(h => (
+                    <button key={h} onClick={() => setHora(h)} aria-pressed={hora === h} className={`py-3 rounded-xl border-2 text-lg font-semibold ${estilo(hora === h, cheia(h))}`}>
+                      {h}
+                    </button>
+                  ))}
+                </div>
               </div>
           {campos && (
             <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas === 1 ? 'bg-green-50 text-green-800' : campos.rondas ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
