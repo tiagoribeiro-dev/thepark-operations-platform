@@ -80,6 +80,10 @@ export function totais(b: { linhas?: Linha[]; descontoCentimos?: number; pagamen
   return { subtotal: somaLinhas, desconto, bruto, liquido, iva: bruto - liquido, pago, emFalta: bruto - pago }
 }
 
+// Reserva que ainda se pode mexer: sem fatura a sério e sem nenhuma a ser emitida
+export const SEM_FATURA = { 'fatura.modo': { $ne: 'normal' }, 'fatura.estado': { $ne: 'a_emitir' } }
+export const estaFaturada = (b: any) => b?.fatura?.modo === 'normal' || b?.fatura?.estado === 'a_emitir'
+
 // Tipo da Booking -> eventType das reservas antigas (check-in, estatísticas, Criar Horários)
 const EVENTO: Record<string, string> = {
   experience: 'experiencia', kids_party: 'birthday', adult_party: 'birthday',

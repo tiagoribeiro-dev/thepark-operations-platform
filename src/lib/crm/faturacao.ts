@@ -1,0 +1,123 @@
+// Faturação no Cloudware (POS da Cegid/Vendus). Só servidor.
+// Sem FATURACAO_MODO=normal tudo sai em modo de testes (não vai para as Finanças).
+import { totais } from './bookings'
+
+const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
+export const temChave = () => !!process.env.VENDUS_API_KEY
+export const modo = (): 'normal' | 'tests' => (process.env.FATURACAO_MODO === 'normal' ? 'normal' : 'tests')
+
+export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string }
+export type MetodoPos = { id: number; title: string; type: string; status: string }
+type Documento = { id: number; number: string; type: string; status?: string; external_reference?: string; amount_gross: string }
+
+/** O Cloudware respondeu que não (nada foi emitido). Outros erros (rede, tempo) não dão essa certeza. */
+export class ErroPos extends Error {}
+
+const pedir = (caminho: string, init?: RequestInit) =>
+  fetch(BASE + caminho, {
+    ...init,
+    cache: 'no-store',
+    signal: AbortSignal.timeout(25_000),
+    headers: {
+      Authorization: 'Basic ' + Buffer.from(`${process.env.VENDUS_API_KEY}:`).toString('base64'),
+      'Content-Type': 'application/json',
+    },
+  })
+
+async function pos<T>(caminho: string, init?: RequestInit): Promise<T | null> {
+  const r = await pedir(caminho, init)
+  const j: any = await r.json()
+  if (j?.errors) {
+    const msg = Array.isArray(j.errors) ? j.errors.map((e: any) => e.message).join(' ') : String(j.errors)
+    if (msg === 'No data') return null // lista vazia
+    if (r.status >= 500) throw new Error(msg)
+    throw new ErroPos(msg)
+  }
+  if (!r.ok) throw new Error(`Cloudware ${r.status}`)
+  return j
+}
+
+export const produtosPos = async () => ((await pos<ProdutoPos[]>('products/?per_page=1000')) ?? []).filter(p => p.status === 'on')
+export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymentmethods/')) ?? []).filter(m => m.status === 'on')
+/** A caixa tem de ser do tipo API (a do balcão não serve). */
+export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
+export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
+
+/** Fatura já emitida para esta reserva (para nunca emitir duas vezes). */
+export async function procurarFatura(numero: string) {
+  const lista = await pos<Documento[]>(`documents/?mode=${modo()}&type=FR&external_reference=${encodeURIComponent(numero)}`)
+  return lista?.find(d => d.external_reference === numero && d.status !== 'A')
+}
+
+export async function emitir(corpo: object) {
+  const d = await pos<Documento>('documents/', { method: 'POST', body: JSON.stringify(corpo) })
+  if (!d?.id || !d.number) throw new Error('Resposta inesperada do Cloudware')
+  return d
+}
+
+export function nifValido(nif: string) {
+  if (!/^[1-9]\d{8}$/.test(nif) || nif === '999999990') return false
+  const soma = nif.slice(0, 8).split('').reduce((s, d, i) => s + Number(d) * (9 - i), 0)
+  return Number(nif[8]) === (soma % 11 < 2 ? 0 : 11 - (soma % 11))
+}
+
+const TIPO_METODO: Record<string, string> = { cash: 'NU', card: 'CD', mbway: 'MBWAY', transfer: 'TB' }
+const TAXA: Record<string, number> = { NOR: 23, INT: 13, RED: 6, ISE: 0, NS: 0 }
+const eur = (c: number) => (c / 100).toFixed(2)
+
+type Dados = {
+  booking: any
+  ligacoes: Record<string, number> // id da linha -> id do produto no Cloudware
+  produtos: ProdutoPos[]
+  metodos: MetodoPos[]
+  caixa: number
+  nif: string
+  nome: string
+  modo: 'normal' | 'tests'
+}
+
+/** Corpo da fatura-recibo, ou o motivo (em português) por que não se pode emitir. */
+export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa, nif, nome, modo: m }: Dados): { corpo: object } | { erro: string } {
+  const t = totais(b)
+  if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
+  if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
+  if (t.emFalta !== 0) return { erro: t.emFalta > 0 ? `Ainda faltam pagar ${eur(t.emFalta)} €.` : `Está pago a mais: ${eur(-t.emFalta)} €.` }
+  if (nif && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
+  if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }
+
+  const items = []
+  for (const l of b.linhas) {
+    if (l.precoCentimos === 0) continue // ofertas não vão à fatura
+    const p = produtos.find(x => x.id === ligacoes[String(l._id)])
+    if (!p) return { erro: `Escolha o produto do Cloudware para "${l.nome}".` }
+    if (TAXA[p.tax_id] !== l.taxaIva) return { erro: `IVA diferente em "${l.nome}": aqui ${l.taxaIva}%, no Cloudware ${TAXA[p.tax_id] ?? p.tax_id}%.` }
+    items.push({ id: p.id, qty: l.quantidade, gross_price: eur(l.precoCentimos) })
+  }
+
+  // Um valor por método (os reembolsos descontam no mesmo método)
+  const porMetodo = new Map<string, number>()
+  for (const p of b.pagamentos) porMetodo.set(p.metodo, (porMetodo.get(p.metodo) ?? 0) + p.valorCentimos)
+  const payments = []
+  for (const [metodo, valor] of Array.from(porMetodo)) {
+    if (valor === 0) continue
+    const mp = metodos.find(x => (metodo === 'stripe' ? /stripe/i.test(x.title) : x.type === TIPO_METODO[metodo]))
+    if (valor < 0 || !mp) return { erro: `O pagamento "${metodo}" não dá para faturar por aqui. Faça a fatura no Cloudware.` }
+    payments.push({ id: String(mp.id), amount: eur(valor) })
+  }
+
+  return {
+    corpo: {
+      mode: m,
+      type: 'FR',
+      register_id: caixa,
+      external_reference: b.numero,
+      tx_id: `thepark-${m}-${b.numero}`,
+      stock_operation: m === 'normal' ? 'out' : 'none',
+      items,
+      payments,
+      ...(t.desconto > 0 ? { discount_amount: eur(t.desconto) } : {}),
+      // Sem NIF não se manda cliente (fica consumidor final)
+      ...(nif ? { client: { fiscal_id: nif, name: nome, country: 'PT', address: b.empresa?.morada || '', postalcode: b.empresa?.codigoPostal || '', city: b.empresa?.cidade || '' } } : {}),
+    },
+  }
+}

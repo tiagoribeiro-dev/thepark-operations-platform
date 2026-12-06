@@ -1,0 +1,21 @@
+// Verificação da fatura: npx tsx scripts/verificar-faturacao.ts (não liga à internet)
+import assert from 'node:assert'
+import { nifValido, prepararFatura } from '../src/lib/crm/faturacao'
+assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
+const base: any = {
+  booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
+  ligacoes: { a: 7 }, caixa: 1, nif: '', nome: '', modo: 'tests',
+  produtos: [{ id: 7, title: 'VR', gross_price: '22.50', tax_id: 'NOR', status: 'on' }],
+  metodos: [{ id: 1, title: 'Multibanco', type: 'CD', status: 'on' }, { id: 2, title: 'Dinheiro', type: 'NU', status: 'on' }],
+}
+const f: any = prepararFatura(base)
+assert.deepStrictEqual(f.corpo.payments, [{ id: '1', amount: '30.00' }, { id: '2', amount: '10.00' }])
+assert.deepStrictEqual(f.corpo.items, [{ id: 7, qty: 2, gross_price: '22.50' }])
+assert(f.corpo.mode === 'tests' && f.corpo.stock_operation === 'none' && f.corpo.discount_amount === '5.00' && !f.corpo.client)
+const erro = (x: any) => (prepararFatura({ ...base, ...x }) as any).erro
+assert.match(erro({ ligacoes: {} }), /Escolha/)
+assert.match(erro({ nif: '123' }), /NIF/)
+assert.match(erro({ produtos: [{ ...base.produtos[0], tax_id: 'INT' }] }), /IVA/)
+assert.match(erro({ booking: { ...base.booking, pagamentos: [] } }), /faltam/)
+assert.match(erro({ booking: { ...base.booking, pagamentos: [{ metodo: 'voucher', valorCentimos: 4000 }] } }), /voucher/)
+console.log('ok')

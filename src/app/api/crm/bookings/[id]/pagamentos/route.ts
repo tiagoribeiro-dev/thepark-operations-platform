@@ -4,6 +4,7 @@ import Booking, { METODOS_PAGAMENTO } from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { SEM_FATURA } from '@/lib/crm/bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -53,7 +54,8 @@ export async function DELETE(req: Request, { params }: Ctx) {
     await ligarBD()
     const b: any = await Booking.findOne({ _id: params.id, 'pagamentos._id': pagamentoId }, { 'pagamentos.$': 1 }).lean()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    await Booking.updateOne({ _id: params.id }, { $pull: { pagamentos: { _id: pagamentoId } } })
+    const r = await Booking.updateOne({ _id: params.id, ...SEM_FATURA }, { $pull: { pagamentos: { _id: pagamentoId } } })
+    if (!r.matchedCount) return NextResponse.json({ error: 'faturada' }, { status: 409 })
     const p = b.pagamentos[0]
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'pagamento anulado', de: `${euros(p.valorCentimos)} (${p.metodo})`, para: null }])
     return NextResponse.json({ ok: true })

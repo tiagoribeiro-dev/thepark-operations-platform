@@ -25,11 +25,12 @@ type Encomenda = {
   notaCliente?: string; criadaEm?: string; pagaEm?: string; oferta?: string
 }
 type Booking = ValoresBooking & {
-  _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
+  _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda; fatura?: Fatura
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
   responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
 }
+type Fatura = { estado: string; modo: string; numero?: string; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
@@ -90,7 +91,7 @@ export default function PaginaBooking() {
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'DELETE' })
     if (!r.ok) {
       const j = await r.json().catch(() => ({}))
-      return setErro(typeof j.error === 'string' && r.status === 403 ? j.error : t.erro)
+      return setErro(r.status === 409 ? t.faturada : typeof j.error === 'string' && r.status === 403 ? j.error : t.erro)
     }
     router.push('/bookings')
   }
@@ -228,6 +229,7 @@ export default function PaginaBooking() {
               </dl>
             </Secao>
             <PainelPagamentos id={id} b={b} emFalta={tot.emFalta} aoMudar={carregar} />
+            <PainelFatura id={id} b={b} tot={tot} aoMudar={carregar} />
             <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
               {listaCheckins.length === 0 ? (
                 <p className="text-sm text-gray-400">{t.sem_checkins}</p>
@@ -365,7 +367,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
     const r = await fetch(`/api/crm/bookings/${id}/linhas`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ produtoId, quantidade, hora }),
     })
-    if (!r.ok) return setErro(t.erro)
+    if (!r.ok) return setErro(r.status === 409 ? t.faturada : t.erro)
     setProdutoId('')
     setQuantidade(1)
     setHora('')
@@ -374,7 +376,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
 
   const tirar = async (linha: string) => {
     const r = await fetch(`/api/crm/bookings/${id}/linhas?linha=${linha}`, { method: 'DELETE' })
-    if (!r.ok) setErro(t.erro)
+    if (!r.ok) setErro(r.status === 409 ? t.faturada : t.erro)
     await aoMudar()
   }
 
@@ -459,7 +461,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
     const r = await fetch(`/api/crm/bookings/${id}/pagamentos?pagamento=${pid}`, { method: 'DELETE' })
     if (!r.ok) {
       const j = await r.json().catch(() => ({}))
-      return setErro(r.status === 403 && typeof j.error === 'string' ? j.error : t.erro)
+      return setErro(r.status === 409 ? t.faturada : r.status === 403 && typeof j.error === 'string' ? j.error : t.erro)
     }
     await aoMudar()
   }
@@ -494,6 +496,94 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         <input type="checkbox" checked={reembolso} onChange={e => setReembolso(e.target.checked)} className="h-4 w-4 accent-park-600" />
         {t.reembolso}
       </label>
+      {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
+    </Secao>
+  )
+}
+
+// Fatura no Cloudware
+type DadosFatura = { modo: string; temCaixa: boolean; ligacoes: Record<string, number>; produtos: { id: number; nome: string; preco: string }[] }
+function PainelFatura({ id, b, tot, aoMudar }: { id: string; b: Booking; tot: Totais; aoMudar: () => Promise<void> }) {
+  const t = useTextosBooking()
+  const [d, setD] = useState<DadosFatura | null>(null)
+  const [ligacoes, setLigacoes] = useState<Record<string, number>>({})
+  const [nif, setNif] = useState('')
+  const [nome, setNome] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+  const url = `/api/crm/bookings/${id}/fatura`
+  const f = b.fatura?.estado === 'emitida' ? b.fatura : null
+  const fechada = f?.modo === 'normal'
+  const linhas = b.linhas.filter(l => l.precoCentimos > 0)
+
+  const abrir = async () => {
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(url).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    setOcupado(false)
+    if (!r?.ok || !j) return setErro(j?.error ?? t.erro)
+    setD(j)
+    setLigacoes(j.ligacoes)
+    setNif(b.empresa?.nif ?? '')
+    setNome(b.empresa?.nome || b.nomeCliente)
+  }
+
+  const emitir = async () => {
+    if (!d || (d.modo === 'normal' && !confirm(t.fat_confirmar.replace('{v}', euros(tot.bruto))))) return
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nif, nome, ligacoes }) }).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    setOcupado(false)
+    if (!r?.ok) return setErro(j?.error ?? t.erro)
+    setD(null)
+    await aoMudar()
+  }
+
+  const botao = 'px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40'
+  return (
+    <Secao titulo={t.sec_fatura}>
+      {f && (
+        <div className="mb-3 text-sm">
+          <p className="flex flex-wrap items-center gap-3">
+            <span className="text-lg font-bold text-gray-900">{f.numero}</span>
+            {!fechada && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
+            <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
+            <a href={`${url}?pdf=1`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+          </p>
+          <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${f.utilizador.nome}` : ''}</p>
+          {f.totalCentimos !== tot.bruto && <p className="mt-1 text-red-700">{t.fat_diferente}</p>}
+        </div>
+      )}
+      {fechada ? null : tot.bruto <= 0 || tot.emFalta !== 0 ? (
+        <p className="text-sm text-gray-500">{t.fat_so_pago}</p>
+      ) : !d ? (
+        <button onClick={abrir} disabled={ocupado} className={botao}>{ocupado ? t.a_carregar : t.fat_botao}</button>
+      ) : (
+        <div className="space-y-3 text-sm">
+          {d.modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2">{t.fat_teste}</p>}
+          {!d.temCaixa && <p className="rounded-lg bg-rose-50 text-rose-700 px-3 py-2">{t.fat_sem_caixa}</p>}
+          <div className="grid sm:grid-cols-2 gap-2">
+            <label className="text-xs text-gray-500">{t.fat_nif}<input value={nif} onChange={e => setNif(e.target.value)} inputMode="numeric" maxLength={15} className={campo} /></label>
+            <label className="text-xs text-gray-500">{t.fat_nome}<input value={nome} onChange={e => setNome(e.target.value)} maxLength={200} className={campo} /></label>
+          </div>
+          <p className="text-xs text-gray-500">{t.fat_ligar}</p>
+          {linhas.map(l => (
+            <label key={l._id} className="block text-gray-900">
+              {l.quantidade}x {l.nome}
+              <select value={ligacoes[l._id] ?? ''} onChange={e => setLigacoes({ ...ligacoes, [l._id]: Number(e.target.value) })} className={campo}>
+                <option value="">{t.fat_escolher}</option>
+                {d.produtos.map(p => <option key={p.id} value={p.id}>{p.nome} ({p.preco} €)</option>)}
+              </select>
+            </label>
+          ))}
+          <div className="flex gap-2">
+            <button onClick={emitir} disabled={ocupado || !d.temCaixa || linhas.some(l => !ligacoes[l._id])} className={botao}>{ocupado ? t.fat_a_emitir : `${t.fat_botao} ${euros(tot.bruto)}`}</button>
+            <button onClick={() => setD(null)} disabled={ocupado} className="px-3 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50">{t.cancelar}</button>
+          </div>
+        </div>
+      )}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )

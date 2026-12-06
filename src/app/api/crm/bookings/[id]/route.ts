@@ -6,7 +6,7 @@ import Historico from '@/models/crm/Historico'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
-import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
+import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_FATURA } from '@/lib/crm/bookings'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -69,7 +69,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const d = v.dados
     const autor = quem(sessao)
 
+    if (estaFaturada(antes) && d.descontoCentimos !== (antes.descontoCentimos ?? 0)) return NextResponse.json({ error: 'faturada' }, { status: 409 })
+
     const novo: Record<string, unknown> = { ...d }
+    if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos
     if (d.estado === 'cancelled' && antes.estado !== 'cancelled') novo.dataCancelamento = new Date()
     await Booking.updateOne({ _id: params.id }, { $set: novo }, { runValidators: true })
 
@@ -101,8 +104,9 @@ export async function DELETE(_req: Request, { params }: Ctx) {
     await ligarBD()
     const b: any = await Booking.findById(params.id).lean()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    const apagada = await Booking.deleteOne({ _id: params.id, ...SEM_FATURA })
+    if (!apagada.deletedCount) return NextResponse.json({ error: 'faturada' }, { status: 409 })
     await sincronizarReserva({ ...b, estado: 'cancelled' })
-    await Booking.deleteOne({ _id: params.id })
     if (b.enquiry) await Enquiry.updateOne({ _id: b.enquiry, booking: b._id }, { $unset: { booking: 1 } })
     await registarHistorico('booking', params.id, 'apagado', quem(sessao))
     return NextResponse.json({ ok: true })

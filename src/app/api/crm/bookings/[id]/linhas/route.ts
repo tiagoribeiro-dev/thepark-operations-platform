@@ -5,6 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { SEM_FATURA } from '@/lib/crm/bookings'
 
 export const dynamic = 'force-dynamic'
 
@@ -32,8 +33,11 @@ export async function POST(req: Request, { params }: Ctx) {
       taxaIva: produto.taxaIva,
       hora: typeof b.hora === 'string' && HORA.test(b.hora) ? b.hora : '',
     }
-    const r = await Booking.updateOne({ _id: params.id }, { $push: { linhas: linha } })
-    if (!r.matchedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    const r = await Booking.updateOne({ _id: params.id, ...SEM_FATURA }, { $push: { linhas: linha } })
+    if (!r.matchedCount) {
+      if (await Booking.exists({ _id: params.id })) return NextResponse.json({ error: 'faturada' }, { status: 409 })
+      return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    }
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'produtos', de: null, para: `+ ${quantidade}x ${produto.nome}` }])
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (e) {
@@ -54,7 +58,8 @@ export async function DELETE(req: Request, { params }: Ctx) {
     await ligarBD()
     const b: any = await Booking.findOne({ _id: params.id, 'linhas._id': linhaId }, { 'linhas.$': 1 }).lean()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    await Booking.updateOne({ _id: params.id }, { $pull: { linhas: { _id: linhaId } } })
+    const r = await Booking.updateOne({ _id: params.id, ...SEM_FATURA }, { $pull: { linhas: { _id: linhaId } } })
+    if (!r.matchedCount) return NextResponse.json({ error: 'faturada' }, { status: 409 })
     const l = b.linhas[0]
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'produtos', de: `${l.quantidade}x ${l.nome}`, para: null }])
     return NextResponse.json({ ok: true })

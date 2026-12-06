@@ -80,6 +80,12 @@ const BookingSchema = new Schema(
       oferta: String, // ex. mission-planet-x
     },
 
+    // Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças
+    fatura: {
+      type: new Schema({ estado: String, modo: String, id: Number, numero: String, totalCentimos: Number, data: Date, utilizador: { id: String, nome: String } }, { _id: false }),
+      default: undefined,
+    },
+
     // Birthday Party
     festa: {
       aniversariante: { type: String, maxlength: 100, default: '' },

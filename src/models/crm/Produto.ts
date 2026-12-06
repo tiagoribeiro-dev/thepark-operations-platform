@@ -14,6 +14,7 @@ const ProdutoSchema = new Schema(
     duracaoMinutos: { type: Number, min: 0, max: 1440, default: 0 },
     porPessoa: { type: Boolean, default: false }, // preço por pessoa (quantidade = nº de pessoas)
     ativo: { type: Boolean, default: true },
+    posId: { type: Number }, // id do produto no Cloudware (faturação)
     codigo: { type: String, trim: true, maxlength: 50, default: '' }, // ref. no site / faturação
   },
   { timestamps: true, collection: 'crm_produtos' },
