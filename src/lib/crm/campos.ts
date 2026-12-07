@@ -12,7 +12,7 @@ const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
 export const lerCampos = (v: unknown) => (Array.isArray(v) ? CADA_CAMPO.map(c => c + 1).filter(c => v.includes(c)) : [])
 
 export const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
-export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+export const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 
 // Quantos campos precisa um grupo e quantas rondas faz quando tem todos os campos livres
 export function camposDoGrupo(pessoas: number) {

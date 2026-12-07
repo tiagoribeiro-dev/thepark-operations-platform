@@ -5,7 +5,8 @@ import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, UserIcon, SparklesIcon, 
 import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
 import { hhmm, horasLivres, minutos, verHora, type Ocupacao } from '@/lib/crm/campos'
-import Disponibilidade, { HORAS } from '@/app/components/Disponibilidade'
+import Disponibilidade from '@/app/components/Disponibilidade'
+import { HORAS } from '@/app/components/SeletorHora'
 import {
   useCarrinho, usePagamento, EscolherProdutos, Cartoes, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, ATIVIDADES, BALCAO, caixa, postJSON, type Fiscal, type Produto,
 } from '../Loja'

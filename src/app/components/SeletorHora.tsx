@@ -1,7 +1,7 @@
 import type { ComponentProps } from 'react'
 import { hhmm } from '@/lib/crm/campos'
 
-const HORAS = Array.from({ length: 64 }, (_, i) => hhmm(480 + i * 15)) // 08:00 às 23:45
+export const HORAS = Array.from({ length: 64 }, (_, i) => hhmm(480 + i * 15)) // 08:00 às 23:45
 
 /** Lista de horas de 15 em 15 minutos. A caixa de horas do browser sugere o minuto atual (ex. 15:19), mesmo com step. */
 export default function SeletorHora({ value, onChange, ...resto }: { value: string; onChange: (hora: string) => void } & Omit<ComponentProps<'select'>, 'value' | 'onChange'>) {

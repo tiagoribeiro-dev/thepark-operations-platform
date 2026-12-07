@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent as Ponteiro } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
+import { HORAS } from './SeletorHora'
 import { CAMPOS, SESSAO_MIN, arrumar, campoLivre, camposDoGrupo, hhmm, minutos, verHora } from '@/lib/crm/campos'
 
 type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[] }
@@ -13,11 +14,11 @@ const TXT = {
 const caixaHora = 'px-2 py-1.5 border border-gray-300 rounded-lg font-semibold text-gray-900'
 const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
 const PX = 48 // altura de uma hora no quadro
-const FECHO = 23 * 60 // não se arrasta para além das 23:00
+const FECHO = 23 * 60 + 45 // não se arrasta para além das 23:45
 
-// Horário de marcação: 10:00 às 20:00, de 15 em 15 minutos
-export const HORAS = Array.from({ length: 41 }, (_, i) => hhmm(600 + i * 15))
-const GRUPOS = Array.from(new Set(HORAS.map(h => h.slice(0, 2))))
+// Marca-se das 8:00 às 23:45, mas a barra de cada dia só conta o horário normal (senão um dia cheio parecia ter vagas)
+const NORMAIS = HORAS.filter(h => h >= '10:00' && h <= '20:00')
+const GRUPOS = Array.from(new Set(NORMAIS.map(h => h.slice(0, 2))))
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const somar = (data: string, dias: number) => {
@@ -57,16 +58,16 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
   const ocupados = dias?.[data] ?? []
   // Cada quarto de hora: 1 = cabe de uma vez, >1 = cabe por partes, 0 = não cabe
   const rondas = (d: string, h: string) => (passou(d, h) ? 0 : verHora(dias?.[d] ?? [], h, pessoas).rondas)
-  // O quadro vai das 10h às 21h, ou mais se houver reservas fora disso; hoje só mostra o que falta do dia
+  // O quadro vai das 10h às 21h (das 8h, a marcar), ou mais se houver reservas fora disso; hoje só mostra o que falta do dia
   const blocos = arrumar(ocupados)
-  const primeira = data === hojeStr ? agora.getHours() : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
+  const primeira = data === hojeStr ? agora.getHours() : aoHora ? 8 : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
   const marcada = !!aoHora && !!hora && !passou(data, hora)
   const escolhidos = marcada ? campos.map(c => c - 1) : []
   const grupo = camposDoGrupo(pessoas)
   const inicio = hora ? minutos(hora) : 0
   const dura = (nCampos: number) => duracao || SESSAO_MIN * Math.ceil(grupo.precisa / nCampos)
   const fim = inicio + dura(escolhidos.length || grupo.campos)
-  const ultima = Math.min(24, Math.max(21, ...blocos.map(b => Math.ceil(b.ate / 60)), marcada ? Math.ceil(fim / 60) : 0))
+  const ultima = Math.min(24, Math.max(21, aoHora ? primeira + 3 : 0, ...blocos.map(b => Math.ceil(b.ate / 60)), marcada ? Math.ceil(fim / 60) : 0))
   const linhas = Array.from({ length: Math.max(0, ultima - Math.max(8, primeira)) }, (_, i) => Math.max(8, primeira) + i)
   const lugar = (ini: number, ate: number) => ({ top: ((ini - linhas[0] * 60) / 60) * PX, height: ((ate - ini) / 60) * PX - 4 })
   // Os campos livres para o grupo, a começar no que está mais perto
@@ -122,7 +123,7 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
     ))
   }
   const mover = (e: Ponteiro, c: number) => seguir(e, p => {
-    const ini = Math.max(minutos(HORAS[0]), Math.min(minutos(HORAS[HORAS.length - 1]), inicio + quarto(p.andou)))
+    const ini = Math.max(minutos(HORAS[0]), Math.min(FECHO - (fim - inicio), inicio + quarto(p.andou)))
     const aoLado = escolhidos.map(x => x + p.campo - c)
     const novos = aoLado.every(x => CADA_CAMPO.includes(x)) ? aoLado : escolhidos
     if (!passou(data, hhmm(ini)) && livres(novos, ini, fim - inicio)) marcar(ini, duracao, novos)
@@ -136,7 +137,7 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
           <div className="grid grid-cols-7 gap-1 flex-1">
             {Array.from({ length: 7 }, (_, i) => somar(de, i)).map(d => {
               const dt = new Date(`${d}T12:00:00`)
-              const bons = dias ? GRUPOS.filter(g => HORAS.some(h => h.startsWith(g) && rondas(d, h) === 1)).length : GRUPOS.length
+              const bons = dias ? GRUPOS.filter(g => NORMAIS.some(h => h.startsWith(g) && rondas(d, h) === 1)).length : GRUPOS.length
               const barra = bons === 0 ? 'bg-gray-300' : bons < GRUPOS.length / 2 ? 'bg-amber-400' : 'bg-park-500'
               return (
                 <button key={d} type="button" onClick={() => aoData(d)} aria-pressed={d === data} className={`rounded-lg py-1 text-center ${d === data ? 'bg-park-600 text-white' : 'bg-gray-50 text-gray-700 hover:bg-park-50'}`}>
