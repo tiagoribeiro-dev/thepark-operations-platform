@@ -59,8 +59,10 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
   // Cada quarto de hora: 1 = cabe de uma vez, >1 = cabe por partes, 0 = não cabe
   const rondas = (d: string, h: string) => (passou(d, h) ? 0 : verHora(dias?.[d] ?? [], h, pessoas).rondas)
   // O quadro vai das 10h às 21h (das 8h, a marcar), ou mais se houver reservas fora disso; hoje só mostra o que falta do dia
+  // (e a hora antes, se ainda lá está alguém que entrou nessa altura)
   const blocos = arrumar(ocupados)
-  const primeira = data === hojeStr ? agora.getHours() : aoHora ? 8 : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
+  const horaCerta = agora.getHours() * 60
+  const primeira = data === hojeStr ? agora.getHours() - Number(blocos.some(b => b.ini < horaCerta && b.ate > horaCerta)) : aoHora ? 8 : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
   const marcada = !!aoHora && !!hora && !passou(data, hora)
   const escolhidos = marcada ? campos.map(c => c - 1) : []
   const grupo = camposDoGrupo(pessoas)
@@ -69,7 +71,10 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
   const fim = inicio + dura(escolhidos.length || grupo.campos)
   const ultima = Math.min(24, Math.max(21, aoHora ? primeira + 3 : 0, ...blocos.map(b => Math.ceil(b.ate / 60)), marcada ? Math.ceil(fim / 60) : 0))
   const linhas = Array.from({ length: Math.max(0, ultima - Math.max(8, primeira)) }, (_, i) => Math.max(8, primeira) + i)
-  const lugar = (ini: number, ate: number) => ({ top: ((ini - linhas[0] * 60) / 60) * PX, height: ((ate - ini) / 60) * PX - 4 })
+  const lugar = (ini: number, ate: number) => {
+    const desde = Math.max(ini, linhas[0] * 60) // as que começaram antes do quadro encostam ao topo
+    return { top: ((desde - linhas[0] * 60) / 60) * PX, height: ((ate - desde) / 60) * PX - 4 }
+  }
   // Os campos livres para o grupo, a começar no que está mais perto
   const camposPara = (ini: number, durante: number, perto: number) =>
     CADA_CAMPO.filter(c => campoLivre(blocos, c, ini, durante)).sort((a, b) => Math.abs(a - perto) - Math.abs(b - perto)).slice(0, grupo.campos)
@@ -193,11 +198,13 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
                 {blocos.filter(b => b.campo === c && b.ate > linhas[0] * 60).map((b, i) => {
                   const o = b.reserva
                   const quando = `${o.hora}–${hhmm(b.ate)}`
+                  const sitio = lugar(b.ini, b.ate)
                   const cor = b.aMais ? 'left-1/2 right-0 bg-red-100 border border-red-300 text-red-900' : o.preReserva ? 'inset-x-0 bg-amber-100 border border-dashed border-amber-500 text-amber-900' : 'inset-x-0 bg-gray-300 text-gray-800'
                   return (
-                    <div key={i} style={lugar(b.ini, b.ate)} title={[quando, o.nome, t.pessoas.replace('{n}', String(o.pessoas)), o.preReserva && t.pre].filter(Boolean).join(' · ')} className={`absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-[11px] leading-tight ${cor}`}>
-                      <p className="font-semibold truncate">{o.nome || t.ocupado}</p>
-                      <p className="truncate">{quando}{o.preReserva ? ` · ${t.pre}` : ''}</p>
+                    <div key={i} style={sitio} title={[quando, o.nome, t.pessoas.replace('{n}', String(o.pessoas)), o.preReserva && t.pre].filter(Boolean).join(' · ')} className={`absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-[11px] leading-tight ${cor}`}>
+                      {/* só o que cabe inteiro */}
+                      {sitio.height >= 18 && <p className="font-semibold truncate">{o.nome || t.ocupado}</p>}
+                      {sitio.height >= 30 && <p className="truncate">{quando}{o.preReserva ? ` · ${t.pre}` : ''}</p>}
                     </div>
                   )
                 })}
