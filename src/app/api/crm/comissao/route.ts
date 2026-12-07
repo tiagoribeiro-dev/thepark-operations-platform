@@ -8,7 +8,7 @@ import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { getEmployeeById } from '@/lib/employeeService'
 import { quem } from '@/lib/crm/historico'
 import { comissao } from '@/lib/crm/precos'
-import { CATEGORIAS_BAR, diaLisboa, vendasPagas } from '@/lib/crm/comissoes'
+import { SEM_BAR, diaLisboa, vendasPagas } from '@/lib/crm/comissoes'
 
 export const dynamic = 'force-dynamic'
 
@@ -33,7 +33,7 @@ export async function GET(req: Request) {
       // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
       Booking.find({ $or: [{ 'responsavel.id': eu }, { 'linhas.utilizador.id': eu }], 'pagamentos.data': { $gte: new Date(Date.parse(`${mes}-01`) - 86_400_000) } })
         .select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
-      Produto.find({ categoria: { $in: CATEGORIAS_BAR } }).select('_id').lean(),
+      Produto.find({ categoria: { $nin: SEM_BAR } }).select('_id').lean(),
     ])
     const bar = new Set(doBar.map((x: any) => String(x._id)))
     const itens = vendasPagas(eu, bookings, mes, produto => bar.has(String(produto)))

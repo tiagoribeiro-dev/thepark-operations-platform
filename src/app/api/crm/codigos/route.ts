@@ -5,6 +5,7 @@ import { CATEGORIAS_PRODUTO } from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
+import { nossasCategorias } from '@/lib/crm/produtos'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,9 +41,10 @@ export async function POST(req: Request) {
   if (!/^[A-Z0-9_-]{3,30}$/.test(codigo) || !(valor > 0 && valor <= (emPercentagem ? 100 : 10_000_000))) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   try {
     await ligarBD()
+    const categorias: string[] = [...CATEGORIAS_PRODUTO, ...(await nossasCategorias())]
     await CodigoPromo.create({
       codigo, emPercentagem, valor: emPercentagem ? valor : Math.round(valor),
-      categorias: (Array.isArray(b.categorias) ? b.categorias : []).filter((c: any) => (CATEGORIAS_PRODUTO as readonly string[]).includes(c)),
+      categorias: (Array.isArray(b.categorias) ? b.categorias : []).filter((c: any) => categorias.includes(c)),
       ate: /^\d{4}-\d{2}-\d{2}$/.test(b.ate) ? b.ate : '',
       nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 200) : '',
       criadoPor: quem(sessao),

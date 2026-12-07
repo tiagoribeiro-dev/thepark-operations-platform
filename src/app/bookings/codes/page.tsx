@@ -15,6 +15,8 @@ export default function Codigos() {
   const [lista, setLista] = useState<Codigo[] | null>(null)
   const [n, setN] = useState(VAZIO)
   const [erro, setErro] = useState('')
+  const [nossas, setNossas] = useState<string[]>([])
+  useEffect(() => { fetch('/api/crm/categorias').then(r => (r.ok ? r.json() : [])).then(setNossas).catch(() => {}) }, [])
 
   const carregar = useCallback(() => fetch('/api/crm/codigos').then(r => (r.ok ? r.json() : [])).then(setLista), [])
   useEffect(() => { carregar() }, [carregar])
@@ -51,9 +53,9 @@ export default function Codigos() {
           <fieldset>
             <legend className="text-xs text-gray-600 mb-1">{t.k_cod_onde}</legend>
             <div className="flex flex-wrap gap-2">
-              {Object.entries(t.categorias).map(([k, nome]) => {
+              {[...Object.keys(t.categorias), ...nossas].map(k => {
                 const tem = n.categorias.includes(k)
-                return <button key={k} type="button" aria-pressed={tem} onClick={() => setN({ ...n, categorias: tem ? n.categorias.filter(x => x !== k) : [...n.categorias, k] })} className={`px-3 py-1 text-sm rounded-full border ${tem ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>{nome}</button>
+                return <button key={k} type="button" aria-pressed={tem} onClick={() => setN({ ...n, categorias: tem ? n.categorias.filter(x => x !== k) : [...n.categorias, k] })} className={`px-3 py-1 text-sm rounded-full border ${tem ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>{t.categorias[k] ?? k}</button>
               })}
             </div>
           </fieldset>
@@ -70,7 +72,7 @@ export default function Codigos() {
                   <tr key={c._id} className={c.ativo && !acabou ? '' : 'text-gray-400'}>
                     <td className="px-4 py-3 font-bold">{c.codigo}</td>
                     <td className="px-4 py-3">−{c.emPercentagem ? `${c.valor}%` : euros(c.valor)}</td>
-                    <td className="px-4 py-3">{c.categorias.length ? c.categorias.map(x => t.categorias[x]).join(', ') : t.k_cod_tudo}</td>
+                    <td className="px-4 py-3">{c.categorias.length ? c.categorias.map(x => t.categorias[x] ?? x).join(', ') : t.k_cod_tudo}</td>
                     <td className="px-4 py-3">{c.ate ? `${t.k_cod_ate} ${dataPT(c.ate)}` : t.k_cod_sempre}</td>
                     <td className="px-4 py-3">{[c.nota, c.criadoPor?.nome].filter(Boolean).join(' · ')}</td>
                     <td className="px-4 py-3 text-right">{admin && <button onClick={() => ligar(c)} className="text-park-700 hover:underline">{c.ativo ? t.k_cod_desligar : t.k_cod_ligar}</button>}</td>

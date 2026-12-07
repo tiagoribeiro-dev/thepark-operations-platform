@@ -3,7 +3,7 @@ import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
-import { validarProduto } from '@/lib/crm/produtos'
+import { nossasCategorias, validarProduto } from '@/lib/crm/produtos'
 import { temChave, criarProdutoPos, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
@@ -38,10 +38,10 @@ export async function POST(req: Request) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const corpo = await req.json().catch(() => null)
-  const p = validarProduto(corpo)
-  if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
   try {
     await ligarBD()
+    const p = validarProduto(corpo, await nossasCategorias())
+    if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
     const novo = new Produto(p)
     let stockOk = true
     if (corpo.pos) {

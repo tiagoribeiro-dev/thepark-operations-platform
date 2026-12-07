@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
-import { validarProduto } from '@/lib/crm/produtos'
+import { nossasCategorias, validarProduto } from '@/lib/crm/produtos'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,10 +12,11 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-  const p = validarProduto(await req.json().catch(() => null))
-  if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
+  const corpo = await req.json().catch(() => null)
   try {
     await ligarBD()
+    const p = validarProduto(corpo, await nossasCategorias())
+    if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
     const r = await Produto.updateOne({ _id: params.id }, { $set: p })
     if (!r.matchedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     return NextResponse.json({ ok: true })

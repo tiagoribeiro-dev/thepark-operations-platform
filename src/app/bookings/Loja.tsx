@@ -8,7 +8,7 @@ import { comissao, precoSemDesconto, precoUnitario, repartirDesconto, repartirPa
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
 export type Produto = {
   _id: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number; porPessoa: boolean; duracaoMinutos: number
-  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; desconto?: Desconto | null; stockMinimo?: number; vendas?: number
+  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; desconto?: Desconto | null; stockMinimo?: number | null; vendas?: number
 }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 type Codigo = { codigo: string; emPercentagem: boolean; valor: number; categorias: string[] }
@@ -87,7 +87,7 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
       {lista.map(p => {
         const no = itens.find(x => x.produto._id === p._id)
         const ha = p.posId === undefined ? undefined : stock[p.posId]
-        const pouco = ha !== undefined && ha < (p.stockMinimo ?? 10)
+        const pouco = ha !== undefined && ha < (p.stockMinimo || -Infinity)
         const agora = precoUnitario(p, 1)
         const menor = p.escaloes?.length ? Math.min(...p.escaloes.map(e => precoUnitario(p, e.de))) : 0
         return (
@@ -129,7 +129,7 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
 }
 
 /** Pesquisa + categorias + cartões. Sem categoria inicial começa pelos mais usados. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida. */
-export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, so, depois }: {
+export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, inicial, so, depois }: {
   carrinho: Carrinho; permitidas: string[]; aoCategoria?: (c: string) => void; inicial?: string; so?: (p: Produto) => boolean; depois?: (categoria: string) => ReactNode
 }) {
   const t = useTextosBooking()
@@ -139,6 +139,12 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
   const [subcategoria, setSubcategoria] = useState('') // ex. Vinhos, Cerveja; vazio = todas
   useEffect(() => { if (inicial) setCategoria(inicial) }, [inicial])
 
+  // As categorias criadas pela equipa vendem-se como as do balcão
+  const permitidas = useMemo(
+    () => (fixas.includes('other') ? Array.from(new Set([...fixas, ...(produtos ?? []).map(p => p.categoria).filter(c => !(c in t.categorias))])) : fixas),
+    [fixas, produtos, t],
+  )
+
   const porCategoria = useMemo(() => {
     // Procura sem ligar a acentos nem maiúsculas, no nome ou na categoria (ex. "festa", "menu", "cafe")
     const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -146,7 +152,7 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
     const g: Record<string, Produto[]> = {}
     for (const p of produtos ?? []) {
       if (so && !so(p)) continue
-      const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? ''} ${p.subcategoria ?? ''}`)
+      const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? p.categoria} ${p.subcategoria ?? ''}`)
       if (palavras.every(w => texto.includes(w))) (g[p.categoria] ??= []).push(p)
     }
     return permitidas.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
@@ -200,7 +206,7 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
                     ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
                   }`}
                 >
-                  {c === 'mais' ? t.mais_usados : t.categorias[c]}
+                  {c === 'mais' ? t.mais_usados : t.categorias[c] ?? c}
                 </button>
               )
             })}
@@ -231,7 +237,7 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
       ) : (
         aMostrar.map(([cat, lista]) => (
           <div key={cat}>
-            {busca.trim() && <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat]}</h2>}
+            {busca.trim() && <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat] ?? cat}</h2>}
             <Cartoes carrinho={carrinho} lista={lista} />
           </div>
         ))

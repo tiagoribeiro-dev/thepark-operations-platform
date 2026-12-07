@@ -6,7 +6,7 @@ import { useTextosBooking, euros, dataPT, paraCentimos } from '../textos'
 export type Produto = {
   _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
   duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string; posId?: number
-  stockMinimo?: number; escaloes?: Escalao[]; desconto?: Desconto | null
+  stockMinimo?: number | null; escaloes?: Escalao[]; desconto?: Desconto | null
 }
 
 export type Campos = { valor: string; emPercentagem: boolean; de: string; ate: string }
@@ -60,7 +60,7 @@ export default function Descontos({ lista, aoGuardar }: { lista: Produto[]; aoGu
     gravar(produto, novo)
   }
 
-  const categorias = Object.entries(t.categorias).map(([c, nome]) => ({ nome, produtos: lista.filter(p => p.ativo && p.categoria === c) })).filter(g => g.produtos.length)
+  const categorias = Array.from(new Set([...Object.keys(t.categorias), ...lista.map(p => p.categoria)])).map(c => ({ nome: t.categorias[c] ?? c, produtos: lista.filter(p => p.ativo && p.categoria === c) })).filter(g => g.produtos.length)
   const comEles = lista.filter(p => p.desconto)
 
   return (

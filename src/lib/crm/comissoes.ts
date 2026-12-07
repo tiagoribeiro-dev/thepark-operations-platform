@@ -1,7 +1,7 @@
 import { totais } from './precos'
 
-/** Categorias de produtos que contam como bar; o resto conta no tipo da reserva. */
-export const CATEGORIAS_BAR = ['snacks', 'drinks', 'food', 'ice_cream', 'chocolates']
+/** Produtos destas categorias contam no tipo da reserva; os outros (comida, bebidas, categorias criadas pela equipa...) contam como bar. */
+export const SEM_BAR = ['experience', 'party', 'teambuilding', 'school', 'room', 'gift_card', 'other']
 
 export const diaLisboa = (d: Date | string) => new Date(d).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })
 

@@ -3,11 +3,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
+import Categorias, { NomeCategoria } from './Categorias'
 import Descontos, { CamposDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
 
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
 
-const COM_STOCK = ['food', 'snacks', 'ice_cream', 'chocolates', 'drinks'] // o bar tem stock; experiências, festas e salas não
+const SEM_STOCK = ['experience', 'party', 'teambuilding', 'school', 'room', 'gift_card', 'other'] // o bar tem stock; experiências, festas e salas não
 
 export default function Products() {
   const t = useTextosBooking()
@@ -15,11 +16,13 @@ export default function Products() {
   const [atual, setAtual] = useState<Produto | null>(null)
   const [preco, setPreco] = useState('')
   const [desconto, setDesconto] = useState(paraCampos())
-  const [aba, setAba] = useState<'produtos' | 'descontos'>('produtos')
+  const [aba, setAba] = useState<'produtos' | 'descontos' | 'categorias'>('produtos')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState('')
+  const [nossas, setNossas] = useState<string[]>([]) // categorias criadas pela equipa
+  const [novaCategoria, setNovaCategoria] = useState(false)
   const [soPouco, setSoPouco] = useState(false)
   useEffect(() => setSoPouco(new URLSearchParams(window.location.search).get('stock') === 'pouco'), [])
   const [stock, setStock] = useState<Record<string, number>>({})
@@ -33,13 +36,14 @@ export default function Products() {
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/produtos')
     if (r.ok) setLista(await r.json())
+    fetch('/api/crm/categorias').then(x => (x.ok ? x.json() : [])).then(setNossas).catch(() => {})
     fetch('/api/crm/produtos/stock').then(x => (x.ok ? x.json() : {})).then(setStock).catch(() => {})
   }, [])
   useEffect(() => { carregar() }, [carregar])
   useEffect(() => { fetch('/api/crm/produtos/categorias-pos').then(r => (r.ok ? r.json() : [])).then(setCategoriasPos).catch(() => {}) }, [])
 
   const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const pouco = (p: Produto) => p.ativo && p.posId !== undefined && stock[p.posId] < (p.stockMinimo ?? 10)
+  const pouco = (p: Produto) => p.ativo && p.posId !== undefined && stock[p.posId] < (p.stockMinimo || -Infinity)
   const aMostrar = lista.filter(p => (!soPouco || pouco(p)) && (!categoria || p.categoria === categoria) && simples(p.nome).includes(simples(busca.trim())))
   const criarNoPos = !!atual && !atual._id && noPos && categoriasPos.length > 0
 
@@ -52,7 +56,8 @@ export default function Products() {
     setAviso('')
     setNoPos(true)
     setCategoriaPos('')
-    setTemStock(COM_STOCK.includes(p.categoria))
+    setNovaCategoria(false)
+    setTemStock(!SEM_STOCK.includes(p.categoria))
     setStockInicial('')
   }
 
@@ -81,6 +86,17 @@ export default function Products() {
     carregar()
   }
 
+  // O mínimo muda-se logo na lista, sem abrir o produto
+  const guardarMinimo = async (p: Produto, campo: HTMLInputElement) => {
+    const stockMinimo = Number(campo.value) || null
+    if (stockMinimo === (p.stockMinimo || null)) return
+    setErro('')
+    const r = await fetch(`/api/crm/produtos/${p._id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, stockMinimo }) }).catch(() => null)
+    if (r?.ok) return setLista(l => l.map(x => (x._id === p._id ? { ...x, stockMinimo } : x)))
+    campo.value = String(p.stockMinimo || '')
+    setErro(`${p.nome}: ${t.erro}`)
+  }
+
   // Bebidas, snacks e comida do POS, com os preços de lá
   const importarPos = async () => {
     setErro('')
@@ -102,6 +118,7 @@ export default function Products() {
   }
 
   const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
+  const mudarCategoria = (c: string) => { mudar('categoria', c); setTemStock(!SEM_STOCK.includes(c)) }
   const mudar = <K extends keyof Produto>(k: K, v: Produto[K]) => setAtual(a => (a ? { ...a, [k]: v } : a))
 
   return (
@@ -123,9 +140,9 @@ export default function Products() {
       </div>
 
       <div className="px-4 flex gap-6 border-b border-gray-200">
-        {(['produtos', 'descontos'] as const).map(a => (
+        {(['produtos', 'descontos', 'categorias'] as const).map(a => (
           <button key={a} onClick={() => { setAba(a); setAtual(null); setErro(''); setAviso('') }} aria-pressed={aba === a} className={`-mb-px py-2.5 font-semibold border-b-2 ${aba === a ? 'border-park-600 text-park-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
-            {a === 'produtos' ? t.p_titulo : t.k_desc_aba.replace('{n}', String(lista.filter(p => p.desconto).length))}
+            {a === 'produtos' ? t.p_titulo : a === 'categorias' ? t.cat_aba : t.k_desc_aba.replace('{n}', String(lista.filter(p => p.desconto).length))}
           </button>
         ))}
       </div>
@@ -141,12 +158,21 @@ export default function Products() {
               <span className="block text-xs text-gray-600 mb-1">{t.p_nome}</span>
               <input value={atual.nome} onChange={e => mudar('nome', e.target.value)} maxLength={150} className={campo} />
             </label>
-            <label className="block">
-              <span className="block text-xs text-gray-600 mb-1">{t.p_categoria}</span>
-              <select value={atual.categoria} onChange={e => { mudar('categoria', e.target.value); setTemStock(COM_STOCK.includes(e.target.value)) }} className={campo}>
-                {Object.entries(t.categorias).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-              </select>
-            </label>
+            <div>
+              <label className="block">
+                <span className="block text-xs text-gray-600 mb-1">{t.p_categoria}</span>
+                <select value={atual.categoria} onChange={e => mudarCategoria(e.target.value)} className={campo}>
+                  {[...Object.keys(t.categorias), ...nossas].map(c => <option key={c} value={c}>{t.categorias[c] ?? c}</option>)}
+                </select>
+              </label>
+              {novaCategoria ? (
+                <div className="mt-2">
+                  <NomeCategoria aoCancelar={() => setNovaCategoria(false)} aoGuardar={nome => { setNossas(l => [...l, nome]); mudarCategoria(nome); setNovaCategoria(false) }} />
+                </div>
+              ) : (
+                <button type="button" onClick={() => setNovaCategoria(true)} className="mt-1 text-sm text-park-700 font-medium hover:underline">+ {t.cat_criar}</button>
+              )}
+            </div>
             <label className="block">
               <span className="block text-xs text-gray-600 mb-1">{t.p_preco}</span>
               <input value={preco} onChange={e => setPreco(e.target.value)} inputMode="decimal" placeholder="0,00" className={campo} />
@@ -168,7 +194,8 @@ export default function Products() {
             {(atual.posId || temStock) && (
               <label className="block">
                 <span className="block text-xs text-gray-600 mb-1">{t.k_minimo}</span>
-                <input type="number" min={0} max={100000} value={atual.stockMinimo ?? 10} onChange={e => mudar('stockMinimo', Number(e.target.value) || 0)} className={campo} />
+                <input type="number" min={0} max={100000} value={atual.stockMinimo || ''} onChange={e => mudar('stockMinimo', Number(e.target.value) || null)} className={campo} />
+                <span className="block text-xs text-gray-500 mt-1">{t.k_minimo_desc}</span>
               </label>
             )}
           </div>
@@ -240,7 +267,9 @@ export default function Products() {
         </div>
       )}
 
-      {aba === 'descontos' ? <Descontos lista={lista} aoGuardar={carregar} /> : lista.length === 0 ? (
+      {aba === 'descontos' ? <Descontos lista={lista} aoGuardar={carregar} /> : aba === 'categorias' ? (
+        <Categorias lista={lista} nossas={nossas} aoMudar={carregar} aoAbrir={c => { setCategoria(c); setSoPouco(false); setBusca(''); setAba('produtos') }} />
+      ) : lista.length === 0 ? (
         <p className="p-6 text-sm text-gray-400 text-center">{t.p_vazio}</p>
       ) : (
         <>
@@ -250,9 +279,9 @@ export default function Products() {
             <input type="search" value={busca} onChange={e => setBusca(e.target.value)} placeholder={t.w_procurar} className={`${campo} pl-10`} />
           </label>
           <div className="flex flex-wrap gap-2">
-            {['', ...Object.keys(t.categorias).filter(c => lista.some(p => p.categoria === c))].map(c => (
+            {['', ...[...Object.keys(t.categorias), ...nossas].filter(c => lista.some(p => p.categoria === c))].map(c => (
               <button key={c || 'todas'} onClick={() => setCategoria(c)} aria-pressed={categoria === c} className={`px-3 py-1 text-sm rounded-full border ${categoria === c ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
-                {c ? t.categorias[c] : t.p_todas} ({c ? lista.filter(p => p.categoria === c).length : lista.length})
+                {c ? t.categorias[c] ?? c : t.p_todas} ({c ? lista.filter(p => p.categoria === c).length : lista.length})
               </button>
             ))}
           </div>
@@ -272,6 +301,7 @@ export default function Products() {
                 <th className="px-4 py-2 text-right">{t.p_preco}</th>
                 <th className="px-4 py-2">{t.p_taxa}</th>
                 <th className="px-4 py-2 text-right">{t.p_stock}</th>
+                <th className="px-4 py-2 text-right" title={t.k_minimo_desc}>{t.k_minimo}</th>
                 <th className="px-4 py-2">{t.p_duracao}</th>
               </tr>
             </thead>
@@ -282,10 +312,22 @@ export default function Products() {
                     {p.nome}
                     {!p.ativo && <span className="ml-2 text-xs text-amber-700">({t.p_inativo})</span>}
                   </td>
-                  <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria]}</td>
+                  <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria] ?? p.categoria}</td>
                   <td className="px-4 py-2 text-right text-gray-900 whitespace-nowrap">{precoUnitario(p, 1) < p.precoCentimos && <s className="mr-1.5 text-gray-400">{euros(p.precoCentimos)}</s>}{euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.taxaIva}%</td>
                   <td className={`px-4 py-2 text-right ${p.posId && stock[p.posId] <= 0 ? 'text-red-600 font-medium' : pouco(p) ? 'text-amber-700 font-medium' : 'text-gray-700'}`}>{p.posId ? stock[p.posId] ?? '' : ''}</td>
+                  <td className="px-4 py-1 text-right" onClick={e => e.stopPropagation()}>
+                    {p.posId && stock[p.posId] !== undefined && (
+                      <input
+                        key={p.stockMinimo ?? ''}
+                        type="number" min={0} max={100000} defaultValue={p.stockMinimo || ''} placeholder="—"
+                        aria-label={t.k_minimo_de.replace('{n}', p.nome)}
+                        onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()}
+                        onBlur={e => guardarMinimo(p, e.target)}
+                        className="w-20 px-2 py-1 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500"
+                      />
+                    )}
+                  </td>
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>
                 </tr>
               ))}

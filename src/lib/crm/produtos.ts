@@ -1,3 +1,4 @@
+import Categoria from '@/models/crm/Categoria'
 import { CATEGORIAS_PRODUTO, TAXAS_IVA } from '@/models/crm/Produto'
 import { descontoValido, type Desconto } from './precos'
 
@@ -10,13 +11,21 @@ const lerDesconto = (d: any): Desconto => ({
   ate: dia(d.ate),
 })
 
-export function validarProduto(b: any) {
+export const nomeCategoria = (v: unknown) => txt(typeof v === 'string' ? v.replace(/\s+/g, ' ') : v, 40)
+/** O nome não pode ser igual ao código de uma categoria da aplicação (ex. "party"), senão misturavam-se. */
+export const categoriaReservada = (nome: string) => (CATEGORIAS_PRODUTO as readonly string[]).includes(nome.toLowerCase())
+/** Categorias criadas pela equipa. */
+export const nossasCategorias = async () =>
+  (await Categoria.find().lean<{ _id: string }[]>()).map(c => c._id).sort((a, b) => a.localeCompare(b, 'pt'))
+
+/** nossas = as categorias criadas pela equipa, que também são válidas */
+export function validarProduto(b: any, nossas: string[] = []) {
   const preco = Math.round(Number(b?.precoCentimos))
   const duracao = Math.round(Number(b?.duracaoMinutos))
-  const minimo = b?.stockMinimo === undefined || b.stockMinimo === '' ? 10 : Math.round(Number(b.stockMinimo))
+  const minimo = Math.round(Number(b?.stockMinimo))
   const p = {
     nome: txt(b?.nome, 150),
-    categoria: (CATEGORIAS_PRODUTO as readonly string[]).includes(b?.categoria) ? b.categoria : 'other',
+    categoria: [...CATEGORIAS_PRODUTO, ...nossas].includes(b?.categoria) ? b.categoria : 'other',
     precoCentimos: Number.isFinite(preco) && preco >= 0 ? Math.min(preco, 10_000_000) : -1,
     taxaIva: (TAXAS_IVA as readonly number[]).includes(Number(b?.taxaIva)) ? Number(b.taxaIva) : 23,
     duracaoMinutos: Number.isFinite(duracao) && duracao > 0 ? Math.min(duracao, 1440) : 0,
@@ -27,7 +36,7 @@ export function validarProduto(b: any) {
       .sort((x: any, y: any) => x.de - y.de)
       .slice(0, 10),
     desconto: b?.desconto ? lerDesconto(b.desconto) : null,
-    stockMinimo: minimo >= 0 ? Math.min(minimo, 100_000) : 10,
+    stockMinimo: minimo > 0 ? Math.min(minimo, 100_000) : null,
     ativo: b?.ativo !== false,
     codigo: txt(b?.codigo, 50),
   }
