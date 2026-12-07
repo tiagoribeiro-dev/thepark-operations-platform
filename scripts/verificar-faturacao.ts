@@ -14,6 +14,7 @@ assert.deepStrictEqual(f.corpo.items, [{ id: 7, qty: 2, gross_price: '22.50' }])
 assert(f.corpo.external_reference === 'TESTE-BKN-1' && /TESTE/.test(f.corpo.notes))
 const real: any = prepararFatura({ ...base, modo: 'normal' })
 assert(real.corpo.external_reference === 'BKN-1' && !real.corpo.notes && real.corpo.mode === 'normal')
+assert.equal((prepararFatura({ ...base, modo: 'normal', booking: { ...base.booking, empresa: { po: 'PO-77' } } }) as any).corpo.notes, 'Referência externa: PO-77')
 assert(f.corpo.mode === 'tests' && f.corpo.stock_operation === 'none' && f.corpo.discount_amount === '5.00' && !f.corpo.client)
 const erro = (x: any) => (prepararFatura({ ...base, ...x }) as any).erro
 assert.match(erro({ ligacoes: {} }), /Escolha/)

@@ -51,7 +51,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { nif, nome, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado
+// POST { nif, nome, po, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -81,7 +81,7 @@ export async function POST(req: Request, { params }: Ctx) {
           ? { 'fatura.estado': 'emitida', 'fatura.id': anterior.id }
           : { $or: [{ fatura: { $exists: false } }, { 'fatura.estado': 'a_emitir', 'fatura.data': { $lt: new Date(Date.now() - 2 * 60_000) } }] }),
       },
-      { $set: { fatura: { estado: 'a_emitir', modo: m, data: new Date() } }, ...(anterior ? { $push: { faturasAntigas: anterior } } : {}) },
+      { $set: { fatura: { estado: 'a_emitir', modo: m, data: new Date() }, ...(typeof c?.po === 'string' ? { 'empresa.po': c.po.trim().slice(0, 50) } : {}) }, ...(anterior ? { $push: { faturasAntigas: anterior } } : {}) },
       { new: true },
     ).lean()
     if (!b) return falha('Esta reserva está a ser faturada agora. Se a última tentativa falhou, espere 2 minutos.', 409)

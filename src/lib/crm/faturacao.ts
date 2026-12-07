@@ -179,13 +179,16 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
     payments.push({ id: String(mp.id), amount: eur(valor) })
   }
 
+  // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
+  const notas = [b.empresa?.po && `Referência externa: ${b.empresa.po}`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+
   return {
     corpo: {
       mode: m,
       type: 'FR',
       register_id: caixa,
       external_reference: referencia(b.numero, m),
-      ...(m === 'tests' ? { notes: 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.' } : {}),
+      ...(notas ? { notes: notas } : {}),
       tx_id: `thepark-${m}-${b.numero}`,
       stock_operation: m === 'normal' ? 'out' : 'none',
       items,

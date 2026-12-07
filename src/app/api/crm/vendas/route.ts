@@ -55,7 +55,7 @@ export async function POST(req: Request) {
     }
 
     const e = b.empresa ?? {}
-    const empresa = { nome: txt(e.nome, 200), nif: txt(e.nif, 30), email: txt(e.email, 200).toLowerCase(), morada: txt(e.morada, 300), cidade: txt(e.cidade, 80), codigoPostal: txt(e.codigoPostal, 20), pais: /^[A-Z]{2}$/.test(e.pais) ? e.pais : 'PT' }
+    const empresa = { nome: txt(e.nome, 200), nif: txt(e.nif, 30), po: txt(e.po, 50), email: txt(e.email, 200).toLowerCase(), morada: txt(e.morada, 300), cidade: txt(e.cidade, 80), codigoPostal: txt(e.codigoPostal, 20), pais: /^[A-Z]{2}$/.test(e.pais) ? e.pais : 'PT' }
     const venda = await Booking.create({
       numero: await proximoNumero('VND', 6),
       estado: 'completed',

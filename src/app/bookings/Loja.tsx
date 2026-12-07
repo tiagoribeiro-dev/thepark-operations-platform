@@ -460,15 +460,15 @@ export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, stri
   )
 }
 
-export type Fiscal = { nome: string; nif: string; pais: string; morada: string; codigoPostal: string; cidade: string; email: string }
-export const FISCAL_VAZIO: Fiscal = { nome: '', nif: '', pais: 'PT', morada: '', codigoPostal: '', cidade: '', email: '' }
+export type Fiscal = { nome: string; nif: string; po: string; pais: string; morada: string; codigoPostal: string; cidade: string; email: string }
+export const FISCAL_VAZIO: Fiscal = { nome: '', nif: '', po: '', pais: 'PT', morada: '', codigoPostal: '', cidade: '', email: '' }
 const PAISES = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'LU', 'IE', 'AT', 'PL', 'SE', 'DK', 'FI', 'CZ', 'RO', 'GB', 'CH', 'US', 'BR', 'AO']
 
 /** Contribuinte e morada para a fatura (pode ser outra pessoa ou empresa). Sempre opcional. */
 export function DadosFatura({ v, aoMudar, copiar }: { v: Fiscal; aoMudar: (f: Fiscal) => void; copiar?: Partial<Fiscal> }) {
   const t = useTextosBooking()
   const [procura, setProcura] = useState('') // o NIF que se acabou de escrever
-  const [achados, setAchados] = useState<Omit<Fiscal, 'nif' | 'pais'>[] | 'erro' | null>(null)
+  const [achados, setAchados] = useState<Omit<Fiscal, 'nif' | 'pais' | 'po'>[] | 'erro' | null>(null)
   const mudar = (k: keyof Fiscal) => (e: { target: { value: string } }) => aoMudar({ ...v, [k]: e.target.value })
   const campo = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 
@@ -512,6 +512,7 @@ export function DadosFatura({ v, aoMudar, copiar }: { v: Fiscal; aoMudar: (f: Fi
       ) : (
         <p role="status" className="text-xs text-gray-700 bg-gray-50 rounded-lg px-3 py-2">{!achados ? t.k_nif_a_ver : achados === 'erro' ? t.k_nif_erro : t.k_nif_nada}</p>
       ))}
+      <input value={v.po} onChange={mudar('po')} maxLength={50} placeholder={t.empresaPo} aria-label={t.empresaPo} className={campo} />
       <input value={v.nome} onChange={mudar('nome')} maxLength={200} placeholder={t.empresaNome} aria-label={t.empresaNome} className={campo} />
       <input value={v.morada} onChange={mudar('morada')} maxLength={300} placeholder={t.empresaMorada} aria-label={t.empresaMorada} className={campo} />
       <div className="grid grid-cols-2 gap-2">

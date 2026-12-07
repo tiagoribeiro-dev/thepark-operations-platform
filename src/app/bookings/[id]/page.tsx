@@ -227,7 +227,7 @@ export default function PaginaBooking() {
               </Secao>
             )}
 
-            {(b.tipoCliente === 'B2B' || b.empresa?.nome || b.empresa?.nif) && (
+            {(b.tipoCliente === 'B2B' || b.empresa?.nome || b.empresa?.nif || b.empresa?.po) && (
               <Secao titulo={t.sec_empresa}>
                 <Grelha>
                   <Item rotulo={t.empresaNome} valor={b.empresa?.nome} />
@@ -556,6 +556,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   const [ligacoes, setLigacoes] = useState<Record<string, number>>({})
   const [nif, setNif] = useState('')
   const [nome, setNome] = useState('')
+  const [po, setPo] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const url = `/api/crm/bookings/${id}/fatura`
@@ -585,6 +586,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
     setD(j)
     setLigacoes(j.ligacoes)
     setNif(b.empresa?.nif ?? '')
+    setPo(b.empresa?.po ?? '')
     setNome(b.empresa?.nome || b.nomeCliente)
   }
 
@@ -592,7 +594,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
     if (!d || (d.modo === 'normal' && !confirm(t.fat_confirmar.replace('{v}', euros(resto.bruto))))) return
     setErro('')
     setOcupado(true)
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nif, nome, ligacoes }) }).catch(() => null)
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nif, nome, po, ligacoes }) }).catch(() => null)
     const j = await r?.json().catch(() => null)
     setOcupado(false)
     if (!r?.ok) return setErro(j?.error ?? t.erro)
@@ -634,6 +636,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
           <div className="grid sm:grid-cols-2 gap-2">
             <label className="text-xs text-gray-500">{t.fat_nif}<input value={nif} onChange={e => setNif(e.target.value)} inputMode="numeric" maxLength={15} className={campo} /></label>
             <label className="text-xs text-gray-500">{t.fat_nome}<input value={nome} onChange={e => setNome(e.target.value)} maxLength={200} className={campo} /></label>
+            <label className="text-xs text-gray-500 sm:col-span-2">{t.empresaPo}<input value={po} onChange={e => setPo(e.target.value)} maxLength={50} className={campo} /></label>
           </div>
           <p className="text-xs text-gray-500">{t.fat_ligar}</p>
           {linhas.map(l => (
