@@ -1,6 +1,6 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
-import { precoUnitario, repartirDesconto, totais } from '../src/lib/crm/precos'
+import { comissao, precoUnitario, repartirDesconto, totais } from '../src/lib/crm/precos'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
@@ -19,6 +19,9 @@ assert.deepStrictEqual(t.porTaxa, [{ taxa: 23, base: 14634, iva: 3366 }, { taxa:
 const g = totais({ linhas: [{ quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], descontoCentimos: 500 })
 assert.deepStrictEqual([g.bruto, g.liquido, g.iva, g.descontoGeral], [4000, 3252, 748, 500])
 assert.equal(totais({}).bruto, 0)
+
+const ec = [{ de: 0, percentagem: 2 }, { de: 100000, percentagem: 3.5 }]
+assert.deepStrictEqual([50000, 100000, -500].map(b => comissao(b, ec).valor), [1000, 3500, 0])
 
 assert.equal(feriado('2026-12-08'), 'Imaculada Conceição')
 assert.equal(feriado('2026-04-03'), 'Sexta-feira Santa')

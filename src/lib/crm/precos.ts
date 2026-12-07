@@ -24,6 +24,12 @@ export function repartirDesconto(linhas: { valor: number; entra: boolean }[], de
   })
 }
 
+/** Comissão do mês: a percentagem do escalão mais alto que a base (sem IVA) atinge conta para a base toda. */
+export function comissao(base: number, escaloes: { de: number; percentagem: number }[]) {
+  const percentagem = escaloes.filter(e => base >= e.de).sort((a, b) => b.de - a.de)[0]?.percentagem ?? 0
+  return { percentagem, valor: Math.max(0, Math.round((base * percentagem) / 100)) }
+}
+
 type Linha = { quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number }
 type Pagamento = { valorCentimos: number }
 

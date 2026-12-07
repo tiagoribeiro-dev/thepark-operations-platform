@@ -83,6 +83,10 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       .catch(() => {})
   }, [soHoje])
 
+  // A comissão é só de quem está com sessão; null = não tem
+  const [comissao, setComissao] = useState<{ base: number; valor: number; percentagem: number } | null>(null)
+  useEffect(() => { fetch('/api/crm/comissao').then(r => (r.ok ? r.json() : null)).then(setComissao).catch(() => {}) }, [])
+
   const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`)
 
   const vendas = (lista ?? []).filter(b => b.data === dia && b.tipo === 'sale' && !inativa(b))
@@ -288,9 +292,18 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
         </section>
       )}
       </div>
-      <aside className="xl:sticky xl:top-4 bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-        <h2 className="font-semibold text-gray-900 mb-3">{t.k_livres}</h2>
-        <Disponibilidade data={dia} comDias={false} />
+      <aside className="xl:sticky xl:top-4 space-y-4">
+        {comissao && (
+          <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+            <h2 className="text-sm text-gray-500">{t.k_comissao} ({String(comissao.percentagem).replace('.', ',')}%)</h2>
+            <p className="text-2xl font-bold text-park-700">{euros(comissao.valor)}</p>
+            <p className="text-xs text-gray-500">{t.k_comissao_nota.replace('{v}', euros(comissao.base))}</p>
+          </section>
+        )}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+          <h2 className="font-semibold text-gray-900 mb-3">{t.k_livres}</h2>
+          <Disponibilidade data={dia} comDias={false} />
+        </section>
       </aside>
       </div>
     </div>
