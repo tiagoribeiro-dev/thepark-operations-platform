@@ -39,12 +39,11 @@ export function useCarrinho(pessoasInicial = 1) {
     fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {})
   }, [])
 
-  const juntar = (p: Produto) =>
-    setItens(lista => {
-      const i = lista.findIndex(x => x.produto._id === p._id)
-      if (i >= 0) return lista.map((x, j) => (j === i ? { ...x, quantidade: x.quantidade + (p.porPessoa ? 0 : 1) } : x))
-      return [...lista, { produto: p, quantidade: p.porPessoa ? pessoas : 1, auto: p.porPessoa }]
-    })
+  // Carregar num produto escolhe-o; carregar outra vez tira-o (a quantidade muda-se no resumo)
+  const alternar = (p: Produto) =>
+    setItens(lista => lista.some(x => x.produto._id === p._id)
+      ? lista.filter(x => x.produto._id !== p._id)
+      : [...lista, { produto: p, quantidade: p.porPessoa ? pessoas : 1, auto: p.porPessoa }])
   const trocar = (id: string, p: Produto) => setItens(lista => lista.map(x => (x.produto._id === id ? { ...x, produto: p } : x)))
   const mudarQtd = (id: string, delta: number) =>
     setItens(lista => lista.flatMap(x => (x.produto._id !== id ? [x] : x.quantidade + delta <= 0 ? [] : [{ ...x, quantidade: x.quantidade + delta, auto: false }])))
@@ -74,15 +73,15 @@ export function useCarrinho(pessoasInicial = 1) {
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
-    faturacao, juntar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, percentagem,
+    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, percentagem,
   }
 }
 export type Carrinho = ReturnType<typeof useCarrinho>
 
-/** Cartões de produtos para tocar e juntar */
+/** Cartões de produtos: toca-se para escolher e outra vez para tirar */
 export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produto[] }) {
   const t = useTextosBooking()
-  const { stock, itens, juntar, preco } = carrinho
+  const { stock, itens, alternar, preco } = carrinho
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">
       {lista.map(p => {
@@ -95,7 +94,8 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
           <button
             key={p._id}
             type="button"
-            onClick={() => juntar(p)}
+            onClick={() => alternar(p)}
+            aria-pressed={!!no}
             className={`flex flex-col justify-between min-h-[6.5rem] text-left rounded-2xl border p-3 transition shadow-sm ${
               no ? 'border-park-500 bg-park-50 ring-2 ring-park-200' : 'border-gray-100 bg-white hover:border-park-300 hover:shadow'
             }`}
@@ -418,7 +418,7 @@ export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, stri
     <div className="space-y-3">
       {p.partes.length > 1 ? <Partes partes={p.partes} aoMudar={p.setPartes} total={p.total} /> : <div className="grid grid-cols-2 gap-2">
         {[...METODOS.map(m => [m, t.metodos[m]]), ...extras].map(([m, n]) => (
-          <button key={m || 'nao'} type="button" onClick={() => p.setMetodo(m)} aria-pressed={p.metodo === m} className={`min-h-[3.25rem] px-2 rounded-xl border-2 font-semibold ${p.metodo === m ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}>
+          <button key={m || 'nao'} type="button" onClick={() => p.setMetodo(p.metodo === m ? '' : m)} aria-pressed={p.metodo === m} className={`min-h-[3.25rem] px-2 rounded-xl border-2 font-semibold ${p.metodo === m ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}>
             {n}
           </button>
         ))}
