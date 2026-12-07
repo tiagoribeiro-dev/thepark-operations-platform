@@ -1,14 +1,13 @@
-// Vai buscar à caixa de correio (IMAP do Gmail) as respostas dos clientes e junta-as à Enquiry certa.
+// Vai buscar à caixa de correio (IMAP) as respostas dos clientes e junta-as à Enquiry certa.
 // Uma resposta pertence a uma Enquiry se o assunto tiver o nº (ENQ-000001) ou se responder a um email nosso.
-import { ImapFlow } from 'imapflow'
 import { simpleParser } from 'mailparser'
 import EmailMensagem from '@/models/crm/EmailMensagem'
 import Enquiry from '@/models/crm/Enquiry'
 import Atividade from '@/models/crm/Atividade'
 import Contador from '@/models/crm/Contador'
-import { configEmail } from '@/lib/crm/email'
+import { caixaDeCorreio, configEmail } from '@/lib/crm/email'
 
-const INTERVALO_MINIMO_MS = 60 * 1000 // não ir ao Gmail mais de uma vez por minuto
+const INTERVALO_MINIMO_MS = 60 * 1000 // não ir à caixa de correio mais de uma vez por minuto
 const DIAS_PARA_TRAS = 30
 let ultimaVez = 0
 let aDecorrer: Promise<number> | null = null
@@ -25,13 +24,7 @@ export function sincronizarEmails(forcar = false): Promise<number> {
 
 async function sincronizar(): Promise<number> {
   const cfg = configEmail()!
-  const cliente = new ImapFlow({
-    host: 'imap.gmail.com',
-    port: 993,
-    secure: true,
-    auth: { user: cfg.utilizador, pass: cfg.password },
-    logger: false,
-  })
+  const cliente = caixaDeCorreio()
   let novos = 0
   await cliente.connect()
   const trinco = await cliente.getMailboxLock('INBOX')

@@ -18,8 +18,8 @@ type Compor = { para: string; cc: string; assunto: string; corpo: string; templa
 const TXT = {
   pt: {
     atualizar: 'Ver emails novos',
-    nao_config: 'O email ainda não está ligado: falta a palavra-passe de aplicação do Gmail no servidor. Até lá não dá para enviar nem receber.',
-    erro_sinc: 'Não foi possível ir buscar emails novos ao Gmail agora.',
+    nao_config: 'O email ainda não está ligado: falta pôr a palavra-passe do email no servidor. Até lá não dá para enviar nem receber.',
+    erro_sinc: 'Não foi possível ir buscar emails novos agora.',
     template: 'Modelo', sem_template: '— Sem modelo —', para: 'Para', cc: 'Cc', mensagem: 'Mensagem',
     enviar: 'Enviar', a_enviar: 'A enviar...', enviado: 'Enviado', recebido: 'Recebido', responder: 'Responder',
     erro_envio: 'O email não foi enviado. Verifique os endereços e tente de novo.', invalido: 'Verifique o Para, o Assunto e a Mensagem.',
@@ -28,8 +28,8 @@ const TXT = {
   },
   en: {
     atualizar: 'Check new emails',
-    nao_config: 'Email is not connected yet: the Gmail app password is missing on the server. Sending and receiving are off until then.',
-    erro_sinc: 'Could not fetch new emails from Gmail right now.',
+    nao_config: 'Email is not connected yet: the email password is missing on the server. Sending and receiving are off until then.',
+    erro_sinc: 'Could not fetch new emails right now.',
     template: 'Template', sem_template: '— No template —', para: 'To', cc: 'Cc', mensagem: 'Message',
     enviar: 'Send', a_enviar: 'Sending...', enviado: 'Sent', recebido: 'Received', responder: 'Reply',
     erro_envio: 'The email was not sent. Check the addresses and try again.', invalido: 'Check To, Subject and Message.',

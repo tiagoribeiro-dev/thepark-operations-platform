@@ -23,7 +23,7 @@ function enderecos(v: unknown): string[] | null {
   return lista.length <= 10 && lista.every(e => EMAIL.test(e)) ? lista : null
 }
 
-// GET -> conversa de emails desta Enquiry (vai antes ao Gmail buscar respostas novas)
+// GET -> conversa de emails desta Enquiry (vai antes à caixa de correio buscar respostas novas)
 export async function GET(req: Request, { params }: Ctx) {
   const { erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -78,7 +78,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const enquiry: any = await Enquiry.findById(params.id).select('numero').lean()
     if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
-    // A responder a um email da conversa: mantém a "thread" no Gmail do cliente
+    // A responder a um email da conversa: mantém a "thread" no email do cliente
     let inReplyTo = ''
     let references: string[] = []
     if (typeof b.respondeA === 'string' && mongoose.Types.ObjectId.isValid(b.respondeA)) {

@@ -12,7 +12,7 @@ const EmailMensagemSchema = new Schema(
     assunto: { type: String, maxlength: 500 },
     texto: { type: String, maxlength: 200000, default: '' }, // versão texto (para mostrar e pesquisar)
     html: { type: String, maxlength: 500000, default: '' },
-    anexos: { type: [new Schema({ nome: String, tamanho: Number }, { _id: false })], default: undefined }, // só os nomes; os ficheiros ficam no Gmail
+    anexos: { type: [new Schema({ nome: String, tamanho: Number }, { _id: false })], default: undefined }, // só os nomes; os ficheiros ficam na pasta Enviados
     messageId: { type: String }, // Message-ID do email (liga respostas à conversa)
     inReplyTo: { type: String, default: '' },
     data: { type: Date, default: Date.now },

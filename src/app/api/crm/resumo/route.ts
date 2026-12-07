@@ -13,7 +13,7 @@ const DIA = 86_400_000
 const DIAS_PARADA = 3
 const nome = (l: any) => (l ? [l.nome, l.apelido].filter(Boolean).join(' ') : '')
 
-// GET -> tudo o que precisa de atenção na página inicial do CRM. Com ?emails=1 vai antes ao Gmail buscar respostas.
+// GET -> tudo o que precisa de atenção na página inicial do CRM. Com ?emails=1 vai antes à caixa de correio buscar respostas.
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro

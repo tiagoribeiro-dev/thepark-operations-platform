@@ -40,7 +40,7 @@ export default function CrmInicio() {
   const [erro, setErro] = useState(false)
   const [soMinhas, setSoMinhas] = useState(false)
 
-  // Primeiro o que já está guardado; depois vai ao Gmail ver se há respostas novas
+  // Primeiro o que já está guardado; depois vai à caixa de correio ver se há respostas novas
   useEffect(() => {
     let atual = true
     const ler = (url: string) => fetch(url).then(x => (x.ok ? x.json() : Promise.reject())).then(j => { if (atual) setR(j) })
