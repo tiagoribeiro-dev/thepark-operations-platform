@@ -461,30 +461,51 @@ const PAISES = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'LU', 'IE', 'AT', 'PL'
 /** Contribuinte e morada para a fatura (pode ser outra pessoa ou empresa). Sempre opcional. */
 export function DadosFatura({ v, aoMudar, copiar }: { v: Fiscal; aoMudar: (f: Fiscal) => void; copiar?: Partial<Fiscal> }) {
   const t = useTextosBooking()
-  const [aviso, setAviso] = useState('')
-  const [aVer, setAVer] = useState(false)
-  const mudar = (k: keyof Fiscal) => (e: { target: { value: string } }) => { setAviso(''); aoMudar({ ...v, [k]: e.target.value }) }
+  const [procura, setProcura] = useState('') // o NIF que se acabou de escrever
+  const [achados, setAchados] = useState<Omit<Fiscal, 'nif' | 'pais'>[] | 'erro' | null>(null)
+  const mudar = (k: keyof Fiscal) => (e: { target: { value: string } }) => aoMudar({ ...v, [k]: e.target.value })
   const campo = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 
-  const confirmar = async () => {
-    setAVer(true)
-    const r = await fetch(`/api/crm/vies?${new URLSearchParams({ pais: v.pais, nif: v.nif })}`).catch(() => null)
-    const j = await r?.json().catch(() => null)
-    setAVer(false)
-    if (!r?.ok || !j) return setAviso(t.k_vies_erro)
-    setAviso(j.valido ? `${t.k_vies_ok} ${j.nome}` : t.k_vies_nao)
-    if (j.valido) aoMudar({ ...v, nome: v.nome || j.nome, morada: v.morada || j.morada, codigoPostal: v.codigoPostal || j.codigoPostal, cidade: v.cidade || j.cidade })
+  // Ao escrever o NIF, procura de quem é; os dados só se preenchem quando se carrega no nome
+  const mudarNif = (m: Partial<Fiscal>) => {
+    const novo = { ...v, ...m }
+    aoMudar(novo)
+    setProcura(novo.nif.replace(/[^a-z0-9]/gi, '').length < (novo.pais === 'PT' ? 9 : 5) ? '' : String(new URLSearchParams({ pais: novo.pais, nif: novo.nif })))
   }
+  useEffect(() => {
+    setAchados(null)
+    if (!procura) return
+    let atual = true
+    const id = setTimeout(() => {
+      fetch(`/api/crm/vies?${procura}`)
+        .then(r => (r.ok ? r.json() : Promise.reject()))
+        .then(j => atual && setAchados(j.achados))
+        .catch(() => atual && setAchados('erro'))
+    }, 400)
+    return () => { atual = false; clearTimeout(id) }
+  }, [procura])
 
   return (
     <div className="space-y-2">
       {copiar && <button type="button" onClick={() => aoMudar({ ...v, ...copiar })} className="text-sm font-semibold text-park-700 hover:underline">{t.k_copiar}</button>}
       <div className="flex gap-2">
-        <select value={v.pais} onChange={mudar('pais')} aria-label={t.k_pais} className={`${campo} !w-20`}>{PAISES.map(p => <option key={p}>{p}</option>)}</select>
-        <input value={v.nif} onChange={mudar('nif')} maxLength={20} placeholder="NIF" aria-label="NIF" className={campo} />
-        <button type="button" onClick={confirmar} disabled={v.nif.trim().length < 5 || aVer} className="shrink-0 px-3 text-sm rounded-lg border border-park-200 text-park-800 font-semibold hover:bg-park-50 disabled:opacity-40">{aVer ? '...' : t.k_vies}</button>
+        <select value={v.pais} onChange={e => mudarNif({ pais: e.target.value })} aria-label={t.k_pais} className={`${campo} !w-20`}>{PAISES.map(p => <option key={p}>{p}</option>)}</select>
+        <input value={v.nif} onChange={e => mudarNif({ nif: e.target.value })} maxLength={20} placeholder="NIF" aria-label="NIF" className={campo} />
       </div>
-      {aviso && <p role="status" className="text-xs text-gray-700 bg-gray-50 rounded-lg px-3 py-2">{aviso}</p>}
+      {procura && (Array.isArray(achados) && achados.length ? (
+        <ul className="rounded-lg border border-gray-200 bg-white shadow-md divide-y divide-gray-100 overflow-hidden">
+          {achados.map(a => (
+            <li key={a.nome}>
+              <button type="button" onClick={() => { aoMudar({ ...v, ...a, email: a.email || v.email }); setProcura('') }} className="block w-full px-3 py-2 text-left text-sm hover:bg-park-50">
+                <span className="block font-semibold text-gray-900">{a.nome}</span>
+                <span className="block text-xs text-gray-500">{[a.morada, a.codigoPostal, a.cidade].filter(Boolean).join(', ')}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p role="status" className="text-xs text-gray-700 bg-gray-50 rounded-lg px-3 py-2">{!achados ? t.k_nif_a_ver : achados === 'erro' ? t.k_nif_erro : t.k_nif_nada}</p>
+      ))}
       <input value={v.nome} onChange={mudar('nome')} maxLength={200} placeholder={t.empresaNome} aria-label={t.empresaNome} className={campo} />
       <input value={v.morada} onChange={mudar('morada')} maxLength={300} placeholder={t.empresaMorada} aria-label={t.empresaMorada} className={campo} />
       <div className="grid grid-cols-2 gap-2">
