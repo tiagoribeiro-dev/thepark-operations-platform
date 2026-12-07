@@ -6,7 +6,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 
 // Em desenvolvimento não sai sozinho
-const PARADO_MS = process.env.NODE_ENV === 'production' ? 45_000 : Infinity
+const PARADO_MS = process.env.NODE_ENV === 'production' ? 5 * 60_000 : Infinity
 const AVISO_MS = 10_000
 // Quando alguém mexeu pela última vez. Fica no localStorage para valer em todos os separadores do browser (0 = saiu)
 const CHAVE = 'ultima-acao'
@@ -35,7 +35,7 @@ export async function sair(voltarA = '') {
   window.location.replace(voltarA ? `/?callbackUrl=${encodeURIComponent(voltarA)}` : '/')
 }
 
-/** Ao fim de 45 segundos sem ninguém mexer, sai da conta. */
+/** Ao fim de 5 minutos sem ninguém mexer, sai da conta. */
 export default function SairParado() {
   const { status } = useSession()
   const publica = ePublica(usePathname())

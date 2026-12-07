@@ -61,7 +61,7 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
-    // Ao fim de 45 segundos parado sai (components/SairParado.tsx). O cookie dura mais porque acaba pela hora do aparelho,
+    // Ao fim de 5 minutos parado sai (components/SairParado.tsx). O cookie dura mais porque acaba pela hora do aparelho,
     // e um relógio adiantado não deixava entrar
     maxAge: process.env.NODE_ENV === 'production' ? 16 * 60 : 30 * 24 * 60 * 60,
   },
