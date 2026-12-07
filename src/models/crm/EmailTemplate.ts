@@ -9,6 +9,7 @@ const EmailTemplateSchema = new Schema(
     corpo: { type: String, required: true, maxlength: 20000 },
     idioma: { type: String, enum: ['pt', 'en'], default: 'pt' },
     ativo: { type: Boolean, default: true },
+    uso: { type: String }, // 'pre_reserva' = enviado sozinho ao bloquear as horas; não aparece ao escrever emails
     criadoPor: { id: String, nome: String },
   },
   { timestamps: true, collection: 'crm_email_templates' },

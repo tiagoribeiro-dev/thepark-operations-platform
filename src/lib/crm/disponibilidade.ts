@@ -11,11 +11,11 @@ const JOGAM = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'schoo
 const TIPO_BOOKNOW: Record<string, string> = { birthday: 'kids_party', teambuilding: 'teambuilding', experiencia: 'experience', vrlocal: 'experience' }
 const HORA = /^\d{2}:\d{2}$/
 
-/** Pré-reservas ainda a contar: dentro do prazo, ou já aceites (Booked) à espera da reserva. */
+/** Pré-reservas ainda a contar: dentro do prazo, ou já aceites (pelo cliente ou Booked) à espera da reserva. */
 export const preReservaAtiva = () => ({
   booking: null,
   fase: { $nin: ['lost', 'invoiced'] },
-  $or: [{ 'bloqueio.ate': { $gt: new Date() } }, { fase: 'booked' }],
+  $or: [{ 'bloqueio.ate': { $gt: new Date() } }, { 'bloqueio.aceiteEm': { $ne: null } }, { fase: 'booked' }],
 })
 
 /** Ocupação por dia (AAAA-MM-DD), de "de" a "ate". semLead = não contar a pré-reserva dessa lead. */

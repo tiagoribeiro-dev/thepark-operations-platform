@@ -59,9 +59,9 @@ const enviarJSON = (url: string, method: string, corpo: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => null)
 
 // Tudo o que se passou com o cliente numa só linha do tempo: emails, tarefas, chamadas, notas e mudanças de fase
-export default function PainelAtividade({ id, lead, atividades, historico, funcionarios, aoMudar, paraEmail }: {
+export default function PainelAtividade({ id, lead, atividades, historico, funcionarios, aoMudar, emailsNovos }: {
   id: string; lead: any; atividades: Atividade[]; historico: Historico[]; funcionarios: { id: string; name: string }[]
-  aoMudar: () => Promise<void>; paraEmail: { texto: string } | null
+  aoMudar: () => Promise<void>; emailsNovos: number // muda quando se manda um email fora deste painel
 }) {
   const t = useTextosEnquiry()
   const { language } = useLanguage()
@@ -95,21 +95,10 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
       setAAtualizar(false)
     }
   }, [id])
-  useEffect(() => { carregarEmails() }, [carregarEmails])
+  useEffect(() => { carregarEmails() }, [carregarEmails, emailsNovos])
   useEffect(() => {
     fetch('/api/crm/email-templates?ativos=1').then(r => (r.ok ? r.json() : [])).then(setTemplates).catch(() => {})
   }, [])
-
-  // Vindo da disponibilidade: abre o email e junta a frase com o dia e a hora
-  useEffect(() => {
-    if (!paraEmail) return
-    setAberto('email')
-    setCompor(c => {
-      const base = aberto === 'email' ? c : VAZIO
-      return { ...base, para: base.para || lead.email || '', corpo: [base.corpo, paraEmail.texto].filter(Boolean).join('\n') }
-    })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paraEmail])
 
   const abrir = (novo: Abrir) => {
     setErro('')

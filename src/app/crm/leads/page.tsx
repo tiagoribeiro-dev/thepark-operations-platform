@@ -2,13 +2,13 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PlusIcon, ArrowRightIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
 type Linha = {
   _id: string; numero: string; titulo: string; fase: string; nome: string; apelido?: string
   dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
-  email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string }
+  email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string; aceiteEm?: string }
 }
 type Resposta = { enquiries: Linha[]; total: number; pagina: number; paginas: number }
 
@@ -139,7 +139,7 @@ function ListaEnquiries() {
                   <td className="px-3 py-2 whitespace-nowrap">
                     {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corFase(e.fase)}`}>{t.fases[e.fase]}</span>
-                    {e.bloqueio && new Date(e.bloqueio.ate) > new Date() && <LockClosedIcon className="inline h-4 w-4 ml-1 text-amber-600" title={t.pre_ativa.replace('{d}', new Date(e.bloqueio.ate).toLocaleString('pt-PT'))} />}
+                    {e.bloqueio?.aceiteEm ? <CheckCircleIcon className="inline h-4 w-4 ml-1 text-green-600" title={t.pre_aceite.replace('{d}', new Date(e.bloqueio.aceiteEm).toLocaleString('pt-PT'))} /> : e.bloqueio && new Date(e.bloqueio.ate) > new Date() && <LockClosedIcon className="inline h-4 w-4 ml-1 text-amber-600" title={t.pre_ativa.replace('{d}', new Date(e.bloqueio.ate).toLocaleString('pt-PT'))} />}
                     {estaAtrasada(e) && <span className="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-600 text-white">{t.overdue}</span>}
                   </td>
                   <td className="px-3 py-2 whitespace-nowrap">

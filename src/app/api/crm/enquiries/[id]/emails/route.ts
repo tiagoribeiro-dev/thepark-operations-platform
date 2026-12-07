@@ -2,14 +2,13 @@ import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry from '@/models/crm/Enquiry'
 import EmailMensagem from '@/models/crm/EmailMensagem'
-import Atividade from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
-import { configEmail, enviarEmail } from '@/lib/crm/email'
+import { configEmail } from '@/lib/crm/email'
+import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
-import { assuntoComNumero, MAX_ANEXOS } from '@/lib/crm/templates'
+import { MAX_ANEXOS } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
-import { marcarMovimento } from '@/lib/crm/enquiries'
 
 export const dynamic = 'force-dynamic'
 
@@ -93,32 +92,8 @@ export async function POST(req: Request, { params }: Ctx) {
       }
     }
 
-    const assuntoFinal = assuntoComNumero(assunto, enquiry.numero)
     const anexos = await Promise.all(ficheiros.map(async f => ({ filename: f.name, content: Buffer.from(await f.arrayBuffer()), contentType: f.type || undefined })))
-    const enviado = await enviarEmail({ para: para.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), assunto: assuntoFinal, texto: corpo, inReplyTo, references, anexos })
-    const autor = quem(sessao)
-
-    await EmailMensagem.create({
-      entidade: 'enquiry',
-      entidadeId: params.id,
-      direcao: 'enviado',
-      de: enviado.de,
-      para: para.join(', '),
-      cc: cc.join(', '),
-      bcc: bcc.join(', '),
-      assunto: assuntoFinal,
-      texto: corpo,
-      html: enviado.html,
-      anexos: ficheiros.map(f => ({ nome: f.name.slice(0, 200), tamanho: f.size })),
-      messageId: enviado.messageId,
-      inReplyTo,
-      data: new Date(),
-      lido: true,
-      utilizador: autor,
-      templateId: txt(b.templateId, 50),
-    })
-    await Atividade.create({ entidade: 'enquiry', entidadeId: params.id, tipo: 'email', assunto: assuntoFinal, concluida: true, utilizador: autor })
-    await marcarMovimento(params.id, true)
+    await enviarEmailDaLead(enquiry, quem(sessao), { para: para.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), assunto, texto: corpo, inReplyTo, references, anexos, templateId: txt(b.templateId, 50) })
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (e: any) {
     console.error('Erro ao enviar email:', e?.message ?? e)

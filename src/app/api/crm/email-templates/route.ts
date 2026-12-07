@@ -13,7 +13,7 @@ export async function GET(req: Request) {
   if (erro) return erro
   try {
     await ligarBD()
-    const filtro = new URL(req.url).searchParams.get('ativos') === '1' ? { ativo: true } : {}
+    const filtro = new URL(req.url).searchParams.get('ativos') === '1' ? { ativo: true, uso: null } : {}
     return NextResponse.json(await EmailTemplate.find(filtro).sort({ nome: 1 }).lean())
   } catch (e) {
     console.error('Erro ao listar templates:', e)

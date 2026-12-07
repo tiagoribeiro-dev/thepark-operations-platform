@@ -33,7 +33,7 @@ export async function GET(req: Request) {
       Enquiry.countDocuments(paradas),
       Enquiry.find(paradas).sort({ ultimoMovimento: 1 }).limit(12).select('nome apelido empresa fase ultimoMovimento responsavel').lean<any[]>(),
       Enquiry.find({ ...abertas, dataLimite: { $gt: '', $lte: hoje } }).sort({ dataLimite: 1 }).limit(12).select('nome apelido empresa fase dataLimite telefone').lean<any[]>(),
-      Enquiry.find({ fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
+      Enquiry.find({ fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.aceiteEm': -1, 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
       Atividade.find({ tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
       EmailMensagem.find({ direcao: 'recebido', lido: false }).sort({ data: -1 }).limit(12).select('entidadeId de assunto texto data').lean<any[]>(),
     ])

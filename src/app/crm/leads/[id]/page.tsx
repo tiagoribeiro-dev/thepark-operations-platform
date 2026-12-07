@@ -47,7 +47,7 @@ export default function DetalheLead() {
   const [faseEscolhida, setFaseEscolhida] = useState('')
   const [motivo, setMotivo] = useState({ motivoPerda: '', motivoPerdaTexto: '' })
   const [aviso, setAviso] = useState('')
-  const [paraEmail, setParaEmail] = useState<{ texto: string } | null>(null) // frase da disponibilidade para o email
+  const [emailsNovos, setEmailsNovos] = useState(0)
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/crm/enquiries/${id}`)
@@ -193,6 +193,11 @@ export default function DetalheLead() {
             )
           })}
         </div>
+        {e.bloqueio?.aceiteEm && !e.booking && (
+          <p className="mt-3 flex items-center gap-2 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-md px-3 py-2">
+            <CheckIcon className="h-4 w-4 shrink-0" />{t.pre_aceite.replace('{d}', new Date(e.bloqueio.aceiteEm).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }))}
+          </p>
+        )}
         {faseEscolhida !== e.fase && (faseEscolhida === 'slots_blocked' ? (
           <p className="mt-3 text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2">{t.pre_fase}</p>
         ) : (
@@ -283,11 +288,11 @@ export default function DetalheLead() {
           </section>
 
           <div className="xl:col-span-5 min-w-0">
-            <PainelAtividade id={id} lead={e} atividades={atividades} historico={historico} funcionarios={funcionarios} aoMudar={carregar} paraEmail={paraEmail} />
+            <PainelAtividade id={id} lead={e} atividades={atividades} historico={historico} funcionarios={funcionarios} aoMudar={carregar} emailsNovos={emailsNovos} />
           </div>
 
           <div className="lg:col-span-2 xl:col-span-4 space-y-3">
-            <PainelPreReserva id={id} lead={e} aoMudar={carregar} aoEmail={texto => setParaEmail({ texto })} />
+            <PainelPreReserva id={id} lead={e} aoMudar={carregar} aoEmail={() => setEmailsNovos(n => n + 1)} />
             <details className="bg-white rounded-lg border border-gray-200 p-4">
               <summary className="font-semibold text-gray-800 cursor-pointer">{t.sec_historico} ({historico.length})</summary>
               {historico.length === 0 ? (

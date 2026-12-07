@@ -1,23 +1,27 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { LockClosedIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import { LockClosedIcon } from '@heroicons/react/24/outline'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { hhmm, minutos } from '@/lib/crm/campos'
 import { useTextosEnquiry, hoje, dataPT, FASES_FECHADAS } from '../textos'
 
 /** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
-export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: (texto: string) => void }) {
+export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: () => void }) {
   const t = useTextosEnquiry()
-  const b = lead.bloqueio as { data: string; hora: string; minutos?: number; campos?: number[]; pessoas: number; ate: string } | undefined
-  const ativo = !!b && new Date(b.ate) > new Date()
+  const b = lead.bloqueio as { data: string; hora: string; minutos?: number; campos?: number[]; pessoas: number; ate: string; aceiteEm?: string } | undefined
+  const ativo = !!b && (!!b.aceiteEm || new Date(b.ate) > new Date())
   const [data, setData] = useState('')
   const [hora, setHora] = useState('')
   const [duracao, setDuracao] = useState(0)
   const [campos, setCampos] = useState<number[]>([])
   const [pessoas, setPessoas] = useState(1)
   const [dias, setDias] = useState('3')
+  const [enviar, setEnviar] = useState<boolean>()
   const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState('')
   const [erro, setErro] = useState('')
+
+  const mandar = !!lead.email && (enviar ?? !b?.aceiteEm) // a quem já aceitou, só se for preciso
 
   // Começa no dia e hora que o cliente pediu (ou nos que já estão bloqueados)
   useEffect(() => {
@@ -31,10 +35,11 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
 
   const bloquear = async (forcar = false): Promise<void> => {
     setErro('')
+    setAviso('')
     setOcupado(true)
     const r = await fetch(`/api/crm/enquiries/${id}/bloqueio`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data, hora, minutos: duracao, campos, pessoas, dias: Number(dias), forcar }),
+      body: JSON.stringify({ data, hora, minutos: duracao, campos, pessoas, dias: Number(dias), email: mandar, forcar }),
     }).catch(() => null)
     const j = await r?.json().catch(() => ({}))
     setOcupado(false)
@@ -43,6 +48,11 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       return
     }
     if (!r?.ok) return setErro(t.erro)
+    if (j.email === 'falhou') setErro(t.pre_email_falhou)
+    if (j.email === 'enviado') {
+      setAviso(t.pre_email_ok.replace('{e}', lead.email))
+      aoEmail()
+    }
     await aoMudar()
   }
   const libertar = async () => {
@@ -62,10 +72,10 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
     <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
       <h2 className="font-semibold text-gray-800">{t.disponibilidade}</h2>
       {b && !lead.booking && (
-        <div className={`rounded-lg px-3 py-2 text-sm ${ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
+        <div className={`rounded-lg px-3 py-2 text-sm ${b.aceiteEm ? 'bg-green-50 text-green-900' : ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
           <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {horas(b.hora, b.minutos)}{b.campos?.length ? ` · ${t.campos} ${b.campos.join(', ')}` : ''} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
           <p className="flex flex-wrap items-center gap-x-3">
-            {(ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
+            {b.aceiteEm ? t.pre_aceite.replace('{d}', quando(b.aceiteEm)) : (ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
             {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
           </p>
         </div>
@@ -85,18 +95,21 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
               </label>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
-            {podeBloquear && (
+          {podeBloquear && (
+            <>
+              {lead.email ? (
+                <label className="flex items-center gap-2 text-sm text-gray-700">
+                  <input type="checkbox" checked={mandar} onChange={e => setEnviar(e.target.checked)} className="h-4 w-4 accent-park-600" />{t.pre_enviar}
+                </label>
+              ) : <p className="text-sm text-amber-800">{t.pre_sem_email}</p>}
               <button onClick={() => bloquear()} disabled={ocupado || !(Number(dias) > 0)} className="flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-40">
-                <LockClosedIcon className="h-4 w-4" />{ativo ? t.pre_mudar : t.pre_bloquear}
+                <LockClosedIcon className="h-4 w-4" />{ocupado ? '...' : ativo ? t.pre_mudar : t.pre_bloquear}
               </button>
-            )}
-            <button onClick={() => aoEmail((duracao ? t.pre_email_ate : t.pre_email_texto).replace('{d}', dataPT(data)).replace('{h}', hora).replace('{f}', ate(hora, duracao)))} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
-              <EnvelopeIcon className="h-4 w-4" />{t.pre_email}
-            </button>
-          </div>
+            </>
+          )}
         </div>
       )}
+      {aviso && <p role="status" className="text-sm text-park-800">{aviso}</p>}
       {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
     </section>
   )

@@ -1,3 +1,4 @@
+import { randomBytes } from 'crypto'
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry from '@/models/crm/Enquiry'
@@ -6,6 +7,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
 import { ocupacao } from '@/lib/crm/disponibilidade'
+import { enviarPreReserva, origemDoSite } from '@/lib/crm/preReserva'
 import { arrumar, campoLivre, duracao, hhmm, lerCampos, minutos, verHora } from '@/lib/crm/campos'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +19,8 @@ const MAX_DIAS = 60
 
 const resumo = (b: any) => (b ? `${b.data} ${b.hora}${b.minutos ? `–${hhmm(minutos(b.hora) + b.minutos)}` : ''}${b.campos?.length ? ` · campos ${b.campos.join(', ')}` : ''} · ${b.pessoas}p · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
 
-// POST { data, hora, minutos, campos, pessoas, dias, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// POST { data, hora, minutos, campos, pessoas, dias, email, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// email = mandar ao cliente o email com o botão para aceitar. Devolve { ok, email: 'enviado' | 'falhou' | '' }.
 // minutos = quanto tempo ficam ocupados (0 = 45 min por ronda); campos = quais (vazio = os que estiverem livres).
 // Repetir muda a hora ou o prazo. 409 'ocupado' se os campos não estão livres ou o grupo não cabe de uma vez (forcar = bloquear na mesma).
 export async function POST(req: Request, { params }: Ctx) {
@@ -45,7 +48,10 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!cabe && b.forcar !== true) return NextResponse.json({ error: 'ocupado', livres }, { status: 409 })
 
     const autor = quem(sessao)
-    const bloqueio = { data: b.data, hora: b.hora, ...(dura ? { minutos: dura } : {}), ...(campos.length ? { campos } : {}), pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
+    // Mudar o dia, a hora ou as pessoas obriga o cliente a aceitar outra vez; mudar só o prazo não
+    const ja = antes.bloqueio
+    const aceiteEm = ja && ja.data === b.data && ja.hora === b.hora && (ja.minutos ?? 0) === dura && ja.pessoas === pessoas ? ja.aceiteEm : undefined
+    const bloqueio = { token: ja?.token ?? randomBytes(16).toString('hex'), dias, ...(aceiteEm ? { aceiteEm } : {}), data: b.data, hora: b.hora, ...(dura ? { minutos: dura } : {}), ...(campos.length ? { campos } : {}), pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
     const fase = mudancaDeFase(antes, 'slots_blocked')
     const novo = { dataPretendida: b.data, horaPretendida: b.hora, pessoas }
     await Enquiry.updateOne(
@@ -56,7 +62,13 @@ export async function POST(req: Request, { params }: Ctx) {
       ...('fase' in fase ? [{ campo: 'fase', de: antes.fase, para: 'slots_blocked' }] : []),
       { campo: 'bloqueio', de: resumo(antes.bloqueio), para: resumo(bloqueio) },
     ])
-    return NextResponse.json({ ok: true })
+    const email = b.email === true && antes.email
+      ? await enviarPreReserva({ ...antes, ...novo, bloqueio }, autor, origemDoSite(req)).then(() => 'enviado', e => {
+          console.error('Pré-reserva feita, mas o email não foi enviado:', e?.message ?? e)
+          return 'falhou'
+        })
+      : ''
+    return NextResponse.json({ ok: true, email })
   } catch (e) {
     console.error('Erro na pré-reserva:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })

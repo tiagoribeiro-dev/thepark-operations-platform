@@ -29,9 +29,10 @@ const EnquirySchema = new Schema(
     contactadaEm: { type: Date }, // primeira vez que alguém falou com o cliente
     ultimoMovimento: { type: Date, default: Date.now }, // última vez que alguém da equipa mexeu na lead
 
-    // Pré-reserva: estes campos de jogo ficam ocupados até "ate"; depois ficam livres sozinhos
+    // Pré-reserva: estes campos de jogo ficam ocupados até "ate"; depois ficam livres sozinhos, a não ser que o cliente tenha aceitado.
+    // token = o que identifica a pré-reserva no botão "Aceito" do email
     bloqueio: {
-      type: new Schema({ data: String, hora: String, minutos: Number, campos: { type: [Number], default: undefined }, pessoas: Number, ate: Date, utilizador: { id: String, nome: String } }, { _id: false }),
+      type: new Schema({ data: String, hora: String, minutos: Number, campos: { type: [Number], default: undefined }, pessoas: Number, dias: Number, ate: Date, token: String, aceiteEm: Date, utilizador: { id: String, nome: String } }, { _id: false }),
       default: undefined,
     },
 
@@ -90,6 +91,7 @@ EnquirySchema.index({ createdAt: -1 })
 EnquirySchema.index({ fase: 1, createdAt: -1 })
 EnquirySchema.index({ fase: 1, ultimoMovimento: 1 })
 EnquirySchema.index({ 'bloqueio.data': 1 })
+EnquirySchema.index({ 'bloqueio.token': 1 }, { sparse: true })
 EnquirySchema.index({ cliente: 1 })
 EnquirySchema.index({ email: 1 })
 EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })

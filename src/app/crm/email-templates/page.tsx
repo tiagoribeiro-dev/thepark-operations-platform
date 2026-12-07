@@ -4,14 +4,14 @@ import { PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { CAMPOS_TEMPLATE, preencherTemplate } from '@/lib/crm/templates'
 
-type Template = { _id?: string; nome: string; assunto: string; corpo: string; idioma: 'pt' | 'en'; ativo: boolean }
+type Template = { _id?: string; nome: string; assunto: string; corpo: string; idioma: 'pt' | 'en'; ativo: boolean; uso?: string }
 
 const VAZIO: Template = { nome: '', assunto: '', corpo: '', idioma: 'pt', ativo: true }
 
 // Dados de exemplo para a pré-visualização
 const EXEMPLO = {
   nome: 'Ana', apelido: 'Silva', numero: 'ENQ-000123', dataPretendida: '2026-12-22', horaPretendida: '10:00',
-  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' },
+  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { hora: '10:00', minutos: 120, dias: 3, ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' },
 }
 
 const TXT = {
@@ -21,6 +21,7 @@ const TXT = {
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
     erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
     escolha: 'Escolha um modelo à esquerda ou crie um novo.',
+    pre_reserva: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Aceito".', botao: '[ Aceito ]',
   },
   en: {
     titulo: 'Email Templates', novo: 'New Template', nome: 'Template name', idioma: 'Language', assunto: 'Subject',
@@ -28,6 +29,7 @@ const TXT = {
     campos: 'Click to insert a merge field:', previa: 'Preview (sample data)', guardado: 'Saved.',
     erro: 'Fill in the name, subject and body.', confirmar: 'Delete this template?', inativo: 'inactive',
     escolha: 'Pick a template on the left or create a new one.',
+    pre_reserva: 'This email is sent to the customer when a slot is held. {{botao}} is the "I accept" button.', botao: '[ I accept ]',
   },
 }
 
@@ -118,6 +120,7 @@ export default function EmailTemplates() {
         ) : (
           <div className="space-y-4">
             {aviso && <p className="text-sm bg-park-50 text-park-800 border border-park-100 rounded-md px-3 py-2">{aviso}</p>}
+            {atual.uso && <p className="text-sm bg-amber-50 text-amber-900 rounded-md px-3 py-2">{t.pre_reserva}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="block sm:col-span-2">
                 <span className="block text-xs font-medium text-gray-600 mb-1">{t.nome}</span>
@@ -125,7 +128,7 @@ export default function EmailTemplates() {
               </label>
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">{t.idioma}</span>
-                <select value={atual.idioma} onChange={e => mudar('idioma', e.target.value as 'pt' | 'en')} className={campo}>
+                <select value={atual.idioma} disabled={!!atual.uso} onChange={e => mudar('idioma', e.target.value as 'pt' | 'en')} className={campo}>
                   <option value="pt">Português</option>
                   <option value="en">English</option>
                 </select>
@@ -138,7 +141,7 @@ export default function EmailTemplates() {
             <div>
               <p className="text-xs text-gray-600 mb-1">{t.campos}</p>
               <div className="flex flex-wrap gap-1.5">
-                {CAMPOS_TEMPLATE.map(c => (
+                {[...CAMPOS_TEMPLATE, ...(atual.uso ? [{ campo: 'botao', descricao: t.botao }] : [])].map(c => (
                   <button key={c.campo} type="button" title={c.descricao} onClick={() => inserir(c.campo)} className="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700 hover:bg-park-100">
                     {`{{${c.campo}}}`}
                   </button>
@@ -149,21 +152,23 @@ export default function EmailTemplates() {
               <span className="block text-xs font-medium text-gray-600 mb-1">{t.corpo}</span>
               <textarea ref={corpoRef} value={atual.corpo} onChange={e => mudar('corpo', e.target.value)} maxLength={20000} rows={12} className={campo} />
             </label>
-            <label className="flex items-center gap-2 text-sm text-gray-700">
-              <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
-              {t.ativo}
-            </label>
+            {!atual.uso && (
+              <label className="flex items-center gap-2 text-sm text-gray-700">
+                <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
+                {t.ativo}
+              </label>
+            )}
 
             <div className="border border-gray-200 rounded-md">
               <p className="px-3 py-1.5 text-xs text-gray-500 border-b border-gray-200 bg-gray-50">{t.previa}</p>
               <div className="p-3 text-sm">
                 <p className="font-semibold text-gray-900">{preencherTemplate(atual.assunto, EXEMPLO)}</p>
-                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, EXEMPLO)}</p>
+                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, t.botao)}</p>
               </div>
             </div>
 
             <div className="flex justify-end gap-2">
-              {atual._id && <button onClick={apagar} className="px-4 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
+              {atual._id && !atual.uso && <button onClick={apagar} className="px-4 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
               <button onClick={guardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">{t.guardar}</button>
             </div>
           </div>

@@ -53,6 +53,7 @@ export async function enviarEmail(m: {
   bcc?: string
   assunto: string
   texto: string
+  html?: string // sem isto, é o texto tal e qual
   inReplyTo?: string
   references?: string[]
   anexos?: { filename: string; content: Buffer; contentType?: string }[]
@@ -65,7 +66,7 @@ export async function enviarEmail(m: {
     secure: true,
     auth: { user: cfg.utilizador, pass: cfg.password },
   })
-  const html = textoParaHtml(m.texto)
+  const html = m.html ?? textoParaHtml(m.texto)
   const mensagem: SendMailOptions = {
     messageId: `<${randomUUID()}@${cfg.utilizador.split('@')[1]}>`,
     date: new Date(),

@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
 import { useSession } from 'next-auth/react'
-import { ArrowUpTrayIcon, BellAlertIcon, ClipboardDocumentListIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, BellAlertIcon, CheckCircleIcon, ClipboardDocumentListIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { normalizarRole } from '@/lib/permissoes'
 import { useTextosEnquiry, corFase, corParada, dataPT, haQuanto, hoje } from './leads/textos'
@@ -12,7 +12,7 @@ type Resumo = {
   eu: string; clientes: number; novos30: number; abertas: number; novas: number; paradas: number
   listaParadas: (Lead & { ultimoMovimento: string; responsavel: string })[]
   followUps: (Lead & { dataLimite: string; telefone?: string })[]
-  bloqueios: (Lead & { data: string; hora: string; pessoas: number; ate: string })[]
+  bloqueios: (Lead & { data: string; hora: string; pessoas: number; ate: string; aceiteEm?: string })[]
   tarefas: { _id: string; leadId: string; lead: string; assunto: string; dataLimite: string; quem: string; quemId: string }[]
   emails: { _id: string; leadId: string; lead: string; assunto: string; texto: string; data: string }[]
 }
@@ -20,12 +20,12 @@ type Resumo = {
 const TXT = {
   pt: {
     titulo: 'O que precisa de atenção', abertas: 'Leads abertas', novas: 'Novas, por contactar', paradas: 'Paradas há 3 dias ou mais', contas: 'Contas', contas30: '{n} novas em 30 dias',
-    p_emails: 'Respostas de clientes por ler', p_follow: 'Follow-ups para fazer', p_paradas: 'Leads paradas há mais tempo', p_bloq: 'Pré-reservas à espera de resposta', p_tarefas: 'Tarefas por fazer',
+    p_emails: 'Respostas de clientes por ler', p_follow: 'Follow-ups para fazer', p_paradas: 'Leads paradas há mais tempo', p_bloq: 'Pré-reservas à espera de resposta', p_aceites: 'Pré-reservas aceites: fazer a reserva', p_tarefas: 'Tarefas por fazer',
     nada: 'Está tudo em dia.', minhas: 'As minhas', todas: 'Todas', ate: 'até {d}', acabou: 'prazo acabou', importar: 'Importar dados', erro: 'Não foi possível carregar. Atualize a página.', ver: 'Ver todas',
   },
   en: {
     titulo: 'What needs attention', abertas: 'Open leads', novas: 'New, not contacted', paradas: 'Stalled 3 days or more', contas: 'Accounts', contas30: '{n} new in 30 days',
-    p_emails: 'Unread customer replies', p_follow: 'Follow-ups to do', p_paradas: 'Longest stalled leads', p_bloq: 'Holds waiting for an answer', p_tarefas: 'Tasks to do',
+    p_emails: 'Unread customer replies', p_follow: 'Follow-ups to do', p_paradas: 'Longest stalled leads', p_bloq: 'Holds waiting for an answer', p_aceites: 'Accepted holds: make the booking', p_tarefas: 'Tasks to do',
     nada: 'All up to date.', minhas: 'Mine', todas: 'All', ate: 'until {d}', acabou: 'hold ended', importar: 'Import data', erro: 'Could not load. Refresh the page.', ver: 'View all',
   },
 }
@@ -55,6 +55,8 @@ export default function CrmInicio() {
     { titulo: tt.contas, valor: r?.clientes, href: '/crm/accounts', nota: r ? tt.contas30.replace('{n}', String(r.novos30)) : '' },
   ]
   const tarefas = (r?.tarefas ?? []).filter(x => !soMinhas || x.quemId === r?.eu)
+  const aceites = (r?.bloqueios ?? []).filter(l => l.aceiteEm)
+  const aEspera = (r?.bloqueios ?? []).filter(l => !l.aceiteEm)
   const linha = 'flex items-center gap-3 px-2 py-2 -mx-2 rounded-md hover:bg-gray-50'
   const etiqueta = 'shrink-0 text-xs font-semibold px-2 py-0.5 rounded-full'
   const quem = (l: { nome: string; empresa?: string }) => (
@@ -88,6 +90,17 @@ export default function CrmInicio() {
 
       {r && (
         <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-3 items-start">
+          {aceites.length > 0 && (
+            <Painel icone={CheckCircleIcon} titulo={tt.p_aceites} n={aceites.length} vazio="">
+              {aceites.map(l => (
+                <Link key={l._id} href={`/crm/leads/${l._id}`} className={linha}>
+                  {quem(l)}
+                  <span className={`${etiqueta} bg-green-100 text-green-800`}>{dataPT(l.data)} {l.hora}</span>
+                </Link>
+              ))}
+            </Painel>
+          )}
+
           <Painel icone={ClockIcon} titulo={tt.p_paradas} n={r.paradas} vazio={tt.nada} ver={['/crm/leads?vista=paradas', tt.ver]}>
             {r.listaParadas.map(l => (
               <Link key={l._id} href={`/crm/leads/${l._id}`} className={linha}>
@@ -120,8 +133,8 @@ export default function CrmInicio() {
             ))}
           </Painel>
 
-          <Painel icone={LockClosedIcon} titulo={tt.p_bloq} n={r.bloqueios.length} vazio={tt.nada}>
-            {r.bloqueios.map(l => {
+          <Painel icone={LockClosedIcon} titulo={tt.p_bloq} n={aEspera.length} vazio={tt.nada}>
+            {aEspera.map(l => {
               const ativo = new Date(l.ate) > new Date()
               return (
                 <Link key={l._id} href={`/crm/leads/${l._id}`} className={linha}>
