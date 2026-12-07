@@ -156,7 +156,7 @@ const pt = {
   sim: 'Sim', nao: 'Não',
   estados: { provisional: 'Provisória', booked: 'Marcada', completed: 'Concluída', no_show: 'Não apareceu', cancelled: 'Cancelada' } as Record<string, string>,
   tipos: {
-    experience: 'Experiência', kids_party: 'Festa de aniversário (criança)', adult_party: 'Festa de aniversário (adulto)',
+    experience: 'Experiência', kids_party: 'Festa de aniversário',
     teambuilding: 'Team Building', school: 'Escola / ATL', room_rental: 'Aluguer de sala', other: 'Outro', sale: 'Venda ao balcão',
   } as Record<string, string>,
   origens: { website: 'Website', phone: 'Telefone', email: 'Email', walk_in: 'Ao balcão', enquiry: 'Lead', other: 'Outro' } as Record<string, string>,
@@ -373,7 +373,7 @@ const en: typeof pt = {
   data_hora: 'Fill in the date and time.', nao_encontrada: 'Booking not found.', anterior: 'Previous', seguinte: 'Next',
   pagina: 'Page {p} of {n}', tirar: 'Remove', hist_criou: '{u} created the booking', hist_alterou: '{u} changed',
   hist_apagou: '{u} deleted the booking', sem_historico: 'No changes.', sim: 'Yes', nao: 'No',
-  tipos: { experience: 'Experience', kids_party: 'Kids party', adult_party: 'Adult party', teambuilding: 'Team Building', school: 'School', room_rental: 'Room rental', other: 'Other', sale: 'Counter sale' },
+  tipos: { experience: 'Experience', kids_party: 'Birthday party', teambuilding: 'Team Building', school: 'School', room_rental: 'Room rental', other: 'Other', sale: 'Counter sale' },
   origens: { website: 'Website', phone: 'Phone', email: 'Email', walk_in: 'Walk-in', enquiry: 'Lead', other: 'Other' },
   metodos: { cash: 'Cash', card: 'Card', mbway: 'MB WAY', transfer: 'Bank transfer', stripe: 'Online (Stripe)', voucher: 'Voucher / Gift card', other: 'Other' },
   p_no_cloudware: 'Also create in Cloudware', p_cat_cloudware: 'Cloudware category', p_tem_stock: 'Has stock', p_stock_inicial: 'Initial stock',
@@ -429,7 +429,6 @@ export function horaFim(hora: string, horas?: number) {
 export const COR_TIPO: Record<string, { faixa: string; fundo: string; texto: string }> = {
   experience: { faixa: 'bg-park-500', fundo: 'bg-park-50', texto: 'text-park-700' },
   kids_party: { faixa: 'bg-pink-400', fundo: 'bg-pink-50', texto: 'text-pink-700' },
-  adult_party: { faixa: 'bg-fuchsia-500', fundo: 'bg-fuchsia-50', texto: 'text-fuchsia-700' },
   teambuilding: { faixa: 'bg-indigo-500', fundo: 'bg-indigo-50', texto: 'text-indigo-700' },
   school: { faixa: 'bg-amber-400', fundo: 'bg-amber-50', texto: 'text-amber-700' },
   room_rental: { faixa: 'bg-sky-500', fundo: 'bg-sky-50', texto: 'text-sky-700' },

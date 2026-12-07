@@ -21,7 +21,7 @@ type Linha = {
 }
 
 export const ICONE: Record<string, typeof CakeIcon> = {
-  experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
+  experience: SparklesIcon, kids_party: CakeIcon, teambuilding: BriefcaseIcon,
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }
 const inativa = (b: Linha) => b.estado === 'cancelled' || b.estado === 'no_show'
@@ -101,9 +101,9 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
     { nome: t.st_receber, valor: euros(ativas.reduce((s, b) => s + Math.max(0, b.emFalta), 0)), icone: TicketIcon },
     ] : []),
   ]
-  // Quantas de cada tipo (os aniversários de criança e de adulto contam juntos); "Outro" só aparece se houver
-  const atividades = [['experience'], ['kids_party', 'adult_party'], ['teambuilding'], ['school'], ['room_rental'], ['other']]
-    .map(tipos => ({ tipo: tipos[0], n: contar.filter(b => tipos.includes(b.tipo)).length }))
+  // Quantas de cada tipo; "Outro" só aparece se houver
+  const atividades = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other']
+    .map(tipo => ({ tipo, n: contar.filter(b => b.tipo === tipo).length }))
     .filter(a => a.tipo !== 'other' || a.n > 0)
 
   const dataGrande = new Date(`${dia}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })

@@ -149,8 +149,7 @@ export type Reserva = {
 type Produto = { codigo?: string; categoria?: string }
 
 const inativa = (r: Reserva) => r.estado === 'cancelled' || r.estado === 'no_show'
-const FESTAS = ['kids_party', 'adult_party']
-const JOGAM = ['experience', ...FESTAS, 'teambuilding', 'school']
+const JOGAM = ['experience', 'kids_party', 'teambuilding', 'school']
 
 function resumoReservas(lista: Reserva[]) {
   const ativas = lista.filter(r => !inativa(r))
@@ -198,7 +197,7 @@ export function estatisticasReservas(reservas: Reserva[], produtos: Map<string, 
   }).sort((a, b) => b.n - a.n)
 
   const festas = [false, true].map(fds => {
-    const g = ativas.filter(r => FESTAS.includes(r.tipo) && fimDeSemana(r.data) === fds)
+    const g = ativas.filter(r => r.tipo === 'kids_party' && fimDeSemana(r.data) === fds)
     const partes: Record<string, { qtd: number; valor: number }> = {}
     for (const k of ['experiencia', 'comBolo', 'semBolo', 'proprio', 'outros']) partes[k] = { qtd: 0, valor: 0 }
     for (const r of g) for (const l of r.linhas) {

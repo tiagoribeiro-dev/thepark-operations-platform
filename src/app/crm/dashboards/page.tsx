@@ -27,7 +27,7 @@ function datas(periodo: string): [string, string] {
   return mes(hoje, 0)
 }
 
-const TIPOS = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'school', 'room_rental', 'other']
+const TIPOS = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other']
 
 export default function Dashboards() {
   const t = useTextosDados()

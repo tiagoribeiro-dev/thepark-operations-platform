@@ -12,7 +12,7 @@ import {
 } from '../Loja'
 
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
-const CATEGORIA_POR_TIPO: Record<string, string> = { kids_party: 'party', adult_party: 'party', teambuilding: 'teambuilding', school: 'school', room_rental: 'room', experience: 'experience' }
+const CATEGORIA_POR_TIPO: Record<string, string> = { kids_party: 'party', teambuilding: 'teambuilding', school: 'school', room_rental: 'room', experience: 'experience' }
 const FESTA = { semana: 'aniversarios-semana', fds: 'aniversarios-fim-de-semana' }
 const MENUS = ['menu-cake', 'menu-no-cake', 'menu-own']
 const PACKS = ['bebidas', 'bar-aberto']
@@ -65,7 +65,6 @@ function NovaReserva() {
   const [doDia, setDoDia] = useState<Ocupacao[] | null>(null)
   const [sinal, setSinal] = useState('') // % que paga agora; vazio = tudo
   const [mensagem, setMensagem] = useState('')
-  const [adulto, setAdulto] = useState(false)
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
@@ -98,7 +97,6 @@ function NovaReserva() {
       if (HORAS.includes(h)) marcarHora(h, e.bloqueio?.minutos || 0, e.bloqueio?.campos ?? [])
       if (e.bloqueio?.pessoas || e.pessoas) mudarPessoas(e.bloqueio?.pessoas || e.pessoas)
       if (CATEGORIA_POR_TIPO[e.tipoEvento]) setCategoria(CATEGORIA_POR_TIPO[e.tipoEvento])
-      setAdulto(e.tipoEvento === 'adult_party')
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead])
@@ -147,8 +145,7 @@ function NovaReserva() {
     setSugestoes([])
   }
 
-  const tipoBase = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
-  const tipo = tipoBase === 'kids_party' && (adulto || Number(idade) >= 18) ? 'adult_party' : tipoBase
+  const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
   const soSala = itens.some(x => x.produto.categoria === 'room') && !itens.some(x => ['experience', 'party', 'teambuilding', 'school'].includes(x.produto.categoria))
   const campos = !soSala && doDia ? verHora(doDia, hora, pessoas, duracao || undefined) : null
   const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00', duracao || undefined) : []
@@ -168,7 +165,7 @@ function NovaReserva() {
         nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(), notas: notas.trim(),
         tipoCliente: fiscal.nif.startsWith('5') ? 'B2B' : 'B2C', empresa: fiscal,
         codigoPromocional: carrinho.codigo?.codigo ?? '',
-        ...(tipoBase === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
+        ...(tipo === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
         itens: carrinho.paraGravar,
         ...(paga ? { pagamento: { partes: pag.pagamentos, fatura: pag.numero, faturar: pag.saiJa, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
@@ -328,7 +325,7 @@ function NovaReserva() {
                 ))}
               </div>
             )}
-            {tipoBase === 'kids_party' && (
+            {tipo === 'kids_party' && (
               <div className="grid grid-cols-3 gap-4">
                 <input value={aniversariante} onChange={e => setAniversariante(e.target.value)} placeholder={t.aniversariante} aria-label={t.aniversariante} maxLength={100} className={`${caixa} col-span-2`} />
                 <input value={idade} onChange={e => setIdade(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={3} placeholder={t.idade} aria-label={t.idade} className={caixa} />

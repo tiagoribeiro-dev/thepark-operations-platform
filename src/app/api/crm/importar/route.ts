@@ -74,7 +74,7 @@ const ESTADOS: Record<string, string> = {
 function tipoEvento(texto: string, padrao: string) {
   const t = so(texto)
   const festa = t.includes('anivers') || t.includes('birthday') || t.includes('party') || t.includes('festa')
-  if (festa) return t.includes('adult') ? 'adult_party' : 'kids_party'
+  if (festa) return 'kids_party'
   if (t.includes('team')) return 'teambuilding'
   if (t.includes('escola') || t.includes('school') || t.includes('atl') || t.includes('colegio')) return 'school'
   if (t.includes('sala') || t.includes('room') || t.includes('meeting')) return 'room_rental'

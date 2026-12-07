@@ -17,7 +17,7 @@ export function vendasPagas(eu: string, bookings: any[], mes: string, eBar: (pro
     const tipos = new Map<string, any[]>()
     for (const l of b.linhas) {
       if ((l.utilizador?.id || b.responsavel?.id) !== eu || l.precoCentimos === 0) continue
-      const tipo = b.tipo === 'sale' || eBar(l.produto) ? 'bar' : b.tipo === 'adult_party' ? 'kids_party' : b.tipo
+      const tipo = b.tipo === 'sale' || eBar(l.produto) ? 'bar' : b.tipo
       tipos.set(tipo, [...(tipos.get(tipo) ?? []), l])
     }
     const pagoEm: string = pagamentos.map((p: any) => diaLisboa(p.data)).sort().pop()

@@ -37,7 +37,7 @@ assert.deepStrictEqual([50000, 100000, -500].map(b => comissao(b, ec).valor), [1
 
 // Comissões: cada produto é de quem o vendeu, sem IVA, e só a parte paga no mês
 const reserva = {
-  _id: 1, numero: 'BKN-1', nomeCliente: 'Rui', tipo: 'adult_party', responsavel: { id: 'a' },
+  _id: 1, numero: 'BKN-1', nomeCliente: 'Rui', tipo: 'kids_party', responsavel: { id: 'a' },
   linhas: [{ quantidade: 10, precoCentimos: 2460, taxaIva: 23, nome: 'Festa' }, { quantidade: 2, precoCentimos: 1230, taxaIva: 23, nome: 'Fino', produto: 'fino', utilizador: { id: 'b' } }],
   pagamentos: [{ valorCentimos: 13530, data: '2026-12-05T10:00:00Z' }, { valorCentimos: 13530, data: '2027-01-05T10:00:00Z' }],
 }

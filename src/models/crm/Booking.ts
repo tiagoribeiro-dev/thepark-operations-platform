@@ -2,7 +2,7 @@ import { Schema, model, models } from 'mongoose'
 
 // Booking = reserva (como o Bnow__Booking__c do Salesforce/BookNow). Valores em cêntimos.
 export const ESTADOS_BOOKING = ['provisional', 'booked', 'completed', 'no_show', 'cancelled'] as const
-export const TIPOS_BOOKING = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'school', 'room_rental', 'other', 'sale'] as const // sale = venda ao balcão
+export const TIPOS_BOOKING = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other', 'sale'] as const // sale = venda ao balcão
 export const ORIGENS_BOOKING = ['website', 'phone', 'email', 'walk_in', 'enquiry', 'other'] as const
 export const METODOS_PAGAMENTO = ['cash', 'card', 'mbway', 'transfer', 'stripe', 'voucher', 'other'] as const
 

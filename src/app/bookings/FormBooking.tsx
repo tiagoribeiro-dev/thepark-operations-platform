@@ -20,7 +20,7 @@ export const bookingVazia = (): ValoresBooking => ({
 })
 
 const campo = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
-export const eFesta = (tipo: string) => tipo === 'kids_party' || tipo === 'adult_party'
+export const eFesta = (tipo: string) => tipo === 'kids_party'
 
 function Campo({ rotulo, children, largo }: { rotulo: string; children: React.ReactNode; largo?: boolean }) {
   return (

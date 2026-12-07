@@ -17,7 +17,7 @@ import { autores } from '@/lib/crm/autores'
 import { useTextosBooking, euros, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
 const ICONE: Record<string, typeof CakeIcon> = {
-  experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
+  experience: SparklesIcon, kids_party: CakeIcon, teambuilding: BriefcaseIcon,
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }
 

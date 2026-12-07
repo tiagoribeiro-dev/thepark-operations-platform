@@ -80,7 +80,7 @@ export const estaFaturada = (b: any) => b?.fatura?.estado === 'a_emitir' || fatu
 
 // Tipo da Booking -> eventType das reservas antigas (check-in, estatísticas, Criar Horários)
 const EVENTO: Record<string, string> = {
-  experience: 'experiencia', kids_party: 'birthday', adult_party: 'birthday',
+  experience: 'experiencia', kids_party: 'birthday',
   teambuilding: 'teambuilding', school: 'teambuilding', room_rental: 'teambuilding', other: 'teambuilding',
 }
 

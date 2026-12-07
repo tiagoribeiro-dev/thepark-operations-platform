@@ -6,7 +6,7 @@ import Reservation from '@/models/Reservation'
 export type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[]; bookNow?: string }
 
 // Alugueres de sala e vendas ao balcão não usam os campos
-const JOGAM = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'school']
+const JOGAM = ['experience', 'kids_party', 'teambuilding', 'school']
 // Tipos das reservas que vieram do BookNow, com os nomes dos nossos
 const TIPO_BOOKNOW: Record<string, string> = { birthday: 'kids_party', teambuilding: 'teambuilding', experiencia: 'experience', vrlocal: 'experience' }
 const HORA = /^\d{2}:\d{2}$/
