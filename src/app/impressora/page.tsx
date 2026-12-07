@@ -4,6 +4,7 @@ import { useSession } from 'next-auth/react'
 import { PrinterIcon } from '@heroicons/react/24/outline'
 import { eGestor } from '@/lib/permissoes'
 import { imprimir, useImpressora } from '@/app/components/Impressora'
+import { sair } from '@/app/components/SairParado'
 
 const TESTE = '<meta charset="utf-8"><div id="container-receipt" style="font-family:sans-serif;text-align:center"><h2>THE PARK</h2><p>Teste da impressora</p><p>ÁÉÍÓÚ ãõç 12,50 €</p><hr><p>Se lê isto, está tudo bem.</p></div>'
 
@@ -42,7 +43,7 @@ export default function PaginaImpressora() {
         ) : (
           <>
             <p className="text-gray-600">Um admin ou manager tem de a ligar uma vez neste computador.</p>
-            <a href="/?callbackUrl=/impressora" className={`block ${botao}`}>Entrar</a>
+            <button onClick={() => sair('/impressora')} className={botao}>Entrar com outra conta</button>
           </>
         ))}
         {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
