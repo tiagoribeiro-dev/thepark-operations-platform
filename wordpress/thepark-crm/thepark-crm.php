@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.5.0
+ * Version: 1.5.1
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -218,7 +218,8 @@ add_action('init', function () {
         return isset($_POST[$campo]) && is_string($_POST[$campo]) ? sanitize_text_field(wp_unslash($_POST[$campo])) : '';
     };
     if (in_array($ler('tp_time'), thepark_crm_horas_cheias($ler('tp_date'), (int) $ler('quantity'), sanitize_key($ler('tp_offer')), false), true)) {
-        wp_safe_redirect(add_query_arg('tp_cheia', '1', wp_get_referer() ?: home_url('/')));
+        // O formulário envia para a própria página, e aí o wp_get_referer() não devolve nada
+        wp_safe_redirect(add_query_arg('tp_cheia', '1', wp_get_raw_referer() ?: home_url('/')));
         exit;
     }
 }, 1);
