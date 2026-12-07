@@ -1,11 +1,21 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
-import { comissao, precoUnitario, repartirDesconto, totais } from '../src/lib/crm/precos'
+import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, totais } from '../src/lib/crm/precos'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
 assert.deepStrictEqual([1, 19, 20, 39, 40, 90].map(n => precoUnitario(tb, n)), [2250, 2250, 2000, 2000, 1800, 1800])
 assert.equal(precoUnitario({ precoCentimos: 500 }, 10), 500)
+
+// Desconto só de um produto: por cima do escalão e só entre as datas
+const dez = { ...tb, desconto: { valor: 10, emPercentagem: true, de: '2026-12-10', ate: '2026-12-12' } }
+assert.deepStrictEqual(['2026-12-09', '2026-12-10', '2026-12-12', '2026-12-13'].map(d => precoUnitario(dez, 1, d)), [2250, 2025, 2025, 2250])
+assert.deepStrictEqual([precoUnitario(dez, 40, '2026-12-11'), precoSemDesconto(dez, 40)], [1620, 1800])
+assert.equal(precoUnitario({ precoCentimos: 210, desconto: { valor: 15, emPercentagem: true } }, 1), 179) // 178,5 arredonda
+assert.equal(precoUnitario({ precoCentimos: 150, desconto: { valor: 200, emPercentagem: false, de: '', ate: '' } }, 3), 0) // nunca negativo
+assert.deepStrictEqual(['2026-12-09', '2026-12-13'].map(d => estadoDesconto(dez.desconto, d)), ['futuro', 'acabou'])
+const vale = (valor: number, emPercentagem: boolean, de = '', ate = '') => descontoValido({ valor, emPercentagem, de, ate }, 500)
+assert.deepStrictEqual([vale(100, true), vale(101, true), vale(500, false), vale(501, false), vale(0, true), vale(NaN, true), vale(5, true, '2026-12-12', '2026-12-10')], [true, false, true, false, false, false, false])
 
 // Desconto só nas experiências, não no menu
 assert.deepStrictEqual(repartirDesconto([{ valor: 20000, entra: true }, { valor: 6500, entra: false }], 10, true), [2000, 0])

@@ -14,6 +14,7 @@ const ProdutoSchema = new Schema(
     duracaoMinutos: { type: Number, min: 0, max: 1440, default: 0 },
     porPessoa: { type: Boolean, default: false }, // preço por pessoa (quantidade = nº de pessoas)
     escaloes: { type: [new Schema({ de: { type: Number, min: 2, max: 10000 }, precoCentimos: { type: Number, min: 0 } }, { _id: false })], default: undefined }, // preço a partir de X (ex. 20 pessoas)
+    desconto: { type: new Schema({ valor: Number, emPercentagem: Boolean, de: String, ate: String }, { _id: false }), default: undefined }, // só deste produto; contas em lib/crm/precos.ts
     stockMinimo: { type: Number, min: 0, max: 100_000, default: 10 }, // abaixo disto avisa para comprar
     ativo: { type: Boolean, default: true },
     subcategoria: { type: String, trim: true, maxlength: 80, default: '' }, // categoria no Cloudware (ex. Vinhos, Cerveja)

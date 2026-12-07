@@ -1,6 +1,14 @@
 import { CATEGORIAS_PRODUTO, TAXAS_IVA } from '@/models/crm/Produto'
+import { descontoValido, type Desconto } from './precos'
 
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const dia = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
+const lerDesconto = (d: any): Desconto => ({
+  valor: d.emPercentagem === true ? Math.round(Number(d.valor) * 100) / 100 : Math.round(Number(d.valor)),
+  emPercentagem: d.emPercentagem === true,
+  de: dia(d.de),
+  ate: dia(d.ate),
+})
 
 export function validarProduto(b: any) {
   const preco = Math.round(Number(b?.precoCentimos))
@@ -18,9 +26,10 @@ export function validarProduto(b: any) {
       .filter((e: any) => e.de >= 2 && e.de <= 10000 && e.precoCentimos >= 0)
       .sort((x: any, y: any) => x.de - y.de)
       .slice(0, 10),
+    desconto: b?.desconto ? lerDesconto(b.desconto) : null,
     stockMinimo: minimo >= 0 ? Math.min(minimo, 100_000) : 10,
     ativo: b?.ativo !== false,
     codigo: txt(b?.codigo, 50),
   }
-  return p.nome && p.precoCentimos >= 0 ? p : null
+  return p.nome && p.precoCentimos >= 0 && (!p.desconto || descontoValido(p.desconto, p.precoCentimos)) ? p : null
 }

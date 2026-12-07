@@ -1,13 +1,28 @@
 // Contas de preços, descontos e IVA. Tudo em cêntimos e com IVA incluído (serve no browser e no servidor).
 
 export type Escalao = { de: number; precoCentimos: number }
-type ComPreco = { precoCentimos: number; escaloes?: Escalao[] }
+export type Desconto = { valor: number; emPercentagem: boolean; de?: string; ate?: string } // valor em % ou em cêntimos; datas AAAA-MM-DD, vazias = sempre
+type ComPreco = { precoCentimos: number; escaloes?: Escalao[]; desconto?: Desconto | null }
 
-/** Preço de cada unidade: o do escalão mais alto que a quantidade atinge (ex. a partir de 20 pessoas). */
-export function precoUnitario(p: ComPreco, quantidade: number) {
+/** Preço normal de cada unidade: o do escalão mais alto que a quantidade atinge (ex. a partir de 20 pessoas). */
+export function precoSemDesconto(p: ComPreco, quantidade: number) {
   const serve = (p.escaloes ?? []).filter(e => quantidade >= e.de).sort((a, b) => b.de - a.de)[0]
   return serve ? serve.precoCentimos : p.precoCentimos
 }
+
+/** Preço a cobrar por cada unidade, já com o desconto que o produto tiver nesse dia (o da venda, não o do jogo). */
+export function precoUnitario(p: ComPreco, quantidade: number, dia?: string) {
+  const preco = precoSemDesconto(p, quantidade)
+  if (!p.desconto || estadoDesconto(p.desconto, dia) !== 'ativo') return preco
+  return Math.max(0, Math.round(p.desconto.emPercentagem ? (preco * (100 - p.desconto.valor)) / 100 : preco - p.desconto.valor))
+}
+
+export function estadoDesconto(d: Desconto, dia = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })) {
+  return d.de && dia < d.de ? 'futuro' : d.ate && dia > d.ate ? 'acabou' : 'ativo'
+}
+
+export const descontoValido = (d: Desconto, precoCentimos: number) =>
+  d.valor > 0 && d.valor <= (d.emPercentagem ? 100 : precoCentimos) && !(d.de && d.ate && d.ate < d.de)
 
 /** Reparte um desconto (em % ou cêntimos) pelas linhas que entram; a última leva o acerto dos cêntimos. */
 export function repartirDesconto(linhas: { valor: number; entra: boolean }[], desconto: number, emPercentagem: boolean): number[] {
