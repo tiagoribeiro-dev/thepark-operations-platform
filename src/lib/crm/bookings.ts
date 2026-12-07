@@ -3,6 +3,7 @@
 import mongoose from 'mongoose'
 import Reservation from '@/models/Reservation'
 import { lerCampos } from './campos'
+import { faturas } from './faturacao'
 import { ESTADOS_BOOKING, TIPOS_BOOKING, ORIGENS_BOOKING } from '@/models/crm/Booking'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -71,9 +72,11 @@ export type DadosBooking = NonNullable<ReturnType<typeof validarBooking>['dados'
 
 export { totais } from './precos'
 
-// Reserva que ainda se pode mexer: sem fatura a sério e sem nenhuma a ser emitida
-export const SEM_FATURA = { 'fatura.modo': { $ne: 'normal' }, 'fatura.estado': { $ne: 'a_emitir' } }
-export const estaFaturada = (b: any) => b?.fatura?.modo === 'normal' || b?.fatura?.estado === 'a_emitir'
+// Enquanto uma fatura está a ser emitida não se mexe na reserva. Depois só fica preso o que está nela (porFaturar).
+export const SEM_EMISSAO = { 'fatura.estado': { $ne: 'a_emitir' } }
+// Reserva que se pode apagar: sem nenhuma fatura a sério
+export const SEM_FATURA = { ...SEM_EMISSAO, 'fatura.modo': { $ne: 'normal' }, 'faturasAntigas.modo': { $ne: 'normal' } }
+export const estaFaturada = (b: any) => b?.fatura?.estado === 'a_emitir' || faturas(b).length > 0
 
 // Tipo da Booking -> eventType das reservas antigas (check-in, estatísticas, Criar Horários)
 const EVENTO: Record<string, string> = {

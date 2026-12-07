@@ -71,7 +71,7 @@ function NovaReserva() {
 
   const percentagem = Number(sinal.replace(',', '.'))
   const agora = sinal && percentagem > 0 && percentagem < 100 ? Math.round((total * percentagem) / 100) : total
-  const pag = usePagamento(carrinho.faturacao, agora !== total)
+  const pag = usePagamento(carrinho.faturacao, agora, agora !== total)
 
   // Conta empresarial: a fatura vai para a empresa; pessoal: para a própria pessoa (se já tiver NIF)
   const faturarA = (c: ClienteCRM) => {
@@ -170,7 +170,7 @@ function NovaReserva() {
         ...(tipoBase === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
         itens: carrinho.paraGravar,
-        ...(paga ? { pagamento: { valorCentimos: agora, metodo: pag.metodo, fatura: pag.numero, faturar: pag.saiJa, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
+        ...(paga ? { pagamento: { partes: pag.pagamentos, fatura: pag.numero, faturar: pag.saiJa, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error === 'falta_fatura' ? t.k_falta_fatura : t.erro)
@@ -352,7 +352,7 @@ function NovaReserva() {
         {passo === 2 && (
           <section className={`${cartao} space-y-5`}>
             <h2 className="text-xl font-bold text-gray-900">{t.n_pagamento}</h2>
-            <Pagamento p={pag} valor={agora} extras={[['', t.w_ainda_nao]]} />
+            <Pagamento p={pag} extras={[['', t.w_ainda_nao]]} />
             {paga && (
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-gray-700">{t.k_quanto}</p>
@@ -391,7 +391,7 @@ function NovaReserva() {
 
       {aConfirmar && (
         <Confirmar
-          texto={`${nome} · ${dataPT(data)} ${hora}. ${paga ? t.k_conf_pago.replace('{v}', euros(agora)).replace('{m}', t.metodos[pag.metodo]) : total > 0 ? t.k_conf_sem.replace('{v}', euros(total)) : ''}`}
+          texto={`${nome} · ${dataPT(data)} ${hora}. ${paga ? t.k_conf_pago.replace('{v}', euros(agora)).replace('{m}', pag.resumo) : total > 0 ? t.k_conf_sem.replace('{v}', euros(total)) : ''}`}
           aoNao={() => setAConfirmar(false)}
           aoSim={criar}
         />

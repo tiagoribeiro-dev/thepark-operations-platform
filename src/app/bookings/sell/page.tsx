@@ -13,7 +13,7 @@ export default function Venda() {
   const t = useTextosBooking()
   const carrinho = useCarrinho()
   const { itens, total, faturacao } = carrinho
-  const pag = usePagamento(faturacao)
+  const pag = usePagamento(faturacao, total)
   const [fiscal, setFiscal] = useState(FISCAL_VAZIO)
   const [reservas, setReservas] = useState<{ _id: string; hora: string; nomeCliente: string; estado: string }[]>([])
   const [reservaId, setReservaId] = useState('')
@@ -53,7 +53,7 @@ export default function Venda() {
         setFeita({ titulo: t.k_auto_ok, total: null, nota: quem?.name ?? '' })
       } else {
         const r = await postJSON('/api/crm/vendas', {
-          itens: carrinho.paraGravar, metodo: real ? pag.metodo : '', fatura: pag.numero, faturar: pag.saiJa && !reservaId, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
+          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], fatura: pag.numero, faturar: pag.saiJa && !reservaId, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
         })
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : v.error === 'falta_fatura' ? t.k_falta_fatura : '')
@@ -110,7 +110,7 @@ export default function Venda() {
         )}
         <div className="space-y-2">
           <p className="text-sm font-semibold text-gray-700">{t.v_pagamento}</p>
-          <Pagamento p={pag} valor={total} extras={reservaId ? [['depois', t.k_pagam_depois]] : [['auto', t.k_auto]]} />
+          <Pagamento p={pag} extras={reservaId ? [['depois', t.k_pagam_depois]] : [['auto', t.k_auto]]} />
           {auto && (
             <select value={quemId} onChange={e => setQuemId(e.target.value)} aria-label={t.k_auto_quem} className={caixa}>
               <option value="">{t.k_auto_quem}</option>
@@ -132,7 +132,7 @@ export default function Venda() {
       </aside>
       {aConfirmar && (
         <Confirmar
-          texto={auto ? t.k_conf_auto.replace('{n}', quem?.name ?? '') : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', t.metodos[pag.metodo])}
+          texto={auto ? t.k_conf_auto.replace('{n}', quem?.name ?? '') : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}
           aoNao={() => setAConfirmar(false)}
           aoSim={finalizar}
         />

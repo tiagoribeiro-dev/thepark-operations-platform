@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, paraCentimos } from './textos'
-import { precoSemDesconto, precoUnitario, repartirDesconto, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
+import { precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
 export type Produto = {
   _id: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number; porPessoa: boolean; duracaoMinutos: number
-  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; desconto?: Desconto | null; stockMinimo?: number
+  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; desconto?: Desconto | null; stockMinimo?: number; vendas?: number
 }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 type Codigo = { codigo: string; emPercentagem: boolean; valor: number; categorias: string[] }
@@ -123,14 +123,14 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
   )
 }
 
-/** Categorias + pesquisa + cartões. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida. */
+/** Pesquisa + categorias + cartões. Sem categoria inicial começa pelos mais usados. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida. */
 export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, so, depois }: {
   carrinho: Carrinho; permitidas: string[]; aoCategoria?: (c: string) => void; inicial?: string; so?: (p: Produto) => boolean; depois?: (categoria: string) => ReactNode
 }) {
   const t = useTextosBooking()
   const { produtos } = carrinho
   const [busca, setBusca] = useState('')
-  const [categoria, setCategoria] = useState(inicial || permitidas[0])
+  const [escolhida, setCategoria] = useState(inicial ?? '')
   const [subcategoria, setSubcategoria] = useState('') // ex. Vinhos, Cerveja; vazio = todas
   useEffect(() => { if (inicial) setCategoria(inicial) }, [inicial])
 
@@ -146,10 +146,14 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
     }
     return permitidas.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
   }, [produtos, busca, permitidas, so, t])
-  const categorias = permitidas.filter(c => produtos?.some(p => p.categoria === c))
+  // Os que mais se venderam nos últimos meses, para não ser preciso andar à procura
+  const maisUsados = inicial ? [] : (produtos ?? []).filter(p => p.vendas && permitidas.includes(p.categoria) && (!so || so(p))).sort((a, b) => b.vendas! - a.vendas!).slice(0, 12)
+  const categorias = [...(maisUsados.length >= 4 ? ['mais'] : []), ...permitidas.filter(c => produtos?.some(p => p.categoria === c))]
+  const categoria = escolhida || categorias[0]
   // Com pesquisa mostra tudo o que encontrar; sem pesquisa só a categoria escolhida
   const aMostrar = busca.trim()
     ? porCategoria
+    : categoria === 'mais' ? [['mais', maisUsados] as const]
     : porCategoria.filter(([c]) => c === categoria).map(([c, l]) => [c, l.filter(p => !subcategoria || p.subcategoria === subcategoria)] as const)
   const subcategorias = Array.from(new Set((produtos ?? []).filter(p => p.categoria === categoria && p.subcategoria).map(p => p.subcategoria!))).sort((a, b) => a.localeCompare(b, 'pt'))
 
@@ -166,6 +170,17 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
   return (
     <div className="space-y-4">
       <div className="space-y-2">
+        <label className="relative block">
+          <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={busca}
+            onChange={e => setBusca(e.target.value)}
+            placeholder={t.w_procurar}
+            aria-label={t.w_procurar}
+            className="w-full pl-12 pr-4 py-2.5 text-base rounded-2xl border border-gray-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-park-500"
+          />
+        </label>
         {categorias.length > 0 && (
           <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-2">
             {categorias.map(c => {
@@ -180,7 +195,7 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
                     ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
                   }`}
                 >
-                  {t.categorias[c]}
+                  {c === 'mais' ? t.mais_usados : t.categorias[c]}
                 </button>
               )
             })}
@@ -201,17 +216,6 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
             ))}
           </div>
         )}
-        <label className="relative block">
-          <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
-          <input
-            type="search"
-            value={busca}
-            onChange={e => setBusca(e.target.value)}
-            placeholder={t.w_procurar}
-            aria-label={t.w_procurar}
-            className="w-full pl-12 pr-4 py-2.5 text-base rounded-2xl border border-gray-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-park-500"
-          />
-        </label>
       </div>
       {produtos.length === 0 ? (
         <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
@@ -333,10 +337,21 @@ export function ResumoCarrinho({ carrinho }: { carrinho: Carrinho }) {
   )
 }
 
-/** Como pagou, troco e fatura. Sem método ('') quer dizer que ainda não pagou. */
-export function usePagamento(faturacao: Faturacao, parcial = false) {
+/** Parte de um pagamento (ex. 20 € em cartão e o resto em dinheiro); valor vazio = o resto */
+export type Parte = { metodo: string; valor: string }
+export const valorDasPartes = (partes: Parte[], total: number) => repartirPagamento(partes.map(p => (p.valor.trim() ? paraCentimos(p.valor) : null)), total)
+
+/** Como pagou (num ou em vários métodos), troco e fatura. Sem método ('') quer dizer que ainda não pagou. */
+export function usePagamento(faturacao: Faturacao, total: number, parcial = false) {
   const t = useTextosBooking()
-  const [metodo, setMetodo] = useState('')
+  const [partes, mudarPartes] = useState<Parte[]>([{ metodo: '', valor: '' }])
+  const setPartes = (l: Parte[]) => mudarPartes(l.length === 1 ? [{ ...l[0], valor: '' }] : l) // um método só paga tudo
+  const setMetodo = (metodo: string) => setPartes([{ metodo, valor: '' }])
+  const metodo = partes[0].metodo
+  const valores = valorDasPartes(partes, total)
+  const bate = valores.every(v => v > 0) && valores.reduce((s, v) => s + v, 0) === total
+  const pagamentos = partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: valores[i] }))
+  const resumo = partes.length === 1 ? t.metodos[metodo] : pagamentos.map(p => `${t.metodos[p.metodo]} ${euros(p.valorCentimos)}`).join(' + ')
   const [recebido, setRecebido] = useState('')
   const [numero, setNumero] = useState('')
   const [querFatura, setQuerFatura] = useState(true)
@@ -344,34 +359,63 @@ export function usePagamento(faturacao: Faturacao, parcial = false) {
   // A fatura a sério sai daqui; senão é preciso escrever o número da que se fez no Cloudware
   const saiJa = podeFaturar && querFatura && faturacao?.modo === 'normal'
   const precisaNumero = !!metodo && !saiJa
-  const falta = precisaNumero && !numero.trim() ? t.k_falta_fatura : ''
+  const falta = partes.length > 1 && !bate ? t.k_partes_mal.replace('{v}', euros(total)) : precisaNumero && !numero.trim() ? t.k_falta_fatura : ''
   const limpar = () => { setMetodo(''); setRecebido(''); setNumero('') }
-  return { faturacao, metodo, setMetodo, recebido, setRecebido, numero, setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
+  return { faturacao, total, partes, setPartes, pagamentos, resumo, metodo, setMetodo, recebido, setRecebido, numero, setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
 }
 export type Pagar = ReturnType<typeof usePagamento>
 
 export const METODOS = ['cash', 'card', 'mbway', 'transfer']
 
+/** As partes de um pagamento, uma por método, e o botão para juntar mais um */
+export function Partes({ partes, aoMudar, total, metodos = METODOS }: { partes: Parte[]; aoMudar: (l: Parte[]) => void; total: number; metodos?: string[] }) {
+  const t = useTextosBooking()
+  const valores = valorDasPartes(partes, total)
+  const mudar = (i: number, x: Partial<Parte>) => aoMudar(partes.map((p, j) => (j === i ? { ...p, ...x } : p)))
+  const juntar = () => aoMudar([...partes, { metodo: metodos.find(m => !partes.some(p => p.metodo === m)) ?? metodos[0], valor: '' }])
+  const campo = 'min-w-0 px-3 py-2 border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
+  return (
+    <div className="space-y-2">
+      {partes.map((p, i) => (
+        <div key={i} className="flex items-center gap-2">
+          <select value={p.metodo} onChange={e => mudar(i, { metodo: e.target.value })} aria-label={t.metodo} className={`${campo} flex-1`}>
+            {metodos.map(m => <option key={m} value={m}>{t.metodos[m]}</option>)}
+          </select>
+          <input value={p.valor} onChange={e => mudar(i, { valor: e.target.value.replace(/[^\d.,]/g, '') })} inputMode="decimal" placeholder={((valores[i] || 0) / 100).toFixed(2).replace('.', ',')} aria-label={t.valor} className={`${campo} w-28 text-right font-semibold`} />
+          <span className="text-gray-500">€</span>
+          {partes.length > 1 && <button type="button" onClick={() => aoMudar(partes.filter((_, j) => j !== i))} aria-label={`${t.tirar} ${t.metodos[p.metodo]}`} className="text-gray-400 hover:text-red-600"><XMarkIcon className="h-5 w-5" /></button>}
+        </div>
+      ))}
+      <MaisUmMetodo aoClicar={juntar} />
+    </div>
+  )
+}
+const MaisUmMetodo = ({ aoClicar }: { aoClicar: () => void }) => {
+  const t = useTextosBooking()
+  return <button type="button" onClick={aoClicar} className="flex items-center gap-1.5 text-sm font-semibold text-park-700 hover:text-park-900"><PlusIcon className="h-4 w-4" />{t.k_outro_metodo}</button>
+}
+
 /** extras: outras opções além dos métodos, ex. [['', 'Ainda não']] */
-export function Pagamento({ p, valor, extras = [] }: { p: Pagar; valor: number; extras?: [string, string][] }) {
+export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, string][] }) {
   const t = useTextosBooking()
   const real = METODOS.includes(p.metodo)
-  const recebido = paraCentimos(p.recebido)
-  const troco = recebido - valor
+  const dinheiro = p.pagamentos.find(x => x.metodo === 'cash')?.valorCentimos ?? 0
+  const troco = paraCentimos(p.recebido) - dinheiro
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-2">
+      {p.partes.length > 1 ? <Partes partes={p.partes} aoMudar={p.setPartes} total={p.total} /> : <div className="grid grid-cols-2 gap-2">
         {[...METODOS.map(m => [m, t.metodos[m]]), ...extras].map(([m, n]) => (
           <button key={m || 'nao'} type="button" onClick={() => p.setMetodo(m)} aria-pressed={p.metodo === m} className={`min-h-[3.25rem] px-2 rounded-xl border-2 font-semibold ${p.metodo === m ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}>
             {n}
           </button>
         ))}
-      </div>
-      {p.metodo === 'cash' && (
+      </div>}
+      {real && p.partes.length === 1 && <MaisUmMetodo aoClicar={() => p.setPartes([...p.partes, { metodo: p.metodo === 'cash' ? 'card' : 'cash', valor: '' }])} />}
+      {dinheiro > 0 && (
         <div className="rounded-xl bg-gray-50 p-3 space-y-2">
           <label className="flex items-center justify-between gap-3 text-sm text-gray-700">
             {t.k_recebido}
-            <input value={p.recebido} onChange={e => p.setRecebido(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder={(valor / 100).toFixed(2).replace('.', ',')} className="w-32 px-3 py-2 text-right text-lg font-semibold border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />
+            <input value={p.recebido} onChange={e => p.setRecebido(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder={(dinheiro / 100).toFixed(2).replace('.', ',')} className="w-32 px-3 py-2 text-right text-lg font-semibold border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />
           </label>
           {Number.isFinite(troco) && (
             <p className={`flex items-baseline justify-between ${troco < 0 ? 'text-red-700' : 'text-park-800'}`}>

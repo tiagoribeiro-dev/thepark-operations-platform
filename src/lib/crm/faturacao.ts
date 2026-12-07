@@ -47,11 +47,31 @@ export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pd
 // As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras
 const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${numero}` : numero)
 
-/** Fatura já emitida para esta reserva (para nunca emitir duas vezes). */
+/** Fatura já emitida com esta referência (para nunca emitir duas vezes). */
 export async function procurarFatura(numero: string) {
   const ref = referencia(numero, modo())
   const lista = await pos<Documento[]>(`documents/?mode=${modo()}&type=FR&external_reference=${encodeURIComponent(ref)}`)
   return lista?.find(d => d.external_reference === ref && d.status !== 'A')
+}
+
+/** Faturas já emitidas desta reserva. As de teste só contam enquanto se está em modo de testes. */
+export const faturas = (b: any, m = modo()): any[] => [...(b.faturasAntigas ?? []), b.fatura].filter(f => f?.estado === 'emitida' && (f.modo === 'normal' || f.modo === m))
+
+/** A reserva só com o que ainda não está em nenhuma fatura (ex. as pessoas que se juntaram depois de faturar). */
+export function porFaturar(b: any, m = modo()): { linhas: any[]; pagamentos: any[]; [k: string]: any } {
+  const ja = faturas(b, m)
+  const resto = (k: 'linhas' | 'pagamentos'): any[] => {
+    const ids = new Set(ja.flatMap(f => f[k] ?? []).map(String))
+    return (b[k] ?? []).filter((x: any) => !ids.has(String(x._id)))
+  }
+  // o desconto geral da reserva foi todo na primeira
+  return { ...b, linhas: resto('linhas'), pagamentos: resto('pagamentos'), descontoCentimos: ja.length ? 0 : b.descontoCentimos }
+}
+
+/** Referência da próxima fatura: BKN-1 e, se já houve outras, BKN-1-2, BKN-1-3... */
+export function refFatura(b: any, m: string): string {
+  const n = (b.faturasAntigas ?? []).filter((f: any) => f.modo === m).length
+  return n ? `${b.numero}-${n + 1}` : b.numero
 }
 
 export async function emitir(corpo: object) {
@@ -132,6 +152,9 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
   if (t.emFalta !== 0) return { erro: t.emFalta > 0 ? `Ainda faltam pagar ${eur(t.emFalta)} €.` : `Está pago a mais: ${eur(-t.emFalta)} €.` }
+  // Os pagamentos com nº já têm a fatura feita à mão no Cloudware: não se fatura duas vezes (nas de teste não faz mal)
+  const aMao = Array.from(new Set(b.pagamentos.map((p: any) => p.fatura).filter(Boolean)))
+  if (m === 'normal' && aMao.length) return { erro: `Já há fatura feita à mão (${aMao.join(', ')}). Faça o resto também no Cloudware.` }
   const pais = b.empresa?.pais || 'PT'
   if (nif && pais === 'PT' && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
   if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }

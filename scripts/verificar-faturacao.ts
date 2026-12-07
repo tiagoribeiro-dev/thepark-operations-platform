@@ -1,6 +1,6 @@
 // Verificação da fatura: npx tsx scripts/verificar-faturacao.ts (não liga à internet)
 import assert from 'node:assert'
-import { nifValido, prepararFatura } from '../src/lib/crm/faturacao'
+import { faturas, nifValido, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
   booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
@@ -21,4 +21,22 @@ assert.match(erro({ nif: '123' }), /NIF/)
 assert.match(erro({ produtos: [{ ...base.produtos[0], tax_id: 'INT' }] }), /IVA/)
 assert.match(erro({ booking: { ...base.booking, pagamentos: [] } }), /faltam/)
 assert.match(erro({ booking: { ...base.booking, pagamentos: [{ metodo: 'voucher', valorCentimos: 4000 }] } }), /voucher/)
+assert.match(erro({ modo: 'normal', booking: { ...base.booking, pagamentos: [{ metodo: 'card', valorCentimos: 4000, fatura: 'FR 1/2' }] } }), /FR 1\/2/)
+// Segunda fatura: só as pessoas que se juntaram depois
+const dupla: any = {
+  numero: 'BKN-2', estado: 'booked', descontoCentimos: 500,
+  linhas: [{ ...base.booking.linhas[0] }, { _id: 'b', nome: 'VR', quantidade: 1, precoCentimos: 2250, taxaIva: 23 }],
+  pagamentos: [{ _id: 'p1', metodo: 'card', valorCentimos: 4000 }, { _id: 'p2', metodo: 'cash', valorCentimos: 1250 }, { _id: 'p3', metodo: 'card', valorCentimos: 1000 }],
+  fatura: { estado: 'a_emitir', modo: 'normal' },
+  faturasAntigas: [{ estado: 'emitida', modo: 'normal', id: 1, linhas: ['a'], pagamentos: ['p1'] }],
+}
+const resto = porFaturar(dupla, 'normal')
+assert(refFatura(dupla, 'normal') === 'BKN-2-2' && refFatura({ numero: 'BKN-3' }, 'normal') === 'BKN-3')
+const seg: any = prepararFatura({ ...base, booking: { ...resto, numero: 'BKN-2-2' }, ligacoes: { a: 7, b: 7 }, modo: 'normal' })
+assert.deepStrictEqual(seg.corpo.items, [{ id: 7, qty: 1, gross_price: '22.50' }])
+assert.deepStrictEqual(seg.corpo.payments, [{ id: '2', amount: '12.50' }, { id: '1', amount: '10.00' }])
+assert(seg.corpo.external_reference === 'BKN-2-2' && !seg.corpo.discount_amount)
+// Uma fatura de teste não conta como faturado quando se passar a emitir a sério
+const soTeste = { ...dupla, fatura: undefined, faturasAntigas: [{ ...dupla.faturasAntigas[0], modo: 'tests' }] }
+assert(faturas(soTeste, 'normal').length === 0 && porFaturar(soTeste, 'normal').linhas.length === 2 && porFaturar(soTeste, 'tests').linhas.length === 1)
 console.log('ok')

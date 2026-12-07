@@ -1,6 +1,7 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
-import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, totais } from '../src/lib/crm/precos'
+import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
+import { mudarParticipantes } from '../src/lib/crm/participantes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
@@ -32,6 +33,30 @@ assert.equal(totais({}).bruto, 0)
 
 const ec = [{ de: 0, percentagem: 2 }, { de: 100000, percentagem: 3.5 }]
 assert.deepStrictEqual([50000, 100000, -500].map(b => comissao(b, ec).valor), [1000, 3500, 0])
+
+// Pagar com vários métodos: o que não se escreve é o resto
+assert.deepStrictEqual(repartirPagamento([null], 5000), [5000])
+assert.deepStrictEqual(repartirPagamento([2000, null], 5000), [2000, 3000])
+assert.deepStrictEqual(repartirPagamento([null, 1000, null], 5000), [0, 1000, 4000])
+assert.deepStrictEqual(repartirPagamento([6000, null], 5000), [6000, 0])
+assert.deepStrictEqual(repartirPagamento([2000, 3000], 5000), [2000, 3000])
+
+// Mais ou menos participantes
+const prod = [{ _id: 'tb', ...tb }, { _id: 'bar', precoCentimos: 500 }]
+const l = (produto: string, quantidade: number, precoCentimos: number, descontoCentimos = 0) => ({ _id: `${produto}${quantidade}`, produto, nome: produto, quantidade, precoCentimos, descontoCentimos })
+const ver = (linhas: any[], de: number, para: number, presa = (_: any) => false, aParte = false) => {
+  const r = mudarParticipantes(linhas, de, para, prod, presa, aParte)
+  return [r.linhas.map(x => [x.produto, x.quantidade, x.precoCentimos, x.descontoCentimos]), r.sobram]
+}
+assert.deepStrictEqual(ver([l('tb', 10, 2250), l('bar', 10, 500, 1000), l('cafe', 3, 100)], 10, 12), [[['tb', 12, 2250, 0], ['bar', 12, 500, 1200], ['cafe', 3, 100, 0]], 0])
+assert.deepStrictEqual(ver([l('tb', 18, 2250)], 18, 20), [[['tb', 20, 2000, 0]], 0]) // passa ao escalão dos 20
+assert.deepStrictEqual(ver([l('tb', 18, 1990)], 18, 20), [[['tb', 20, 1990, 0]], 0]) // preço combinado à mão
+assert.deepStrictEqual(ver([l('tb', 5, 2250)], 10, 12), [[['tb', 5, 2250, 0]], 0]) // não era para o grupo todo
+assert.deepStrictEqual(ver([l('tb', 10, 2250)], 10, 12, () => false, true), [[['tb', 10, 2250, 0], ['tb', 2, 2250, 0]], 0]) // já pago: as 2 novas à parte
+assert.deepStrictEqual(ver([l('tb', 10, 2250)], 10, 12, () => true), [[['tb', 10, 2250, 0], ['tb', 2, 2250, 0]], 0]) // já faturado
+assert.deepStrictEqual(ver([l('tb', 10, 2250), l('tb', 2, 2250)], 12, 9, x => x._id === 'tb10'), [[['tb', 10, 2250, 0]], 1]) // a menos do que o faturado
+assert.deepStrictEqual(ver([l('tb', 10, 2250), l('tb', 2, 2250)], 12, 13), [[['tb', 10, 2250, 0], ['tb', 3, 2250, 0]], 0])
+assert(!('_id' in mudarParticipantes([l('tb', 10, 2250)], 10, 12, prod, () => true, false).linhas[1])) // a linha nova leva outro id
 
 assert.equal(feriado('2026-12-08'), 'Imaculada Conceição')
 assert.equal(feriado('2026-04-03'), 'Sexta-feira Santa')

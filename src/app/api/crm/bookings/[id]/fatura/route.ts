@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, ErroPos } from '@/lib/crm/faturacao'
+import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -20,7 +20,7 @@ async function ligacoesGuardadas(b: any): Promise<Record<string, number>> {
   return Object.fromEntries(b.linhas.flatMap((l: any) => (mapa.has(String(l.produto)) ? [[String(l._id), mapa.get(String(l.produto))!]] : [])))
 }
 
-// GET -> o que é preciso para faturar; GET ?pdf=1 -> PDF da fatura emitida
+// GET -> o que é preciso para faturar; GET ?pdf=<id> -> PDF dessa fatura
 export async function GET(req: Request, { params }: Ctx) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -30,9 +30,11 @@ export async function GET(req: Request, { params }: Ctx) {
     await ligarBD()
     const b: any = await Booking.findById(params.id).lean()
     if (!b) return falha('nao_encontrado', 404)
-    if (new URL(req.url).searchParams.get('pdf')) {
-      if (b.fatura?.estado !== 'emitida') return falha('nao_encontrado', 404)
-      const r = await pdfDocumento(b.fatura.id, b.fatura.modo)
+    const pdf = new URL(req.url).searchParams.get('pdf')
+    if (pdf) {
+      const f = faturas(b, 'tests').find(x => String(x.id) === pdf)
+      if (!f) return falha('nao_encontrado', 404)
+      const r = await pdfDocumento(f.id, f.modo)
       if (!r.ok || !r.headers.get('content-type')?.includes('pdf')) return falha('O Cloudware não devolveu o PDF.', 502)
       return new NextResponse(r.body, { headers: { 'Content-Type': 'application/pdf', 'Cache-Control': 'private, no-store' } })
     }
@@ -49,7 +51,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { nif, nome, ligacoes } -> emite a fatura-recibo
+// POST { nif, nome, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -61,7 +63,8 @@ export async function POST(req: Request, { params }: Ctx) {
   const m = modo()
   let preso = false
   let podeTerEmitido = false
-  const soltar = () => Booking.updateOne({ _id: params.id, 'fatura.estado': 'a_emitir' }, { $unset: { fatura: 1 } })
+  let anterior: any = null // a fatura que já lá estava
+  const soltar = () => Booking.updateOne({ _id: params.id, 'fatura.estado': 'a_emitir' }, anterior ? { $set: { fatura: anterior }, $pull: { faturasAntigas: { id: anterior.id } } } : { $unset: { fatura: 1 } })
 
   try {
     await ligarBD()
@@ -69,21 +72,23 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!caixa) return falha('Falta criar no Cloudware uma caixa do tipo API.', 409)
 
     // Marca primeiro: dois cliques ao mesmo tempo não emitem duas faturas. A partir daqui a reserva não muda.
+    const antes: any = await Booking.findById(params.id).select('fatura').lean()
+    if (antes?.fatura?.estado === 'emitida') anterior = antes.fatura
     const b: any = await Booking.findOneAndUpdate(
       {
         _id: params.id,
-        $or: [
-          { fatura: { $exists: false } },
-          { 'fatura.estado': 'emitida', 'fatura.modo': 'tests' },
-          { 'fatura.estado': 'a_emitir', 'fatura.data': { $lt: new Date(Date.now() - 2 * 60_000) } },
-        ],
+        ...(anterior
+          ? { 'fatura.estado': 'emitida', 'fatura.id': anterior.id }
+          : { $or: [{ fatura: { $exists: false } }, { 'fatura.estado': 'a_emitir', 'fatura.data': { $lt: new Date(Date.now() - 2 * 60_000) } }] }),
       },
-      { $set: { fatura: { estado: 'a_emitir', modo: m, data: new Date() } } },
+      { $set: { fatura: { estado: 'a_emitir', modo: m, data: new Date() } }, ...(anterior ? { $push: { faturasAntigas: anterior } } : {}) },
       { new: true },
     ).lean()
-    if (!b) return falha('Esta reserva já tem fatura, ou está a ser faturada agora. Se a última tentativa falhou, espere 2 minutos.', 409)
+    if (!b) return falha('Esta reserva está a ser faturada agora. Se a última tentativa falhou, espere 2 minutos.', 409)
     preso = true
 
+    // Só o que ainda não está noutra fatura
+    const resto = { ...porFaturar(b, m), numero: refFatura(b, m) }
     const ligacoes = await ligacoesGuardadas(b)
     const novas: { produto: unknown; posId: number }[] = []
     for (const l of b.linhas) {
@@ -94,9 +99,9 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     // Se uma tentativa anterior ficou a meio, a fatura pode já existir lá (as de teste podem repetir-se)
-    let doc = await procurarFatura(b.numero)
+    let doc = await procurarFatura(resto.numero)
     if (!doc) {
-      const r = prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa: caixa.id, nif, nome, modo: m })
+      const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif, nome, modo: m })
       if ('erro' in r) {
         await soltar()
         return falha(r.erro, 400)
@@ -106,7 +111,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     const totalCentimos = Math.round(Number(doc.amount_gross) * 100)
-    await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: quem(sessao) } } })
+    await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: quem(sessao), linhas: resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(p => p._id) } } })
     await Promise.all(novas.map(n => Produto.updateOne({ _id: n.produto }, { $set: { posId: n.posId } })))
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
     return NextResponse.json({ ok: true, numero: doc.number }, { status: 201 })

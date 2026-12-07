@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
@@ -7,14 +8,25 @@ import { temChave, criarProdutoPos, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 
-// GET -> produtos (?ativos=1 só os ativos)
+// GET -> produtos (?ativos=1 só os ativos, com as vezes que se venderam nos últimos 3 meses)
 export async function GET(req: Request) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   try {
     await ligarBD()
-    const filtro = new URL(req.url).searchParams.get('ativos') === '1' ? { ativo: true } : {}
-    return NextResponse.json(await Produto.find(filtro).sort({ categoria: 1, nome: 1 }).lean())
+    const ativos = new URL(req.url).searchParams.get('ativos') === '1'
+    const [produtos, vezes] = await Promise.all([
+      Produto.find(ativos ? { ativo: true } : {}).sort({ categoria: 1, nome: 1 }).lean<any[]>(),
+      ativos
+        ? Booking.aggregate<{ _id: unknown; n: number }>([
+            { $match: { createdAt: { $gte: new Date(Date.now() - 90 * 86_400_000) }, estado: { $ne: 'cancelled' } } },
+            { $unwind: '$linhas' },
+            { $group: { _id: '$linhas.produto', n: { $sum: 1 } } },
+          ])
+        : [],
+    ])
+    const n = new Map(vezes.map(v => [String(v._id), v.n]))
+    return NextResponse.json(ativos ? produtos.map(p => ({ ...p, vendas: n.get(String(p._id)) ?? 0 })) : produtos)
   } catch (e) {
     console.error('Erro ao listar produtos:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })

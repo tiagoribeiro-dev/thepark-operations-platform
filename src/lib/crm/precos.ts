@@ -39,6 +39,13 @@ export function repartirDesconto(linhas: { valor: number; entra: boolean }[], de
   })
 }
 
+/** Pagamento em vários métodos: cada parte em cêntimos; as vazias (null) são o resto, que fica na última delas. */
+export function repartirPagamento(partes: (number | null)[], total: number): number[] {
+  const resto = total - partes.reduce<number>((s, v) => s + (v ?? 0), 0)
+  const ultima = partes.lastIndexOf(null)
+  return partes.map((v, i) => v ?? (i === ultima ? Math.max(0, resto) : 0))
+}
+
 /** Comissão do mês: a percentagem do escalão mais alto que a base (sem IVA) atinge conta para a base toda. */
 export function comissao(base: number, escaloes: { de: number; percentagem: number }[]) {
   const percentagem = escaloes.filter(e => base >= e.de).sort((a, b) => b.de - a.de)[0]?.percentagem ?? 0

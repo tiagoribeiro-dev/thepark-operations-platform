@@ -8,7 +8,7 @@ import { escaparRegex } from '@/lib/crm/clientes'
 import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
 import { autores } from '@/lib/crm/autores'
 import { ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
-import { linhasDosItens, lerPagamento } from '@/lib/crm/linhas'
+import { linhasDosItens, lerPagamentos } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
@@ -115,8 +115,8 @@ export async function POST(req: Request) {
     const d = v.dados
 
     const linhas = corpo.itens ? await linhasDosItens(corpo.itens, autor, d.hora) : []
-    const p = corpo.pagamento ? lerPagamento(corpo.pagamento, autor) : null
-    if (!linhas || (p && !p.pagamento)) return NextResponse.json({ error: p?.erro ?? 'invalido' }, { status: 400 })
+    const p = corpo.pagamento ? lerPagamentos(corpo.pagamento, autor) : null
+    if (!linhas || (p && !p.pagamentos)) return NextResponse.json({ error: p?.erro ?? 'invalido' }, { status: 400 })
 
     const [nome, ...resto] = d.nomeCliente.split(/\s+/)
     const cliente = enquiry?.cliente ?? (await ligarCliente(
@@ -131,7 +131,7 @@ export async function POST(req: Request) {
       cliente,
       enquiry: enquiry?._id,
       linhas,
-      pagamentos: p ? [p.pagamento] : [],
+      pagamentos: p?.pagamentos ?? [],
       responsavel: autor,
       criadoPor: autor,
     })

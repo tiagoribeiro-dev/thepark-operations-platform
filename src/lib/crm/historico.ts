@@ -6,7 +6,9 @@ type Utilizador = { id: string; nome: string }
 export const quem = (sessao: Session | null | undefined): Utilizador =>
   sessao ? { id: String(sessao.user.id ?? ''), nome: sessao.user.name ?? '' } : { id: '', nome: 'Sistema' }
 
-const igual = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+// Campo por preencher = false, '' ou lista vazia, para o histórico não mostrar o que não mudou
+const semVazios = (v: unknown) => (Array.isArray(v) && !v.length) || v === false || v === '' ? null : v ?? null
+const igual = (a: unknown, b: unknown) => JSON.stringify(semVazios(a)) === JSON.stringify(semVazios(b))
 
 /** Campos (com pontos para sub-objetos) que mudaram entre dois objetos simples. */
 export function diferencas(antes: Record<string, any>, depois: Record<string, any>, prefixo = '') {

@@ -34,11 +34,20 @@ export async function linhasDosItens(itens: any, autor: Autor, hora: unknown = '
 const SEM_NUMERO = ['stripe', 'voucher']
 
 /** Pagamento (negativo = reembolso). Para ficar pago é preciso o nº da fatura, a não ser que ela saia já daqui (faturar). */
-export function lerPagamento(b: any, autor: Autor) {
+function lerPagamento(b: any, autor: Autor) {
   const valor = Math.round(Number(b?.valorCentimos))
   if (!(METODOS_PAGAMENTO as readonly string[]).includes(b?.metodo) || !Number.isFinite(valor) || valor === 0 || Math.abs(valor) > 10_000_000) return { erro: 'invalido' as const }
   const fatura = typeof b.fatura === 'string' ? b.fatura.trim().slice(0, 60) : ''
   const saiJa = b.faturar === true && modo() === 'normal'
   if (valor > 0 && !fatura && !saiJa && !SEM_NUMERO.includes(b.metodo)) return { erro: 'falta_fatura' as const }
   return { pagamento: { valorCentimos: valor, metodo: b.metodo as string, data: new Date(), nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 300) : '', fatura, utilizador: autor } }
+}
+
+/** Um pagamento, ou vários de uma vez e com a mesma fatura (ex. metade em cartão e metade em dinheiro): { partes: [{ metodo, valorCentimos }], fatura, nota } */
+export function lerPagamentos(b: any, autor: Autor) {
+  const partes: any[] = Array.isArray(b?.partes) ? b.partes : [b]
+  if (!partes.length || partes.length > 10) return { erro: 'invalido' as const }
+  const lidas = partes.map(x => lerPagamento({ ...b, ...x }, autor))
+  const erro = lidas.find(x => x.erro)?.erro
+  return erro ? { erro } : { pagamentos: lidas.map(x => x.pagamento!) }
 }

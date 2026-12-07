@@ -3,10 +3,14 @@ import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
 import Enquiry from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
+import Produto from '@/models/crm/Produto'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
-import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_FATURA } from '@/lib/crm/bookings'
+import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_EMISSAO, SEM_FATURA } from '@/lib/crm/bookings'
+import { camposDoGrupo } from '@/lib/crm/campos'
+import { faturas, porFaturar } from '@/lib/crm/faturacao'
+import { mudarParticipantes } from '@/lib/crm/participantes'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -30,9 +34,13 @@ export async function GET(_req: Request, { params }: Ctx) {
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
       booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime').lean() : null,
     ])
+    const resto = porFaturar(booking)
     return NextResponse.json({
       booking,
       totais: totais(booking),
+      faturas: faturas(booking),
+      // O que ainda não está em nenhuma fatura
+      porFaturar: { bruto: totais(resto).bruto, emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
       historico,
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
@@ -47,7 +55,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
 }
 
-// PATCH -> editar campos (o corpo junta-se ao registo atual e é validado como um todo)
+// PATCH -> editar campos (o corpo junta-se ao registo atual e é validado como um todo).
+// Se mudar o nº de pessoas, os produtos por pessoa mudam com ele e a resposta diz o que ficou por pagar ou por acertar.
 export async function PATCH(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -74,7 +83,18 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const novo: Record<string, unknown> = { ...d }
     if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos
     if (d.estado === 'cancelled' && antes.estado !== 'cancelled') novo.dataCancelamento = new Date()
-    await Booking.updateOne({ _id: params.id }, { $set: novo }, { runValidators: true })
+    const mudouPessoas = antes.tipo !== 'sale' && d.pessoas !== (antes.pessoas ?? 0)
+    let mudanca = { linhas: antes.linhas, nomes: [] as string[], sobram: 0 }
+    if (mudouPessoas) {
+      const porPessoa = await Produto.find({ _id: { $in: antes.linhas.map((l: any) => l.produto).filter(Boolean) }, porPessoa: true }).lean<any[]>()
+      const livres = porFaturar(antes).linhas
+      const t = totais(antes)
+      mudanca = mudarParticipantes(antes.linhas, antes.pessoas ?? 0, d.pessoas, porPessoa, l => !livres.includes(l), t.bruto > 0 && t.emFalta <= 0)
+      novo.linhas = mudanca.linhas
+      novo.descricao = mudanca.nomes.reduce((s, n) => s.replace(`${antes.pessoas}x ${n}`, `${d.pessoas}x ${n}`), d.descricao)
+    }
+    const r = await Booking.updateOne({ _id: params.id, ...(mudouPessoas ? { updatedAt: antes.updatedAt, ...SEM_EMISSAO } : {}) }, { $set: novo }, { runValidators: true })
+    if (!r.matchedCount) return NextResponse.json({ error: 'mudou' }, { status: 409 })
 
     const depois: any = await Booking.findById(params.id).lean()
     const reserva = await sincronizarReserva(depois)
@@ -87,7 +107,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
     await registarHistorico('booking', params.id, 'alterado', autor, diferencas(pick(antes), pick(depois)))
 
     // Cancelar a Booking de uma Enquiry não mexe na Enquiry (fica o registo de que chegou a Booked)
-    return NextResponse.json({ ok: true })
+    if (!mudouPessoas) return NextResponse.json({ ok: true })
+    const precisam = camposDoGrupo(d.pessoas).campos
+    return NextResponse.json({
+      ok: true,
+      participantes: {
+        de: antes.pessoas ?? 0, para: d.pessoas, emFalta: totais(depois).emFalta, sobram: mudanca.sobram,
+        semProdutos: antes.linhas.length > 0 && !mudanca.nomes.length,
+        campos: precisam > camposDoGrupo(antes.pessoas || 1).campos || (d.campos.length > 0 && precisam > d.campos.length) ? precisam : 0,
+      },
+    })
   } catch (e) {
     console.error('Erro ao editar booking:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })

@@ -45,6 +45,15 @@ const MensagemSchema = new Schema(
   { _id: true },
 )
 
+// Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças; linhas e pagamentos = o que está nela
+const FaturaSchema = new Schema(
+  {
+    estado: String, modo: String, id: Number, numero: String, totalCentimos: Number, data: Date, utilizador: { id: String, nome: String },
+    linhas: { type: [Schema.Types.ObjectId], default: undefined }, pagamentos: { type: [Schema.Types.ObjectId], default: undefined },
+  },
+  { _id: false },
+)
+
 const BookingSchema = new Schema(
   {
     numero: { type: String, required: true, unique: true }, // BKN-0000000001
@@ -85,11 +94,8 @@ const BookingSchema = new Schema(
       oferta: String, // ex. mission-planet-x
     },
 
-    // Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças
-    fatura: {
-      type: new Schema({ estado: String, modo: String, id: Number, numero: String, totalCentimos: Number, data: Date, utilizador: { id: String, nome: String } }, { _id: false }),
-      default: undefined,
-    },
+    fatura: { type: FaturaSchema, default: undefined }, // a última
+    faturasAntigas: { type: [FaturaSchema], default: undefined }, // as anteriores (ex. antes de se juntarem mais pessoas)
 
     // Birthday Party
     festa: {
