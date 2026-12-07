@@ -2,10 +2,13 @@
 
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
-import { getEmployeeByNameForAuth, getEmployeeById } from '@/lib/employeeService'
+import { cookies } from 'next/headers'
+import { getEmployeeForAuth, getEmployeeById, gravarPin } from '@/lib/employeeService'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
 import bcrypt from 'bcryptjs'
-import { estaBloqueado, registarFalha, limparFalhas, ipDoPedido, ERRO_BLOQUEADO } from '@/lib/limiteLogin'
+import { contarTentativa, ipDoPedido, ERRO_BLOQUEADO, ERRO_PIN_FRACO } from '@/lib/limiteLogin'
+import { COOKIE_APARELHO, decifrarPin, juntarAoAparelho, quemEntrouAqui } from '@/lib/pin'
+import { pinValido } from '@/lib/pinValido'
 
 // De quanto em quanto tempo a sessão volta a ler a role e os quadrados da base de dados.
 // Assim, quando o admin muda a role/quadrados de alguém, a mudança chega a essa pessoa
@@ -17,27 +20,34 @@ export const authOptions: NextAuthOptions = {
     CredentialsProvider({
       name: 'Credentials',
       credentials: {
-        name: { label: "Nome", type: "text" },
-        password: { label: "Password", type: "password" }
+        id: { label: "Pessoa", type: "text" },
+        pin: { label: "PIN", type: "password" },
+        password: { label: "Password (só na primeira vez)", type: "password" }
       },
       async authorize(credentials, req) {
-        if (typeof credentials?.name !== 'string' || typeof credentials.password !== 'string' ||
-            !credentials.name || !credentials.password) {
-          return null
-        }
-        const nome = credentials.name.slice(0, 100)
-        const ip = ipDoPedido(req?.headers as Record<string, unknown> | undefined)
+        const { id, pin, password } = credentials ?? {}
+        if (typeof id !== 'string' || typeof pin !== 'string') return null
+        const employee = await getEmployeeForAuth(id)
+        if (!employee) return null
 
-        // Demasiadas falhas nos últimos 15 minutos: recusa sem sequer verificar a password
-        if (await estaBloqueado(nome, ip)) throw new Error(ERRO_BLOQUEADO)
+        const aparelho = cookies().get(COOKIE_APARELHO)?.value
+        const pinDela = decifrarPin(employee.pin, id)
+        // Primeira vez: entra com a password e escolhe o PIN. Depois disso só o PIN é que serve.
+        if (!pinDela && !pinValido(pin)) throw new Error(ERRO_PIN_FRACO)
 
-        const employee = await getEmployeeByNameForAuth(nome);
-        const passwordsMatch = !!employee && await bcrypt.compare(credentials.password, employee.password)
-        if (!employee || !passwordsMatch) {
-          await registarFalha(nome, ip)
-          return null
-        }
-        await limparFalhas(nome)
+        const modo = !pinDela ? 'password' : quemEntrouAqui(aparelho).includes(id) ? 'conhecido' : 'novo'
+        const deuCerto = await contarTentativa(id, ipDoPedido(req?.headers as Record<string, unknown> | undefined), modo)
+        if (!deuCerto) throw new Error(ERRO_BLOQUEADO)
+
+        const certo = pinDela
+          ? pin === pinDela
+          : typeof password === 'string' && (await bcrypt.compare(password, employee.password ?? ''))
+        if (!certo) return null
+        if (!pinDela) await gravarPin(id, pin)
+        await deuCerto()
+        cookies().set(COOKIE_APARELHO, juntarAoAparelho(aparelho, id), {
+          httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 400 * 24 * 60 * 60,
+        })
 
         return {
           id: employee._id.toString(),
@@ -51,6 +61,8 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
+    // Ao fim de 15 minutos parado volta aos nomes (components/SairParado.tsx); isto é para quem fechou o browser
+    maxAge: process.env.NODE_ENV === 'production' ? 16 * 60 : 30 * 24 * 60 * 60,
   },
   callbacks: {
     async jwt({ token, user }: any) {

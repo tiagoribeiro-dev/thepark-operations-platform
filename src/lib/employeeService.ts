@@ -4,25 +4,27 @@ import clientPromise from './mongodb'
 import { Employee, EmployeeWithPassword } from '@/types/employee'
 import bcrypt from 'bcryptjs'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
+import { cifrarPin, decifrarPin } from '@/lib/pin'
 
 const DB_NAME = 'horaios'
 const COLLECTION = 'employees'
 
 // --- FUNÇÃO DE LOGIN ---
-export async function getEmployeeByNameForAuth(name: string): Promise<any | null> {
-  try {
-    const client = await clientPromise
-    const db = client.db(DB_NAME)
-    
-    const employee = await db
-      .collection(COLLECTION)
-      .findOne({ name: name })
+export async function getEmployeeForAuth(id: string): Promise<any | null> {
+  if (!ObjectId.isValid(id)) return null
+  return (await clientPromise).db(DB_NAME).collection(COLLECTION).findOne({ _id: new ObjectId(id) })
+}
 
-    return employee
-  } catch (error) {
-    console.error('Erro ao buscar funcionário por nome:', error)
-    return null
-  }
+/** Grava o PIN (cifrado); null apaga-o, e a pessoa volta a criar um com a password. */
+export async function gravarPin(id: string, pin: string | null) {
+  await (await clientPromise).db(DB_NAME).collection(COLLECTION).updateOne(
+    { _id: new ObjectId(id) },
+    pin ? { $set: { pin: cifrarPin(pin, id) } } : { $unset: { pin: '' } },
+  )
+}
+
+export async function lerPin(id: string): Promise<string | null> {
+  return decifrarPin((await getEmployeeForAuth(id))?.pin, id)
 }
 
 // --- FUNÇÕES CRUD (para o Admin Panel) ---
@@ -40,6 +42,7 @@ export async function getEmployees(): Promise<Employee[]> {
       telefone: emp.telefone || '',
       role: normalizarRole(emp.role),
       permissions: normalizarPermissoes(emp.permissions),
+      temPin: !!decifrarPin(emp.pin, emp._id.toString()),
       unavailable: emp.unavailable || { weekdays: [], specificDates: [] }
     })) as Employee[]
   } catch (error) {

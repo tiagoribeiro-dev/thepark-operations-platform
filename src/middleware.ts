@@ -1,7 +1,7 @@
 // middleware.ts
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
-import { crmSoGestores, eGestor, podeVer, quadradoDaPagina } from "@/lib/permissoes"
+import { bookingsSoGestores, crmSoGestores, eGestor, podeVer, quadradoDaPagina } from "@/lib/permissoes"
 
 export async function middleware(req: NextRequest) {
   // 1. Obter o token
@@ -12,9 +12,11 @@ export async function middleware(req: NextRequest) {
 
   const isLoginPage = pathname === '/'
   // Rotas públicas (checkin, e a página onde o cliente aceita a pré-reserva)
+  // /api/entrar: os nomes para o ecrã de entrada
   // /api/integracoes: chamadas do site WordPress, protegidas por chave secreta (não por sessão)
   const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin') ||
-    pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/')
+    pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/') ||
+    pathname === '/api/entrar'
 
   // --- REGRAS ---
 
@@ -37,8 +39,10 @@ export async function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL('/portal?error=NaoAutorizado', req.url))
   }
 
-  // D: No CRM os funcionários só têm o Início e as Leads
+  // D: No CRM os funcionários só têm o Início e as Leads; nas Bookings não têm os Produtos
   if (crmSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/crm', req.url))
+
+  if (bookingsSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/bookings', req.url))
 
   return NextResponse.next()
 }

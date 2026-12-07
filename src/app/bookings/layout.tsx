@@ -2,15 +2,19 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
+import { useSession } from 'next-auth/react'
 import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
+import TrocarPessoa from '@/app/components/TrocarPessoa'
+import { bookingsSoGestores, eGestor } from '@/lib/permissoes'
 import { useTextosBooking } from './textos'
 
 // Bookings: área própria (fora do CRM), para a receção trabalhar o dia-a-dia.
 export default function BookingsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const t = useTextosBooking()
+  const gestor = eGestor(useSession().data?.user?.role)
   const separadores = [
     { href: '/bookings', nome: t.hoje, icone: ClockIcon, ativo: pathname === '/bookings' },
     { href: '/bookings/calendar', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname.startsWith('/bookings/calendar') },
@@ -18,19 +22,19 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
     { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
     { href: '/bookings/commissions', nome: t.k_comissoes, icone: BanknotesIcon, ativo: pathname.startsWith('/bookings/commissions') },
-  ]
+  ].filter(s => gestor || !bookingsSoGestores(s.href))
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-park-50 via-white to-park-100 font-sans">
       <header className="sticky top-0 z-40 bg-gradient-to-r from-park-700 via-park-600 to-park-500 text-white shadow-md">
         <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
-          <div className="flex items-center gap-3 py-3">
+          <div className="flex items-center gap-2 sm:gap-3 py-3">
             <Voltar className="p-1 text-white/80 hover:text-white" />
-            <Link href="/portal" title="Portal">
+            <Link href="/portal" title="Portal" className="shrink-0">
               <Image src="/the-park-logo.png" alt="The Park" width={36} height={36} className="h-9 w-9 rounded-full ring-2 ring-white/40" />
             </Link>
             <div className="mr-auto leading-tight">
-              <p className="text-lg font-bold tracking-tight">Bookings</p>
+              <p className="text-lg font-bold tracking-tight hidden sm:block">Bookings</p>
               <p className="text-xs text-white/70 hidden sm:block">The Park Porto</p>
             </div>
             <Link href="/bookings/sell" className="flex items-center gap-1.5 border border-white/60 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full hover:bg-white/10" title={t.v_titulo}>
@@ -45,6 +49,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <PlusIcon className="h-4 w-4" />
               <span className="hidden sm:inline">{t.nova}</span>
             </Link>
+            <TrocarPessoa className="border border-white/60 hover:bg-white/10" />
             <LanguageSwitcher />
           </div>
           <nav className="flex gap-1 -mb-px overflow-x-auto">

@@ -1,5 +1,5 @@
 'use client'
-import { useSession, signOut } from 'next-auth/react'
+import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
@@ -28,6 +28,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import { sair } from '@/app/components/SairParado'
 import MinhasTarefas from './MinhasTarefas'
 import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, foraDoHorario, type Quadrado } from '@/lib/permissoes'
 
@@ -168,11 +169,11 @@ export default function PortalPage() {
             <LanguageSwitcher variant="dark" />
 
             <button
-              onClick={() => signOut({ callbackUrl: '/' })}
+              onClick={() => sair()}
               className="flex items-center gap-2 px-5 py-2.5 bg-white/10 border border-white/40 text-white font-semibold rounded-lg hover:bg-white hover:text-park-700 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-white"
             >
               <ArrowRightOnRectangleIcon className="h-5 w-5" />
-              {t.logout}
+              {t.login_switch}
             </button>
           </div>
         </header>

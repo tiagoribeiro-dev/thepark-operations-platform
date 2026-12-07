@@ -34,6 +34,23 @@ export default function FuncionariosPage(): JSX.Element {
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
   const formRef = useRef<HTMLDivElement>(null)
 
+  // PINs que o admin abriu para ver (por id do funcionário)
+  const [pins, setPins] = useState<Record<string, string>>({})
+  const verPin = async (id: string) => {
+    if (pins[id]) return setPins(({ [id]: _, ...resto }) => resto)
+    const j = await fetch(`/api/employees/${id}/pin`).then(r => (r.ok ? r.json() : null)).catch(() => null)
+    if (!j) return alert(t.error_connection)
+    if (j.pin) setPins(p => ({ ...p, [id]: j.pin }))
+    else loadEmployees()
+  }
+  const apagarPin = async (emp: Employee) => {
+    if (!confirm(t.pin_delete_confirm.replace('{name}', emp.name))) return
+    const r = await fetch(`/api/employees/${emp.id}/pin`, { method: 'DELETE' }).catch(() => null)
+    if (!r?.ok) return alert(t.error_connection)
+    setPins(({ [emp.id]: _, ...resto }) => resto)
+    setEmployees(l => l.map(e => (e.id === emp.id ? { ...e, temPin: false } : e)))
+  }
+
   const nomeRole = (r: Role) => (r === 'admin' ? t.role_admin : r === 'manager' ? t.role_manager : t.role_host)
   const corRole = (r: Role) =>
     r === 'admin' ? 'bg-park-600 text-white' : r === 'manager' ? 'bg-park-100 text-park-800' : 'bg-gray-100 text-gray-700'
@@ -484,6 +501,20 @@ export default function FuncionariosPage(): JSX.Element {
                           <div className="flex items-center gap-2 text-sm text-gray-600">
                             <span className="text-gray-400">📱</span>
                             <span>{employee.telefone}</span>
+                          </div>
+                        )}
+                        {isAdmin && (
+                          <div className="flex items-center flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600">
+                            <span className="text-gray-400 -mr-1">🔑</span>
+                            {employee.temPin ? (
+                              <>
+                                <span>PIN: <span className="font-mono font-semibold text-gray-900">{pins[employee.id] ?? '••••'}</span></span>
+                                <button type="button" onClick={() => verPin(employee.id)} className="font-medium text-park-700 hover:underline">{pins[employee.id] ? t.pin_hide : t.pin_show}</button>
+                                <button type="button" onClick={() => apagarPin(employee)} className="font-medium text-red-700 hover:underline">{t.pin_delete}</button>
+                              </>
+                            ) : (
+                              <span>{t.pin_none}</span>
+                            )}
                           </div>
                         )}
                       </div>

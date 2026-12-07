@@ -21,6 +21,7 @@ export interface Employee {
   code?: string
   telefone?: string
   role: Role
+  temPin?: boolean // já criou o PIN para entrar
   permissions?: Quadrado[] // quadrados extra que um Host/Manager pode ver (admin vê tudo)
   unavailable: {
     weekdays: UnavailableWeekday[]

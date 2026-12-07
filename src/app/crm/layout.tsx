@@ -9,6 +9,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
+import TrocarPessoa from '@/app/components/TrocarPessoa'
 import Pesquisa from './Pesquisa'
 import { MUDOU } from './leads/AvisoLeads'
 
@@ -55,6 +56,7 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
           </Link>
           <span className="font-bold text-gray-800 shrink-0 hidden sm:inline">CRM</span>
           {gestor ? <Pesquisa /> : <span className="flex-1" />}
+          <TrocarPessoa className="border border-gray-300 text-gray-700 hover:bg-gray-50" />
           <LanguageSwitcher />
         </div>
         {/* Separadores */}
