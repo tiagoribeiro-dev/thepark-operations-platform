@@ -371,7 +371,7 @@ function NovaReserva() {
           </section>
         )}
 
-        <aside className="lg:sticky lg:top-4 bg-white rounded-3xl shadow-md border border-gray-100 p-5 space-y-4">
+        <aside className="lg:sticky lg:top-28 bg-white rounded-3xl shadow-md border border-gray-100 p-5 space-y-4">
           <p className="font-bold text-gray-900">{t.w_carrinho}</p>
           <ul className="text-sm text-gray-700 space-y-0.5 border-b border-gray-100 pb-3">
             <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}{marcada && `–${hhmm(minutos(hora) + duracao)}`}</b>{!soSala && camposDela.length > 0 && ` · ${t.camposJogo} ${camposDela.join(', ')}`}</li>

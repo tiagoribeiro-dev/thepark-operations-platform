@@ -32,7 +32,7 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-gray-100 font-sans">
       {/* Barra de cima: logótipo, pesquisa global, idioma */}
-      <header className="bg-white border-b border-gray-200 print:hidden">
+      <header className="sticky top-0 z-40 bg-white border-b border-gray-200 print:hidden">
         <div className="flex items-center gap-3 px-4 py-2">
           <Voltar className="p-1 text-gray-500 hover:text-park-700" />
           <Link href="/portal" className="shrink-0" title={t.crm_back_portal}>

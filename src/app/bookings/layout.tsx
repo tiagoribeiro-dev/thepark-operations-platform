@@ -22,7 +22,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-park-50 via-white to-park-100 font-sans">
-      <header className="bg-gradient-to-r from-park-700 via-park-600 to-park-500 text-white shadow-md">
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-park-700 via-park-600 to-park-500 text-white shadow-md">
         <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
           <div className="flex items-center gap-3 py-3">
             <Voltar className="p-1 text-white/80 hover:text-white" />

@@ -290,7 +290,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
         </section>
       )}
       </div>
-      <aside className="xl:sticky xl:top-4 space-y-4">
+      <aside className="xl:sticky xl:top-28 space-y-4">
         <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
           <h2 className="font-semibold text-gray-900 mb-3">{t.k_livres}</h2>
           <Disponibilidade data={dia} comDias={false} />
