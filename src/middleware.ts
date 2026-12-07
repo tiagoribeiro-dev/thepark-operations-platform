@@ -54,7 +54,7 @@ export async function middleware(req: NextRequest) {
 // Configuração
 export const config = { 
   matcher: [
-    // api/impressora é pedida de 5 em 5 segundos e tem a sua própria chave
+    // api/impressora é pedida de poucos em poucos segundos e tem a sua própria chave
     // Imagens da pasta public (ex. o logótipo no ecrã de login) não precisam de sessão
     '/((?!api/auth|api/impressora|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)',
   ] 

@@ -11,7 +11,7 @@ import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, podeVer } from '@/lib/permissoes'
-import { Confirmar, METODOS, Partes, postJSON, emitirFatura, valorDasPartes, type Parte } from '../Loja'
+import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
@@ -541,6 +541,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
       )}
       <div className="space-y-3 text-sm">
         <Partes partes={partes} aoMudar={setPartes} total={total} metodos={Object.keys(t.metodos)} />
+        {sai && soma > 0 && <EscolherImpressora />}
         <div className="flex flex-wrap gap-2 items-center">
           {aMao && <input value={fatura} onChange={e => setFatura(e.target.value)} maxLength={60} placeholder={t.k_fat_numero} aria-label={t.k_fat_numero} className={`${caixa} flex-1 min-w-[120px]`} />}
           <input value={nota} onChange={e => setNota(e.target.value)} maxLength={300} placeholder={t.nota} aria-label={t.nota} className={`${caixa} flex-1 min-w-[120px]`} />
@@ -615,7 +616,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   const imprimir = async (doc?: number) => {
     setErro('')
     setOcupado(true)
-    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc }) }).catch(() => null)
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc, impressora: impressoraEscolhida() }) }).catch(() => null)
     const j = await r?.json().catch(() => null)
     setOcupado(false)
     if (!r?.ok) return setErro(t.erro)
@@ -646,6 +647,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
           <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
         </div>
       ))}
+      {(faturas.length > 0 || d) && <div className="mb-3"><EscolherImpressora /></div>}
       {faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
       {tudoAMao ? (
         tot.emFalta > 0 && <p className="text-sm text-gray-500">{t.fat_falta.replace('{v}', euros(tot.emFalta))}</p>

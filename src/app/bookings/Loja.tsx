@@ -1,7 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon } from '@heroicons/react/24/outline'
+import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { comissao, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
@@ -447,6 +447,7 @@ export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, stri
           {t.w_faturar}
         </label>
       )}
+      {real && p.saiJa && <EscolherImpressora />}
       {real && p.podeFaturar && p.querFatura && p.faturacao?.modo === 'tests' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
     </div>
   )
@@ -536,9 +537,40 @@ export function Confirmar({ texto, aoSim, aoNao }: { texto: string; aoSim: () =>
 export const postJSON = (url: string, corpo: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
 
-/** Emite a fatura da reserva e manda-a imprimir no balcão. */
+const IMPRESSORA = 'impressora'
+export const impressoraEscolhida = () => localStorage.getItem(IMPRESSORA)
+
+/** Onde sai o talão (ex. Receção ou Bar). Cada aparelho lembra-se da sua; só aparece se houver mais do que uma. */
+export function EscolherImpressora() {
+  const t = useTextosBooking()
+  const [lista, setLista] = useState<{ ip: string; nome: string }[]>([])
+  const [ip, setIp] = useState('')
+  useEffect(() => {
+    fetch('/api/crm/impressoras').then(r => (r.ok ? r.json() : null)).then(j => setLista(j?.lista ?? [])).catch(() => {})
+    const ler = () => setIp(impressoraEscolhida() ?? '')
+    ler()
+    window.addEventListener('storage', ler) // noutro sítio da página ou noutro separador
+    return () => window.removeEventListener('storage', ler)
+  }, [])
+  if (lista.length < 2) return null
+  const atual = lista.find(x => x.ip === ip) ?? lista[0]
+  const escolher = (x: string) => {
+    localStorage.setItem(IMPRESSORA, x)
+    window.dispatchEvent(new Event('storage'))
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm text-gray-700">
+      <PrinterIcon className="h-5 w-5 text-gray-400" aria-hidden />{t.imp_onde}
+      {lista.map(x => (
+        <button key={x.ip} type="button" onClick={() => escolher(x.ip)} aria-pressed={x === atual} className={`px-4 py-2 rounded-full border font-semibold ${x === atual ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}>{x.nome}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Emite a fatura da reserva e manda-a imprimir. */
 export async function emitirFatura(id: string, dados: object): Promise<{ numero: string; impressora: boolean; erro?: undefined } | { erro: string }> {
-  const r = await postJSON(`/api/crm/bookings/${id}/fatura`, dados).catch(() => null)
+  const r = await postJSON(`/api/crm/bookings/${id}/fatura`, { ...dados, impressora: impressoraEscolhida() }).catch(() => null)
   const j = await r?.json().catch(() => null)
   if (!r?.ok) return { erro: j?.error ?? '' }
   imprimirJa()

@@ -4,13 +4,14 @@ import { faturas, nifValido, porFaturar, prepararFatura, refFatura } from '../sr
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
   booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
-  ligacoes: { a: 7 }, caixa: 1, nif: '', nome: '', modo: 'tests',
+  ligacoes: { a: 7 }, caixa: 1, nif: '', nome: '', modo: 'tests', formato: 'escpos',
   produtos: [{ id: 7, title: 'VR', gross_price: '22.50', tax_id: 'NOR', status: 'on' }],
   metodos: [{ id: 1, title: 'Multibanco', type: 'CD', status: 'on' }, { id: 2, title: 'Dinheiro', type: 'NU', status: 'on' }],
 }
 const f: any = prepararFatura(base)
 assert.deepStrictEqual(f.corpo.payments, [{ id: '1', amount: '30.00' }, { id: '2', amount: '10.00' }])
 assert.deepStrictEqual(f.corpo.items, [{ id: 7, qty: 2, gross_price: '22.50' }])
+assert(f.corpo.output === 'escpos')
 assert(f.corpo.external_reference === 'TESTE-BKN-1' && /TESTE/.test(f.corpo.notes))
 const real: any = prepararFatura({ ...base, modo: 'normal' })
 assert(real.corpo.external_reference === 'BKN-1' && !real.corpo.notes && real.corpo.mode === 'normal')

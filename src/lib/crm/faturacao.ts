@@ -44,11 +44,11 @@ const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
 /** A caixa do Office. O Cloudware só aceita as do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
 export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on' && c.id !== CAIXA_ONLINE)
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
-/** O talão de 80 mm, em HTML. */
-export async function talao(id: number, m: string) {
-  const d = await pos<{ output?: string }>(`documents/${id}/?mode=${m}&output=html`)
+/** O talão de 80 mm, em base64. Formato: 'html', ou 'escpos' para mandar direto para a impressora. */
+export async function talao(id: number, m: string, formato: string) {
+  const d = await pos<{ output?: string }>(`documents/${id}/?mode=${m}&output=${formato}`)
   if (!d?.output) throw new Error('O Cloudware não devolveu o talão')
-  return lerTalao(d.output)
+  return d.output
 }
 export const lerTalao = (base64: string) => Buffer.from(base64, 'base64').toString()
 
@@ -152,10 +152,11 @@ type Dados = {
   nif: string
   nome: string
   modo: 'normal' | 'tests'
+  formato: string // do talão
 }
 
 /** Corpo da fatura-recibo, ou o motivo (em português) por que não se pode emitir. */
-export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa, nif, nome, modo: m }: Dados): { corpo: object } | { erro: string } {
+export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa, nif, nome, modo: m, formato }: Dados): { corpo: object } | { erro: string } {
   const t = totais(b)
   if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
@@ -195,7 +196,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       mode: m,
       type: 'FR',
       register_id: caixa,
-      output: 'html', // o talão vem logo na resposta
+      output: formato, // o talão vem logo na resposta
       external_reference: referencia(b.numero, m),
       ...(notas ? { notes: notas } : {}),
       tx_id: `thepark-${m}-${b.numero}`,

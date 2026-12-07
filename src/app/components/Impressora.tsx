@@ -45,12 +45,12 @@ export function useImpressora(ativa: boolean, tentativa = 0) {
     const ver = async () => {
       while (aberta) {
         pedido = false
-        const r = await fetch('/api/impressora', { method: 'POST' }).catch(() => null)
+        const r = await fetch('/api/impressora', { method: 'POST', signal: AbortSignal.timeout(40_000) }).catch(() => null)
         const j = await r?.json().catch(() => null)
         setEstado(r?.ok ? 'ligada' : r?.status === 401 ? 'desligada' : 'sem_rede')
         if (r?.status === 401) return
         if (j?.html) {
-          await imprimir(j.html)
+          await imprimir(j.html).catch(e => console.error('Erro ao imprimir:', e))
           setUltima(`${j.numero ?? ''} · ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`)
           await esperar(2000) // pode haver mais, mas um de cada vez
         } else if (!pedido) await Promise.race([esperar(5000), new Promise<void>(x => { acordar = x })])

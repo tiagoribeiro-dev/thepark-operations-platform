@@ -5,8 +5,8 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { porNaFila } from '@/lib/crm/impressao'
-import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, lerTalao, ErroPos } from '@/lib/crm/faturacao'
+import { formatoTalao, porNaFila } from '@/lib/crm/impressao'
+import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -52,7 +52,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { nif, nome, po, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado e imprime-a no balcão
+// POST { nif, nome, po, ligacoes, impressora } -> emite a fatura-recibo do que ainda não foi faturado e imprime-a (impressora: o IP)
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -101,8 +101,9 @@ export async function POST(req: Request, { params }: Ctx) {
 
     // Se uma tentativa anterior ficou a meio, a fatura pode já existir lá (as de teste podem repetir-se)
     let doc = await procurarFatura(resto.numero)
+    const formato = await formatoTalao()
     if (!doc) {
-      const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif, nome, modo: m })
+      const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif, nome, modo: m, formato })
       if ('erro' in r) {
         await soltar()
         return falha(r.erro, 400)
@@ -115,7 +116,7 @@ export async function POST(req: Request, { params }: Ctx) {
     await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: quem(sessao), linhas: resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(p => p._id) } } })
     await Promise.all(novas.map(n => Produto.updateOne({ _id: n.produto }, { $set: { posId: n.posId } })))
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
-    return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila(doc.id, doc.number, m, doc.output && lerTalao(doc.output)) }, { status: 201 })
+    return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila({ doc: doc.id, numero: doc.number, modo: m, ...(doc.output ? { formato, talao: doc.output } : {}) }, c?.impressora) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao faturar:', e)
     if (e instanceof ErroPos) {
@@ -128,7 +129,7 @@ export async function POST(req: Request, { params }: Ctx) {
   }
 }
 
-// PUT { doc } -> imprime outra vez no balcão uma fatura desta reserva
+// PUT { doc, impressora } -> imprime outra vez uma fatura desta reserva
 export async function PUT(req: Request, { params }: Ctx) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -138,5 +139,5 @@ export async function PUT(req: Request, { params }: Ctx) {
   const b: any = await Booking.findById(params.id).lean()
   const f = b && faturas(b, 'tests').find(x => x.id === c?.doc)
   if (!f) return falha('nao_encontrado', 404)
-  return NextResponse.json({ impressora: await porNaFila(f.id, f.numero, f.modo) })
+  return NextResponse.json({ impressora: await porNaFila({ doc: f.id, numero: f.numero, modo: f.modo }, c?.impressora) })
 }

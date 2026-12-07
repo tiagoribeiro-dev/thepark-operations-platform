@@ -1,42 +1,65 @@
 import { NextResponse } from 'next/server'
 import { cookies } from 'next/headers'
 import { createHash, randomBytes } from 'crypto'
+import mongoose from 'mongoose'
 import { Impressora } from '@/models/crm/Impressao'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestor } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
-import { talao } from '@/lib/crm/faturacao'
-import { proximoTalao, devolverAFila } from '@/lib/crm/impressao'
+import { talao, lerTalao } from '@/lib/crm/faturacao'
+import { proximoTalao, devolverAFila, ipDaRede } from '@/lib/crm/impressao'
 
 export const dynamic = 'force-dynamic'
 
 const COOKIE = 'impressora'
+const ESPERA = 3 // segundos entre cada pergunta do programa
 const hash = (chave: string) => createHash('sha256').update(chave).digest('hex')
+const desligada = () => NextResponse.json({ error: 'desligada' }, { status: 401 })
 
-// PUT -> este computador passa a ser o que imprime (o que havia deixa de ser). Um gestor liga-o uma vez e fica ligado
-// sem ninguém com a sessão iniciada: o cookie só serve para vir buscar talões.
-export async function PUT() {
+// PUT { programa? } -> este computador passa a ser o que imprime (o que havia deixa de ser). Um gestor liga-o uma vez e
+// fica ligado sem ninguém com a sessão iniciada: a chave (no cookie ou no programa) só serve para vir buscar talões.
+export async function PUT(req: Request) {
   const { sessao, erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
+  const programa = (await req.json().catch(() => null))?.programa === true
   await ligarBD()
   const chave = randomBytes(32).toString('hex')
-  await Impressora.deleteMany({})
-  await Impressora.create({ hash: hash(chave), visto: new Date(), utilizador: quem(sessao) })
+  // O programa só conta como ligado quando o abrirem
+  await Impressora.findOneAndUpdate({}, { $set: { hash: hash(chave), visto: programa ? new Date(0) : new Date(), utilizador: quem(sessao), programa } }, { upsert: true })
+  if (programa) return NextResponse.json({ chave })
   const r = NextResponse.json({ ok: true })
   r.cookies.set(COOKIE, chave, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict', path: '/api/impressora', maxAge: 400 * 24 * 60 * 60 })
   return r
 }
 
-// POST -> o próximo talão por imprimir, ou {} se não há
-export async function POST() {
-  const chave = cookies().get(COOKIE)?.value
-  if (!chave) return NextResponse.json({ error: 'desligada' }, { status: 401 })
+// POST -> o próximo talão por imprimir.
+// O programa manda também o que fez: { encontradas: [ips] } depois de procurar, { falhou: id } se a impressora não respondeu
+export async function POST(req: Request) {
+  const programa = req.headers.get('authorization')?.match(/^Bearer (\w+)$/)?.[1]
+  const chave = programa ?? cookies().get(COOKIE)?.value
+  if (!chave) return desligada()
+  const c = programa ? await req.json().catch(() => null) : null
+  const encontradas: string[] | null = Array.isArray(c?.encontradas) ? c.encontradas.filter(ipDaRede).slice(0, 50) : null
   await ligarBD()
-  if (!(await Impressora.findOneAndUpdate({ hash: hash(chave) }, { $set: { visto: new Date() } }))) return NextResponse.json({ error: 'desligada' }, { status: 401 })
-  const i = await proximoTalao()
-  if (!i) return NextResponse.json({})
+  const eu: any = await Impressora.findOneAndUpdate(
+    { hash: hash(chave), programa: programa ? true : { $ne: true } },
+    { $set: { visto: new Date(), ...(encontradas ? { encontradas } : {}) }, ...(encontradas ? { $unset: { procurar: 1 } } : {}) },
+    { new: true },
+  ).lean()
+  if (!eu) return desligada()
+
+  if (typeof c?.falhou === 'string' && mongoose.Types.ObjectId.isValid(c.falhou)) {
+    const i = await devolverAFila(c.falhou)
+    if (i) await Impressora.updateOne({ _id: eu._id }, { $set: { falhou: { ip: i.ip, data: new Date() } } })
+  }
+  if (programa && eu.procurar && Date.now() - +eu.procurar < 60_000) return NextResponse.json({ procurar: true })
+
+  const i = await proximoTalao(!!programa)
+  if (!i) return NextResponse.json({ espera: ESPERA })
   try {
-    return NextResponse.json({ numero: i.numero, html: i.html ?? (await talao(i.doc, i.modo)) })
+    const formato = programa ? 'escpos' : 'html'
+    const dados = i.talao && i.formato === formato ? i.talao : await talao(i.doc, i.modo, formato)
+    return NextResponse.json(programa ? { id: String(i._id), ip: i.ip, dados } : { numero: i.numero, html: lerTalao(dados) })
   } catch (e) {
     console.error('Erro ao ir buscar o talão:', e)
     await devolverAFila(i._id)
