@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.4.0
+ * Version: 1.5.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -169,6 +169,119 @@ function thepark_crm_estado_encomenda($orderId, $de, $para)
     }
 }
 add_action('woocommerce_order_status_changed', 'thepark_crm_estado_encomenda', 20, 3);
+
+// ---------------------------------------------------------------------------
+// Horas livres: a página Reservar pergunta à plataforma em que horas o grupo já não cabe.
+// Se a plataforma não responder, o site deixa reservar na mesma (não se perdem vendas por isso).
+// ---------------------------------------------------------------------------
+
+function thepark_crm_horas_cheias($data, $pessoas, $oferta, $recente = true)
+{
+    $config = thepark_crm_config();
+    $dias = preg_match('/^\d{4}-\d{2}-\d{2}$/', $data) ? (strtotime($data) - time()) / DAY_IN_SECONDS : -99;
+    if (!$config || $dias < -2 || $dias > 400 || $pessoas < 1 || $pessoas > 1000) {
+        return [];
+    }
+    $chave = 'thepark_horas_' . md5($data . '|' . $pessoas . '|' . $oferta);
+    $guardado = $recente ? get_transient($chave) : false;
+    if (is_array($guardado)) {
+        return $guardado;
+    }
+    $endereco = add_query_arg(['data' => $data, 'pessoas' => $pessoas, 'oferta' => $oferta], $config[0] . '/api/integracoes/wordpress/horas');
+    $resposta = wp_remote_get($endereco, ['timeout' => 5, 'headers' => ['X-ThePark-Secret' => $config[1]]]);
+    if (is_wp_error($resposta) || wp_remote_retrieve_response_code($resposta) !== 200) {
+        return [];
+    }
+    $corpo = json_decode(wp_remote_retrieve_body($resposta), true);
+    $cheias = isset($corpo['cheias']) && is_array($corpo['cheias']) ? array_values(array_filter($corpo['cheias'], 'is_string')) : [];
+    set_transient($chave, $cheias, MINUTE_IN_SECONDS);
+    return $cheias;
+}
+
+add_action('rest_api_init', function () {
+    register_rest_route('thepark/v1', '/horas', [
+        'methods' => 'GET',
+        'permission_callback' => '__return_true', // só diz horas cheias, nada de clientes
+        'callback' => function ($pedido) {
+            $cheias = thepark_crm_horas_cheias((string) $pedido['data'], (int) $pedido['pessoas'], sanitize_key((string) $pedido['oferta']));
+            return new WP_REST_Response(['cheias' => $cheias], 200, ['Cache-Control' => 'no-store']);
+        },
+    ]);
+});
+
+// Ao enviar a reserva confirma-se outra vez (alguém pode ter ficado com a hora entretanto)
+add_action('init', function () {
+    if (empty($_POST['tp_booking_nonce']) || empty($_POST['tp_date']) || empty($_POST['tp_time'])) {
+        return;
+    }
+    $ler = function ($campo) {
+        return isset($_POST[$campo]) && is_string($_POST[$campo]) ? sanitize_text_field(wp_unslash($_POST[$campo])) : '';
+    };
+    if (in_array($ler('tp_time'), thepark_crm_horas_cheias($ler('tp_date'), (int) $ler('quantity'), sanitize_key($ler('tp_offer')), false), true)) {
+        wp_safe_redirect(add_query_arg('tp_cheia', '1', wp_get_referer() ?: home_url('/')));
+        exit;
+    }
+}, 1);
+
+add_action('wp_footer', function () {
+    if (!thepark_crm_config()) {
+        return;
+    }
+    echo '<style>.tp-time-slots button.tp-cheia{opacity:.35;text-decoration:line-through;cursor:not-allowed}.tp-aviso-cheia{padding:12px 16px;border-radius:12px;background:#fdecec;color:#8a1c1c;font-weight:600}</style>';
+    echo '<script>var THEPARK_HORAS=' . wp_json_encode(rest_url('thepark/v1/horas')) . ';</script>';
+    ?>
+<script>
+(function () {
+  var form = document.querySelector('.tp-direct-booking form[method="post"]');
+  if (!form) return;
+  var campo = function (n) { return form.querySelector('[name="' + n + '"]'); };
+  var dia = campo('tp_date'), hora = campo('tp_time'), qtd = campo('quantity'), oferta = campo('tp_offer');
+  if (!dia || !hora || !qtd) return;
+  var pedido = '', cheias = [], espera;
+  function pintar() {
+    form.querySelectorAll('.tp-time-slots button').forEach(function (b) {
+      var x = cheias.indexOf(b.dataset.time) >= 0;
+      b.classList.toggle('tp-cheia', x);
+      b.setAttribute('aria-disabled', String(x));
+      b.title = x ? 'Já não há lugar a esta hora' : '';
+    });
+    if (cheias.indexOf(hora.value) >= 0) {
+      hora.value = '';
+      hora.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+  }
+  function ver() {
+    var k = dia.value + '|' + qtd.value;
+    if (k === pedido || !dia.value || !(qtd.value > 0)) return;
+    pedido = k;
+    var u = new URL(THEPARK_HORAS);
+    u.searchParams.set('data', dia.value);
+    u.searchParams.set('pessoas', qtd.value);
+    u.searchParams.set('oferta', oferta ? oferta.value : '');
+    fetch(u).then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) {
+      if (k !== pedido) return;
+      cheias = j.cheias || [];
+      pintar();
+    }).catch(function () {});
+  }
+  form.addEventListener('click', function (e) {
+    if (e.target.closest('.tp-time-slots button.tp-cheia')) { e.preventDefault(); e.stopPropagation(); }
+  }, true);
+  ['click', 'change', 'input'].forEach(function (n) {
+    document.addEventListener(n, function () { clearTimeout(espera); espera = setTimeout(ver, 250); });
+  });
+  if (/[?&]tp_cheia=1/.test(location.search)) {
+    var aviso = document.createElement('p');
+    aviso.setAttribute('role', 'alert');
+    aviso.className = 'tp-aviso-cheia';
+    aviso.textContent = 'Essa hora acabou de ficar sem lugar. Escolhe outra, por favor.';
+    form.prepend(aviso);
+  }
+  ver();
+})();
+</script>
+    <?php
+}, 30);
 
 // ---------------------------------------------------------------------------
 // Ferramentas > The Park CRM: envia as encomendas que já existiam antes de instalar o plugin.

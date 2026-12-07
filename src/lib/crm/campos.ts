@@ -47,3 +47,17 @@ export function horasLivres(reservas: Ocupacao[], hora: string, pessoas: number,
   for (let m = min(de); m <= min(ate); m += 15) if (m !== pedida && CAMPOS - camposOcupados(reservas, hhmm(m)) >= Math.min(precisa, CAMPOS)) lista.push(m)
   return lista.sort((a, b) => Math.abs(a - pedida) - Math.abs(b - pedida) || a - b).slice(0, quantas).sort((a, b) => a - b).map(hhmm)
 }
+
+// Cabe o grupo todo a começar a esta hora? (com as rondas todas que precisa de fazer)
+export function cabe(reservas: Ocupacao[], hora: string, pessoas: number) {
+  const { campos, rondas } = camposDoGrupo(pessoas)
+  for (let r = 0; r < rondas; r++) if (CAMPOS - camposOcupados(reservas, hhmm(min(hora) + r * SESSAO_MIN)) < campos) return false
+  return true
+}
+
+// Horas (de 15 em 15) em que o grupo não cabe: é o que o site mostra como esgotado
+export function horasCheias(reservas: Ocupacao[], pessoas: number, de = '10:00', ate = '20:00') {
+  const lista: string[] = []
+  for (let m = min(de); m <= min(ate); m += 15) if (!cabe(reservas, hhmm(m), pessoas)) lista.push(hhmm(m))
+  return lista
+}
