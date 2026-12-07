@@ -55,6 +55,7 @@ export function validarBooking(b: any) {
       codigoPostal: txt(b.empresa?.codigoPostal, 20),
       nif: txt(b.empresa?.nif, 30),
       po: txt(b.empresa?.po, 50),
+      pais: formato(/^[A-Z]{2}$/, b.empresa?.pais) || 'PT',
     },
     notas: txt(b.notas, 5000),
     motivoCancelamento: txt(b.motivoCancelamento, 500),
@@ -65,20 +66,7 @@ export function validarBooking(b: any) {
 }
 export type DadosBooking = NonNullable<ReturnType<typeof validarBooking>['dados']>
 
-type Linha = { quantidade: number; precoCentimos: number; taxaIva: number }
-type Pagamento = { valorCentimos: number }
-
-/** Totais em cêntimos: bruto (com IVA), líquido, IVA, pago e em falta. O desconto reparte-se pelas linhas. */
-export function totais(b: { linhas?: Linha[]; descontoCentimos?: number; pagamentos?: Pagamento[] }) {
-  const linhas = b.linhas ?? []
-  const somaLinhas = linhas.reduce((s, l) => s + l.quantidade * l.precoCentimos, 0)
-  const desconto = Math.min(b.descontoCentimos ?? 0, somaLinhas)
-  const fator = somaLinhas > 0 ? (somaLinhas - desconto) / somaLinhas : 0
-  const liquido = Math.round(linhas.reduce((s, l) => s + (l.quantidade * l.precoCentimos * fator) / (1 + l.taxaIva / 100), 0))
-  const bruto = somaLinhas - desconto
-  const pago = (b.pagamentos ?? []).reduce((s, p) => s + p.valorCentimos, 0)
-  return { subtotal: somaLinhas, desconto, bruto, liquido, iva: bruto - liquido, pago, emFalta: bruto - pago }
-}
+export { totais } from './precos'
 
 // Reserva que ainda se pode mexer: sem fatura a sério e sem nenhuma a ser emitida
 export const SEM_FATURA = { 'fatura.modo': { $ne: 'normal' }, 'fatura.estado': { $ne: 'a_emitir' } }

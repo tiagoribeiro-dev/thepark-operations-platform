@@ -8,6 +8,7 @@ import { escaparRegex } from '@/lib/crm/clientes'
 import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
 import { autores } from '@/lib/crm/autores'
 import { ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
+import { linhasDosItens, lerPagamento } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
@@ -72,7 +73,7 @@ export async function GET(req: Request) {
   }
 }
 
-// POST -> nova Booking. Com { enquiryId } é o "Make Booking": copia os dados da Enquiry e passa-a a Booked.
+// POST -> nova Booking; itens e pagamento gravam-se logo com ela. Com { enquiryId } é o "Make Booking": copia os dados da Enquiry e passa-a a Booked.
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -113,6 +114,10 @@ export async function POST(req: Request) {
     if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
     const d = v.dados
 
+    const linhas = corpo.itens ? await linhasDosItens(corpo.itens, autor, d.hora) : []
+    const p = corpo.pagamento ? lerPagamento(corpo.pagamento, autor) : null
+    if (!linhas || (p && !p.pagamento)) return NextResponse.json({ error: p?.erro ?? 'invalido' }, { status: 400 })
+
     const [nome, ...resto] = d.nomeCliente.split(/\s+/)
     const cliente = enquiry?.cliente ?? (await ligarCliente(
       { nome, apelido: resto.join(' '), email: d.emailCliente, telefone: d.telefoneCliente, idioma: 'pt', tipoCliente: d.tipoCliente as 'B2C' | 'B2B', empresa: d.empresa.nome },
@@ -125,6 +130,8 @@ export async function POST(req: Request) {
       numero: await proximoNumero('BKN', 10),
       cliente,
       enquiry: enquiry?._id,
+      linhas,
+      pagamentos: p ? [p.pagamento] : [],
       responsavel: autor,
       criadoPor: autor,
     })

@@ -13,7 +13,9 @@ const LinhaSchema = new Schema(
     quantidade: { type: Number, required: true, min: 1, max: 10000 },
     precoCentimos: { type: Number, required: true, min: 0 }, // unitário, com IVA
     taxaIva: { type: Number, required: true, min: 0, max: 100 },
+    descontoCentimos: { type: Number, min: 0, default: 0 }, // desconto só desta linha (no total dela)
     hora: { type: String, default: '' },
+    utilizador: { id: String, nome: String }, // quem juntou
   },
   { _id: true },
 )
@@ -24,6 +26,7 @@ const PagamentoSchema = new Schema(
     metodo: { type: String, enum: METODOS_PAGAMENTO, required: true },
     data: { type: Date, default: Date.now },
     nota: { type: String, maxlength: 300, default: '' },
+    fatura: { type: String, maxlength: 60, default: '' }, // nº da fatura deste pagamento
     utilizador: { id: String, nome: String },
   },
   { _id: true },
@@ -104,6 +107,7 @@ const BookingSchema = new Schema(
       codigoPostal: { type: String, maxlength: 20, default: '' },
       nif: { type: String, maxlength: 30, default: '' },
       po: { type: String, maxlength: 50, default: '' },
+      pais: { type: String, maxlength: 2, default: 'PT' },
     },
 
     notas: { type: String, maxlength: 5000, default: '' },

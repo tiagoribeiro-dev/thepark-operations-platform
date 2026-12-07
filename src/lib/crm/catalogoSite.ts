@@ -19,7 +19,7 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'carnival-showdown', nome: 'Carnival Showdown', categoria: 'experience', precoCentimos: 750, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
   { codigo: 'play-again', nome: 'Play Again', categoria: 'experience', precoCentimos: 1500, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'aniversarios-semana', nome: 'Festa de Aniversário — semana', categoria: 'party', precoCentimos: 1800, taxaIva: 23, duracaoMinutos: 105, porPessoa: true },
-  { codigo: 'aniversarios-fim-de-semana', nome: 'Festa de Aniversário — fim de semana', categoria: 'party', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 105, porPessoa: true },
+  { codigo: 'aniversarios-fim-de-semana', nome: 'Festa de Aniversário — fim de semana e feriados', categoria: 'party', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 105, porPessoa: true },
   { codigo: 'menu-cake', nome: 'Menu de aniversário com bolo', categoria: 'food', precoCentimos: 650, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'menu-no-cake', nome: 'Menu de aniversário sem bolo', categoria: 'food', precoCentimos: 450, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'menu-own', nome: 'Taxa de ocupação — lanche próprio', categoria: 'food', precoCentimos: 200, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
@@ -30,10 +30,12 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'sandochas-vegan', nome: 'Sandochas Vegan', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'volante', nome: 'Almoço Volante', categoria: 'food', precoCentimos: 2763, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'volante-vegan', nome: 'Volante Vegan', categoria: 'food', precoCentimos: 2763, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
-  { codigo: 'team-building', nome: 'Team Building (valor a confirmar)', categoria: 'teambuilding', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
-  { codigo: 'visitas-estudo', nome: 'Visita de Estudo — escolas e ATL (valor a confirmar)', categoria: 'school', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 90, porPessoa: true },
-  { codigo: 'sala-reuniao', nome: 'Sala de Reunião (valor a confirmar)', categoria: 'room', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
-  { codigo: 'sala-formacao', nome: 'Sala de Formação (valor a confirmar)', categoria: 'room', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
+  { codigo: 'team-building', nome: 'Team Building', categoria: 'teambuilding', precoCentimos: 2250, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
+  { codigo: 'visitas-estudo', nome: 'Visita de Estudo — escolas e ATL', categoria: 'school', precoCentimos: 1600, taxaIva: 23, duracaoMinutos: 90, porPessoa: true },
+  { codigo: 'sala-reuniao', nome: 'Sala de Reunião — dia', categoria: 'room', precoCentimos: 15000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
+  { codigo: 'sala-formacao', nome: 'Sala de Formação — dia', categoria: 'room', precoCentimos: 6500, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
+  { codigo: 'coworking', nome: 'Coworking — dia', categoria: 'room', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
+  { codigo: 'free-try-out', nome: 'Free try-out', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
 ]
 
 /** Ofertas do formulário de reserva do site -> tipo de Booking e duração (horas) */

@@ -1,46 +1,59 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
-import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { totais } from '@/lib/crm/bookings'
+import { SEM_FATURA } from '@/lib/crm/bookings'
+import { totais } from '@/lib/crm/precos'
+import { linhasDosItens, lerPagamento } from '@/lib/crm/linhas'
 
 export const dynamic = 'force-dynamic'
 
-const METODOS = ['cash', 'card', 'mbway']
+const METODOS = ['cash', 'card', 'mbway', 'transfer', 'voucher']
+const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-// POST { itens: [{ produtoId, quantidade }], metodo, descontoCentimos } -> venda ao balcão, já paga.
-// Fica guardada como Booking do tipo "sale" (sem cliente, sem campos ocupados), para usar a mesma fatura.
+// POST { itens: [{ produtoId, quantidade, descontoCentimos }], metodo, fatura, faturar, codigo, empresa, bookingId }
+// Sem bookingId: venda ao balcão já paga (Booking do tipo "sale", sem cliente nem campos, para usar a mesma fatura).
+// Com bookingId: junta os produtos à conta dessa reserva (ex. 10 finos da empresa X); metodo vazio = pagam depois.
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
-  const itens = b?.itens
-  const desconto = Math.round(Number(b?.descontoCentimos ?? 0))
-  if (
-    !Array.isArray(itens) || !itens.length || itens.length > 100 || !METODOS.includes(b.metodo) || !(desconto >= 0) ||
-    !itens.every(i => mongoose.Types.ObjectId.isValid(i?.produtoId) && Number.isInteger(i.quantidade) && i.quantidade >= 1 && i.quantidade <= 1000)
-  ) {
-    return NextResponse.json({ error: 'invalido' }, { status: 400 })
-  }
+  const falha = (error: string, status = 400) => NextResponse.json({ error }, { status })
+  const bookingId = b?.bookingId || ''
+  if (bookingId && !mongoose.Types.ObjectId.isValid(bookingId)) return falha('invalido')
+  if (b?.metodo ? !METODOS.includes(b.metodo) : !bookingId) return falha('invalido')
   try {
     await ligarBD()
-    const produtos: any[] = await Produto.find({ _id: { $in: itens.map(i => i.produtoId) }, ativo: true }).lean()
-    const linhas = []
-    for (const i of itens) {
-      const p = produtos.find(x => String(x._id) === String(i.produtoId))
-      if (!p) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-      linhas.push({ produto: p._id, nome: p.nome, quantidade: i.quantidade, precoCentimos: p.precoCentimos, taxaIva: p.taxaIva })
-    }
-    const { bruto } = totais({ linhas, descontoCentimos: desconto })
-    if (bruto <= 0) return NextResponse.json({ error: 'invalido' }, { status: 400 })
-
     const autor = quem(sessao)
     const agora = new Date()
     const lisboa = agora.toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }) // "2026-12-06 17:45:00"
+    const linhas = await linhasDosItens(b.itens, autor, lisboa.slice(11, 16))
+    if (!linhas?.length) return falha('invalido')
+    const { bruto } = totais({ linhas })
+    if (bruto <= 0) return falha('invalido')
+    const p = b.metodo ? lerPagamento({ valorCentimos: bruto, metodo: b.metodo, fatura: b.fatura, faturar: b.faturar }, autor) : null
+    if (p && !p.pagamento) return falha(p.erro)
+    const resumo = linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ')
+
+    if (bookingId) {
+      const r: any = await Booking.findOneAndUpdate(
+        { _id: bookingId, tipo: { $ne: 'sale' }, estado: { $ne: 'cancelled' }, ...SEM_FATURA },
+        { $push: { linhas: { $each: linhas }, ...(p ? { pagamentos: p.pagamento } : {}) } },
+        { new: true },
+      ).select('numero').lean()
+      if (!r) return falha('faturada', 409)
+      await registarHistorico('booking', bookingId, 'alterado', autor, [
+        { campo: 'produtos', de: null, para: `+ ${resumo}`.slice(0, 500) },
+        ...(p ? [{ campo: 'pagamento', de: null, para: `${(bruto / 100).toFixed(2)} € (${b.metodo})` }] : []),
+      ])
+      return NextResponse.json({ _id: bookingId, numero: r.numero, total: bruto }, { status: 201 })
+    }
+
+    const e = b.empresa ?? {}
+    const empresa = { nome: txt(e.nome, 200), nif: txt(e.nif, 30), email: txt(e.email, 200).toLowerCase(), morada: txt(e.morada, 300), cidade: txt(e.cidade, 80), codigoPostal: txt(e.codigoPostal, 20), pais: /^[A-Z]{2}$/.test(e.pais) ? e.pais : 'PT' }
     const venda = await Booking.create({
       numero: await proximoNumero('VND', 6),
       estado: 'completed',
@@ -48,11 +61,12 @@ export async function POST(req: Request) {
       origem: 'walk_in',
       data: lisboa.slice(0, 10),
       hora: lisboa.slice(11, 16),
-      nomeCliente: 'Consumidor Final',
-      descricao: linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ').slice(0, 500),
+      nomeCliente: empresa.nome.slice(0, 160) || 'Consumidor Final',
+      empresa,
+      descricao: resumo.slice(0, 500),
+      codigoPromocional: txt(b.codigo, 50).toUpperCase(),
       linhas,
-      descontoCentimos: desconto,
-      pagamentos: [{ valorCentimos: bruto, metodo: b.metodo, data: agora, utilizador: autor }],
+      pagamentos: [p!.pagamento],
       responsavel: autor,
       criadoPor: autor,
     })
@@ -60,6 +74,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ _id: String(venda._id), numero: venda.numero, total: bruto }, { status: 201 })
   } catch (e) {
     console.error('Erro ao registar venda:', e)
-    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+    return falha('Erro', 500)
   }
 }

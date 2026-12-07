@@ -1,6 +1,6 @@
 // Faturação no Cloudware (POS da Cegid/Vendus). Só servidor.
 // Sem FATURACAO_MODO=normal tudo sai em modo de testes (não vai para as Finanças).
-import { totais } from './bookings'
+import { totais } from './precos'
 
 const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
 export const temChave = () => !!process.env.VENDUS_API_KEY
@@ -132,7 +132,8 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
   if (t.emFalta !== 0) return { erro: t.emFalta > 0 ? `Ainda faltam pagar ${eur(t.emFalta)} €.` : `Está pago a mais: ${eur(-t.emFalta)} €.` }
-  if (nif && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
+  const pais = b.empresa?.pais || 'PT'
+  if (nif && pais === 'PT' && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
   if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }
 
   const items = []
@@ -141,7 +142,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
     const p = produtos.find(x => x.id === ligacoes[String(l._id)])
     if (!p) return { erro: `Escolha o produto do Cloudware para "${l.nome}".` }
     if (TAXA[p.tax_id] !== l.taxaIva) return { erro: `IVA diferente em "${l.nome}": aqui ${l.taxaIva}%, no Cloudware ${TAXA[p.tax_id] ?? p.tax_id}%.` }
-    items.push({ id: p.id, qty: l.quantidade, gross_price: eur(l.precoCentimos) })
+    items.push({ id: p.id, qty: l.quantidade, gross_price: eur(l.precoCentimos), ...(l.descontoCentimos > 0 ? { discount_amount: eur(l.descontoCentimos) } : {}) })
   }
 
   // Um valor por método (os reembolsos descontam no mesmo método)
@@ -166,9 +167,9 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       stock_operation: m === 'normal' ? 'out' : 'none',
       items,
       payments,
-      ...(t.desconto > 0 ? { discount_amount: eur(t.desconto) } : {}),
+      ...(t.descontoGeral > 0 ? { discount_amount: eur(t.descontoGeral) } : {}),
       // Sem NIF não se manda cliente (fica consumidor final)
-      ...(nif ? { client: { fiscal_id: nif, name: nome, country: 'PT', address: b.empresa?.morada || '', postalcode: b.empresa?.codigoPostal || '', city: b.empresa?.cidade || '' } } : {}),
+      ...(nif ? { client: { fiscal_id: nif, name: nome, country: pais, address: b.empresa?.morada || '', postalcode: b.empresa?.codigoPostal || '', city: b.empresa?.cidade || '' } } : {}),
     },
   }
 }

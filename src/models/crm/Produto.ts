@@ -13,6 +13,8 @@ const ProdutoSchema = new Schema(
     taxaIva: { type: Number, enum: TAXAS_IVA, default: 23 },
     duracaoMinutos: { type: Number, min: 0, max: 1440, default: 0 },
     porPessoa: { type: Boolean, default: false }, // preço por pessoa (quantidade = nº de pessoas)
+    escaloes: { type: [new Schema({ de: { type: Number, min: 2, max: 10000 }, precoCentimos: { type: Number, min: 0 } }, { _id: false })], default: undefined }, // preço a partir de X (ex. 20 pessoas)
+    stockMinimo: { type: Number, min: 0, max: 100_000, default: 10 }, // abaixo disto avisa para comprar
     ativo: { type: Boolean, default: true },
     subcategoria: { type: String, trim: true, maxlength: 80, default: '' }, // categoria no Cloudware (ex. Vinhos, Cerveja)
     posId: { type: Number }, // id do produto no Cloudware (faturação)
