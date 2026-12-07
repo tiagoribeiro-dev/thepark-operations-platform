@@ -21,7 +21,9 @@ export async function GET(req: Request) {
   if (tipoDaOferta(p.get('oferta') ?? '', pessoas).tipo === 'room_rental') return NextResponse.json({ cheias: [] })
   try {
     await ligarBD()
-    return NextResponse.json({ cheias: horasCheias((await ocupacao(data, data))[data] ?? [], Math.ceil(pessoas)) })
+    // Os dados de demonstração não tapam horas aos clientes verdadeiros (pode sair quando forem apagados)
+    const doDia = ((await ocupacao(data, data))[data] ?? []).filter(o => !o.demo)
+    return NextResponse.json({ cheias: horasCheias(doDia, Math.ceil(pessoas)) })
   } catch (e) {
     console.error('Erro nas horas para o site:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })
