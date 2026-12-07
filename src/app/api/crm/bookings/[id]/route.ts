@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
+import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
 import Enquiry from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
 import Produto from '@/models/crm/Produto'
