@@ -50,6 +50,7 @@ export const textoParaHtml = (texto: string) =>
 export async function enviarEmail(m: {
   para: string
   cc?: string
+  bcc?: string
   assunto: string
   texto: string
   inReplyTo?: string
@@ -71,6 +72,7 @@ export async function enviarEmail(m: {
     from: { name: cfg.nome, address: cfg.utilizador },
     to: m.para,
     cc: m.cc || undefined,
+    bcc: m.bcc || undefined,
     subject: m.assunto,
     text: m.texto,
     html,

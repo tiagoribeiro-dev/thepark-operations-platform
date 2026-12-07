@@ -55,7 +55,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST (formulário) dados = JSON { para, cc, assunto, corpo, templateId, respondeA }, anexos = ficheiros -> envia o email e guarda-o na conversa
+// POST (formulário) dados = JSON { para, cc, bcc, assunto, corpo, templateId, respondeA }, anexos = ficheiros -> envia o email e guarda-o na conversa
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -69,9 +69,10 @@ export async function POST(req: Request, { params }: Ctx) {
   if (ficheiros.reduce((s, f) => s + f.size, 0) > MAX_ANEXOS) return NextResponse.json({ error: 'anexos_grandes' }, { status: 413 })
   const para = enderecos(b?.para)
   const cc = b?.cc ? enderecos(b.cc) : []
+  const bcc = b?.bcc ? enderecos(b.bcc) : []
   const assunto = txt(b?.assunto, 300)
   const corpo = txt(b?.corpo, 50000)
-  if (!para?.length || !cc || !assunto || !corpo) return NextResponse.json({ error: 'email_invalido' }, { status: 400 })
+  if (!para?.length || !cc || !bcc || !assunto || !corpo) return NextResponse.json({ error: 'email_invalido' }, { status: 400 })
 
   try {
     await ligarBD()
@@ -91,7 +92,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const assuntoFinal = assuntoComNumero(assunto, enquiry.numero)
     const anexos = await Promise.all(ficheiros.map(async f => ({ filename: f.name, content: Buffer.from(await f.arrayBuffer()), contentType: f.type || undefined })))
-    const enviado = await enviarEmail({ para: para.join(', '), cc: cc.join(', '), assunto: assuntoFinal, texto: corpo, inReplyTo, references, anexos })
+    const enviado = await enviarEmail({ para: para.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), assunto: assuntoFinal, texto: corpo, inReplyTo, references, anexos })
     const autor = quem(sessao)
 
     await EmailMensagem.create({
@@ -101,6 +102,7 @@ export async function POST(req: Request, { params }: Ctx) {
       de: enviado.de,
       para: para.join(', '),
       cc: cc.join(', '),
+      bcc: bcc.join(', '),
       assunto: assuntoFinal,
       texto: corpo,
       html: enviado.html,

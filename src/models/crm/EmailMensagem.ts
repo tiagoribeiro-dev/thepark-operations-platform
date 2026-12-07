@@ -9,6 +9,7 @@ const EmailMensagemSchema = new Schema(
     de: { type: String, maxlength: 300 },
     para: { type: String, maxlength: 1000 },
     cc: { type: String, maxlength: 1000, default: '' },
+    bcc: { type: String, maxlength: 1000, default: '' }, // só nos enviados por nós
     assunto: { type: String, maxlength: 500 },
     texto: { type: String, maxlength: 200000, default: '' }, // versão texto (para mostrar e pesquisar)
     html: { type: String, maxlength: 500000, default: '' },

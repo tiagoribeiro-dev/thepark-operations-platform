@@ -9,18 +9,18 @@ import { useTextosEnquiry, dataPT, hoje } from '../textos'
 export type Atividade = { _id: string; tipo: string; assunto: string; descricao?: string; dataLimite?: string; resultado?: string; concluida: boolean; responsavel?: { nome?: string }; utilizador?: { nome?: string }; createdAt: string }
 export type Historico = { _id: string; acao: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[]; createdAt: string }
 type Email = {
-  _id: string; direcao: 'enviado' | 'recebido'; de: string; para: string; cc?: string; assunto: string
+  _id: string; direcao: 'enviado' | 'recebido'; de: string; para: string; cc?: string; bcc?: string; assunto: string
   texto: string; data: string; utilizador?: { nome?: string }; anexos?: { nome: string; tamanho: number }[]
 }
 type Template = { _id: string; nome: string; assunto: string; corpo: string; idioma: string }
-type Compor = { para: string; cc: string; assunto: string; corpo: string; templateId: string; respondeA: string }
+type Compor = { para: string; cc: string; bcc: string; assunto: string; corpo: string; templateId: string; respondeA: string }
 
 const TXT = {
   pt: {
     atualizar: 'Ver emails novos',
     nao_config: 'O email ainda não está ligado: falta pôr a palavra-passe do email no servidor. Até lá não dá para enviar nem receber.',
     erro_sinc: 'Não foi possível ir buscar emails novos agora.',
-    template: 'Modelo', sem_template: '— Sem modelo —', para: 'Para', cc: 'Cc', mensagem: 'Mensagem',
+    template: 'Modelo', sem_template: '— Sem modelo —', para: 'Para', cc: 'Cc', bcc: 'Bcc', mensagem: 'Mensagem',
     enviar: 'Enviar', a_enviar: 'A enviar...', enviado: 'Enviado', recebido: 'Recebido', responder: 'Responder',
     erro_envio: 'O email não foi enviado. Verifique os endereços e tente de novo.', invalido: 'Verifique o Para, o Assunto e a Mensagem.',
     de: 'De', mais: 'Ver mais', menos: 'Ver menos', por: 'por',
@@ -30,7 +30,7 @@ const TXT = {
     atualizar: 'Check new emails',
     nao_config: 'Email is not connected yet: the email password is missing on the server. Sending and receiving are off until then.',
     erro_sinc: 'Could not fetch new emails right now.',
-    template: 'Template', sem_template: '— No template —', para: 'To', cc: 'Cc', mensagem: 'Message',
+    template: 'Template', sem_template: '— No template —', para: 'To', cc: 'Cc', bcc: 'Bcc', mensagem: 'Message',
     enviar: 'Send', a_enviar: 'Sending...', enviado: 'Sent', recebido: 'Received', responder: 'Reply',
     erro_envio: 'The email was not sent. Check the addresses and try again.', invalido: 'Check To, Subject and Message.',
     de: 'From', mais: 'Show more', menos: 'Show less', por: 'by',
@@ -70,7 +70,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
   const [aberto, setAberto] = useState<Abrir | null>(null)
   const [filtro, setFiltro] = useState<'tudo' | Abrir>('tudo')
   const [form, setForm] = useState({ assunto: '', descricao: '', dataLimite: '', responsavelId: '', resultado: 'answered' })
-  const [compor, setCompor] = useState<Compor>({ para: '', cc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
+  const [compor, setCompor] = useState<Compor>({ para: '', cc: '', bcc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
   const [anexos, setAnexos] = useState<File[]>([])
   const [emails, setEmails] = useState<Email[]>([])
   const [configurado, setConfigurado] = useState(true)
@@ -113,7 +113,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
     if (aberto === novo) return setAberto(null)
     setAberto(novo)
     setAnexos([])
-    if (novo === 'email') setCompor({ para: lead.email ?? '', cc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
+    if (novo === 'email') setCompor({ para: lead.email ?? '', cc: '', bcc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
     else setForm({ assunto: novo === 'call' ? t.chamada : '', descricao: '', dataLimite: novo === 'task' ? hoje() : '', responsavelId: String(session?.user?.id ?? ''), resultado: 'answered' })
   }
 
@@ -121,7 +121,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
     setErro('')
     setAberto('email')
     setAnexos([])
-    setCompor({ para: e.de.match(/<([^>]+)>/)?.[1] ?? e.de, cc: '', assunto: /^re:/i.test(e.assunto) ? e.assunto : `Re: ${e.assunto}`, corpo: '', templateId: '', respondeA: e._id })
+    setCompor({ para: e.de.match(/<([^>]+)>/)?.[1] ?? e.de, cc: '', bcc: '', assunto: /^re:/i.test(e.assunto) ? e.assunto : `Re: ${e.assunto}`, corpo: '', templateId: '', respondeA: e._id })
   }
 
   const escolherTemplate = (tid: string) => {
@@ -201,8 +201,9 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
             {templates.map(tp => <option key={tp._id} value={tp._id}>{tp.nome} ({tp.idioma})</option>)}
           </select>
           <div className="grid grid-cols-2 gap-2">
-            <input value={compor.para} onChange={e => setCompor({ ...compor, para: e.target.value })} placeholder={te.para} aria-label={te.para} className={campo} />
+            <input value={compor.para} onChange={e => setCompor({ ...compor, para: e.target.value })} placeholder={te.para} aria-label={te.para} className={`${campo} col-span-2`} />
             <input value={compor.cc} onChange={e => setCompor({ ...compor, cc: e.target.value })} placeholder={te.cc} aria-label={te.cc} className={campo} />
+            <input value={compor.bcc} onChange={e => setCompor({ ...compor, bcc: e.target.value })} placeholder={te.bcc} aria-label={te.bcc} className={campo} />
           </div>
           <input value={compor.assunto} onChange={e => setCompor({ ...compor, assunto: e.target.value })} placeholder={t.assunto} aria-label={t.assunto} maxLength={300} className={campo} />
           <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} rows={10} maxLength={50000} className={campo} />
@@ -292,7 +293,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
       <li key={e._id} className={`rounded-md border p-3 ${recebido ? 'border-blue-200 bg-blue-50/40 mr-6' : 'border-park-200 bg-park-50/40 ml-6'}`}>
         <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
           <span className={`font-semibold px-2 py-0.5 rounded-full ${recebido ? 'bg-blue-100 text-blue-800' : 'bg-park-100 text-park-800'}`}>{recebido ? te.recebido : te.enviado}</span>
-          <span className="truncate">{recebido ? `${te.de}: ${e.de}` : `${te.para}: ${e.para}${e.cc ? ` · Cc: ${e.cc}` : ''}`}</span>
+          <span className="truncate">{recebido ? `${te.de}: ${e.de}` : `${te.para}: ${e.para}${e.cc ? ` · Cc: ${e.cc}` : ''}${e.bcc ? ` · Bcc: ${e.bcc}` : ''}`}</span>
           {!recebido && e.utilizador?.nome && <span>· {te.por} {e.utilizador.nome}</span>}
           <span className="ml-auto whitespace-nowrap">{new Date(e.data).toLocaleString('pt-PT')}</span>
         </div>
