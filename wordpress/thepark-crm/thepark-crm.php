@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.5.1
+ * Version: 1.5.2
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -280,6 +280,28 @@ add_action('wp_footer', function () {
   }
   ver();
 })();
+</script>
+    <?php
+}, 30);
+
+// O Stripe só aceita o número do MB WAY com indicativo, e quase ninguém o escreve:
+// com o MB WAY escolhido no checkout, o número passa sozinho para o formato +351912345678.
+add_action('wp_footer', function () {
+    if (!function_exists('is_checkout') || !is_checkout()) {
+        return;
+    }
+    ?>
+<script>
+addEventListener('load', function () {
+  var d = window.wp && wp.data;
+  if (!d || !d.select('wc/store/payment') || !d.select('wc/store/cart')) return;
+  d.subscribe(function () {
+    if (d.select('wc/store/payment').getActivePaymentMethod() !== 'stripe_mbway') return;
+    var tel = d.select('wc/store/cart').getCustomerData().billingAddress.phone || '';
+    var n = tel.replace(/[^0-9+]/g, '').replace(/^00/, '+').replace(/^(351)?([0-9]{9})$/, '+351$2');
+    if (n !== tel && /^[+][0-9]{8,15}$/.test(n)) d.dispatch('wc/store/cart').setBillingAddress({ phone: n });
+  });
+});
 </script>
     <?php
 }, 30);
