@@ -68,7 +68,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const limpar = () => { setItens([]); usarCodigo(null); setFora([]); lerStock() }
 
   return {
-    produtos, stock, itens, pessoas, desconto, setDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
+    produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
     faturacao, juntar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar,
   }
 }
@@ -234,7 +234,7 @@ export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, s
 
 export function ResumoCarrinho({ carrinho }: { carrinho: Carrinho }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta } = carrinho
+  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta } = carrinho
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
 
@@ -268,7 +268,7 @@ export function ResumoCarrinho({ carrinho }: { carrinho: Carrinho }) {
                 </span>
                 <button type="button" onClick={() => mudarQtd(x.produto._id, -x.quantidade)} aria-label={`${t.tirar} ${x.produto.nome}`} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
               </div>
-              {conta.desconto > 0 && (
+              {haDesconto && (
                 <label className={`ml-[4.75rem] flex items-center gap-1.5 text-xs ${podeDesconto(x.produto) ? 'text-gray-600' : 'text-gray-300'}`}>
                   <input type="checkbox" checked={temDesconto(x.produto)} disabled={!podeDesconto(x.produto)} onChange={() => mudarDesconto(x.produto)} className="h-3.5 w-3.5 accent-park-600" />
                   {t.k_desc_em}
