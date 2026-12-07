@@ -1,11 +1,13 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import type { Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
 
 type Produto = {
   _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
   duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string; posId?: number
+  stockMinimo?: number; escaloes?: Escalao[]
 }
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
 
@@ -20,6 +22,8 @@ export default function Products() {
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')
   const [categoria, setCategoria] = useState('')
+  const [soPouco, setSoPouco] = useState(false)
+  useEffect(() => setSoPouco(new URLSearchParams(window.location.search).get('stock') === 'pouco'), [])
   const [stock, setStock] = useState<Record<string, number>>({})
   const [categoriasPos, setCategoriasPos] = useState<{ id: number; nome: string }[]>([])
   const [noPos, setNoPos] = useState(true)
@@ -37,7 +41,8 @@ export default function Products() {
   useEffect(() => { fetch('/api/crm/produtos/categorias-pos').then(r => (r.ok ? r.json() : [])).then(setCategoriasPos).catch(() => {}) }, [])
 
   const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const aMostrar = lista.filter(p => (!categoria || p.categoria === categoria) && simples(p.nome).includes(simples(busca.trim())))
+  const pouco = (p: Produto) => p.ativo && p.posId !== undefined && stock[p.posId] < (p.stockMinimo ?? 10)
+  const aMostrar = lista.filter(p => (!soPouco || pouco(p)) && (!categoria || p.categoria === categoria) && simples(p.nome).includes(simples(busca.trim())))
   const criarNoPos = !!atual && !atual._id && noPos && categoriasPos.length > 0
 
   const abrir = (p: Produto) => {
@@ -150,6 +155,29 @@ export default function Products() {
               <span className="block text-xs text-gray-600 mb-1">{t.p_codigo}</span>
               <input value={atual.codigo} onChange={e => mudar('codigo', e.target.value)} maxLength={50} className={campo} />
             </label>
+            {(atual.posId || temStock) && (
+              <label className="block">
+                <span className="block text-xs text-gray-600 mb-1">{t.k_minimo}</span>
+                <input type="number" min={0} max={100000} value={atual.stockMinimo ?? 10} onChange={e => mudar('stockMinimo', Number(e.target.value) || 0)} className={campo} />
+              </label>
+            )}
+          </div>
+          <div className="text-sm text-gray-700 space-y-1">
+            <p className="text-xs text-gray-600">{t.k_escaloes}</p>
+            {(atual.escaloes ?? []).map((x, i) => {
+              const por = (n: Partial<Escalao>) => mudar('escaloes', atual.escaloes!.map((y, j) => (j === i ? { ...y, ...n } : y)))
+              return (
+                <div key={i} className="flex items-center gap-2">
+                  <span>{t.k_a_partir}</span>
+                  <input type="number" min={2} value={x.de || ''} onChange={e => por({ de: Number(e.target.value) })} aria-label={t.k_a_partir} className={`${campo} !w-20`} />
+                  <span>:</span>
+                  <input type="number" min={0} step="0.01" value={x.precoCentimos / 100 || ''} onChange={e => por({ precoCentimos: Math.round(Number(e.target.value) * 100) })} aria-label={t.p_preco} className={`${campo} !w-24`} />
+                  <span>{t.k_cada}</span>
+                  <button type="button" onClick={() => mudar('escaloes', atual.escaloes!.filter((_, j) => j !== i))} className="text-xs text-gray-400 hover:text-red-600">{t.tirar}</button>
+                </div>
+              )
+            })}
+            <button type="button" onClick={() => mudar('escaloes', [...(atual.escaloes ?? []), { de: 0, precoCentimos: 0 }])} className="text-park-700 font-medium hover:underline">+ {t.k_mais_escalao}</button>
           </div>
           <div className="flex flex-wrap gap-6 text-sm text-gray-700">
             <label className="flex items-center gap-2">
@@ -214,6 +242,11 @@ export default function Products() {
               </button>
             ))}
           </div>
+          {(soPouco || lista.some(pouco)) && (
+            <button onClick={() => setSoPouco(!soPouco)} aria-pressed={soPouco} className={`px-3 py-1 text-sm rounded-full border ${soPouco ? 'bg-amber-600 border-amber-600 text-white' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
+              {t.k_stock_baixo.replace('{n}', String(lista.filter(pouco).length))}
+            </button>
+          )}
           {aMostrar.length === 0 && <p className="text-sm text-gray-500">{t.w_nada.replace('{q}', busca)}</p>}
         </div>
         <div className="overflow-x-auto">
@@ -238,7 +271,7 @@ export default function Products() {
                   <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria]}</td>
                   <td className="px-4 py-2 text-right text-gray-900">{euros(p.precoCentimos)}{p.porPessoa ? ' /pp' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.taxaIva}%</td>
-                  <td className={`px-4 py-2 text-right ${p.posId && stock[p.posId] <= 0 ? 'text-red-600 font-medium' : 'text-gray-700'}`}>{p.posId ? stock[p.posId] ?? '' : ''}</td>
+                  <td className={`px-4 py-2 text-right ${p.posId && stock[p.posId] <= 0 ? 'text-red-600 font-medium' : pouco(p) ? 'text-amber-700 font-medium' : 'text-gray-700'}`}>{p.posId ? stock[p.posId] ?? '' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>
                 </tr>
               ))}

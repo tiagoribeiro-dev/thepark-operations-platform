@@ -4,9 +4,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon, UserGroupIcon, CakeIcon, BriefcaseIcon,
-  AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon, ShoppingCartIcon, ChatBubbleLeftEllipsisIcon, ShoppingBagIcon,
+  AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon, ShoppingCartIcon, LockClosedIcon, ExclamationTriangleIcon, ChatBubbleLeftEllipsisIcon, ShoppingBagIcon,
 } from '@heroicons/react/24/outline'
+import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
+import { normalizarRole } from '@/lib/permissoes'
+import Disponibilidade from '@/app/components/Disponibilidade'
 import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
 
 type Linha = {
@@ -35,6 +38,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const { language } = useLanguage()
   const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const router = useRouter()
+  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
   const hoje = hojeISO()
   const dia = !soHoje && DATA.test(diaPedido) ? diaPedido : hoje
   const segunda = inicioSemana(dia)
@@ -58,6 +62,27 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
     return () => { atual = false }
   }, [pedido])
 
+  // Pré-reservas das leads e autoconsumo da equipa nesse dia
+  const [pre, setPre] = useState<{ hora: string; nome: string; pessoas: number }[]>([])
+  const [consumos, setConsumos] = useState<{ _id: string; hora: string; quem: { nome: string }; linhas: { nome: string; quantidade: number }[] }[]>([])
+  useEffect(() => {
+    let atual = true
+    setPre([])
+    setConsumos([])
+    fetch(`/api/crm/disponibilidade?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : { dias: {} })).then(j => atual && setPre((j.dias[dia] ?? []).filter((o: any) => o.preReserva))).catch(() => {})
+    fetch(`/api/crm/autoconsumo?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : [])).then(j => atual && setConsumos(j)).catch(() => {})
+    return () => { atual = false }
+  }, [dia])
+
+  // Produtos do bar com pouco stock (só na página de hoje)
+  const [poucoStock, setPoucoStock] = useState(0)
+  useEffect(() => {
+    if (!soHoje) return
+    Promise.all(['/api/crm/produtos?ativos=1', '/api/crm/produtos/stock'].map(u => fetch(u).then(r => (r.ok ? r.json() : Promise.reject()))))
+      .then(([ps, stock]) => setPoucoStock(ps.filter((p: any) => stock[p.posId] < (p.stockMinimo ?? 10)).length))
+      .catch(() => {})
+  }, [soHoje])
+
   const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`)
 
   const vendas = (lista ?? []).filter(b => b.data === dia && b.tipo === 'sale' && !inativa(b))
@@ -67,9 +92,12 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const stats = [
     { nome: t.st_bookings, valor: String(ativas.length), icone: CalendarDaysIcon, cor: 'text-park-600 bg-park-100' },
     { nome: t.st_pessoas, valor: String(ativas.reduce((s, b) => s + (b.pessoas || 0), 0)), icone: UserGroupIcon, cor: 'text-park-600 bg-park-100' },
+    ...(admin ? [
     { nome: t.st_faturacao, valor: euros([...ativas, ...vendas].reduce((s, b) => s + b.total, 0)), icone: SparklesIcon, cor: 'text-park-600 bg-park-100' },
     { nome: t.st_receber, valor: euros(ativas.reduce((s, b) => s + Math.max(0, b.emFalta), 0)), icone: TicketIcon, cor: 'text-park-600 bg-park-100' },
+    ] : []),
   ]
+  const atividades = Object.entries(ativas.reduce<Record<string, number>>((g, b) => ({ ...g, [b.tipo]: (g[b.tipo] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
 
   const dataGrande = new Date(`${dia}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const horaAgora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`
@@ -150,8 +178,14 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       </section>
       )}
 
+      {soHoje && poucoStock > 0 && (
+        <Link href="/bookings/products?stock=pouco" className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-amber-900 font-medium hover:bg-amber-100">
+          <ExclamationTriangleIcon className="h-5 w-5" />{t.k_stock_baixo.replace('{n}', String(poucoStock))}
+        </Link>
+      )}
+
       {/* Números do dia */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <section className={`grid grid-cols-2 gap-3 sm:gap-4 ${admin ? 'lg:grid-cols-4' : ''}`}>
         {stats.map(s => (
           <div key={s.nome} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3">
             <span className={`h-11 w-11 rounded-xl flex items-center justify-center ${s.cor}`}>
@@ -165,6 +199,24 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
         ))}
       </section>
 
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_26rem] gap-5 items-start">
+      <div className="space-y-5 min-w-0">
+      {atividades.length > 0 && (
+        <ul aria-label={t.k_atividades} className="flex flex-wrap gap-2">
+          {atividades.map(([tipo, n]) => {
+            const cor = COR_TIPO[tipo] ?? COR_TIPO.other
+            return <li key={tipo} className={`px-3 py-1.5 rounded-full text-sm font-semibold ${cor.fundo} ${cor.texto}`}>{n} × {t.tipos[tipo]}</li>
+          })}
+        </ul>
+      )}
+      {pre.length > 0 && (
+        <section className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
+          <h2 className="flex items-center gap-2 font-semibold text-amber-900 mb-1"><LockClosedIcon className="h-5 w-5" />{t.k_pre}</h2>
+          <ul className="text-sm text-amber-900">
+            {pre.map((o, i) => <li key={i}><b>{o.hora}</b> · {o.nome} · {t.pessoas_n.replace('{n}', String(o.pessoas))}</li>)}
+          </ul>
+        </section>
+      )}
       {/* Agenda do dia */}
       <section className="space-y-3">
         {lista === null ? (
@@ -221,6 +273,26 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
           </ul>
         </section>
       )}
+      {consumos.length > 0 && (
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 sm:p-5">
+          <h2 className="font-semibold text-gray-900 mb-2">{t.k_auto_hoje} ({consumos.length})</h2>
+          <ul className="divide-y divide-gray-100 text-sm">
+            {consumos.map(c => (
+              <li key={c._id} className="flex gap-3 py-2">
+                <span className="text-gray-500">{c.hora}</span>
+                <span className="font-medium text-gray-900">{c.quem.nome}</span>
+                <span className="flex-1 text-gray-700">{c.linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      </div>
+      <aside className="xl:sticky xl:top-4 bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
+        <h2 className="font-semibold text-gray-900 mb-3">{t.k_livres}</h2>
+        <Disponibilidade data={dia} comDias={false} />
+      </aside>
+      </div>
     </div>
   )
 }

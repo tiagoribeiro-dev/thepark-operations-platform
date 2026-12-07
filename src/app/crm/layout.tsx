@@ -2,10 +2,10 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeftIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import Voltar from '@/app/components/Voltar'
 import Pesquisa from './Pesquisa'
 
 type Chave = keyof (typeof translations)['pt']
@@ -33,8 +33,8 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
       {/* Barra de cima: logótipo, pesquisa global, idioma */}
       <header className="bg-white border-b border-gray-200">
         <div className="flex items-center gap-3 px-4 py-2">
-          <Link href="/portal" className="flex items-center gap-2 shrink-0 text-gray-500 hover:text-park-700" title={t.crm_back_portal}>
-            <ArrowLeftIcon className="h-4 w-4" />
+          <Voltar className="p-1 text-gray-500 hover:text-park-700" />
+          <Link href="/portal" className="shrink-0" title={t.crm_back_portal}>
             <Image src="/the-park-logo.png" alt="The Park" width={32} height={32} className="h-8 w-8 rounded-full" />
           </Link>
           <span className="font-bold text-gray-800 shrink-0 hidden sm:inline">CRM</span>

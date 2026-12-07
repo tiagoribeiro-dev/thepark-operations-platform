@@ -2,8 +2,9 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { ArrowLeftIcon, CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import Voltar from '@/app/components/Voltar'
 import { useTextosBooking } from './textos'
 
 // Bookings: área própria (fora do CRM), para a receção trabalhar o dia-a-dia.
@@ -15,15 +16,16 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
     { href: '/bookings/calendar', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname.startsWith('/bookings/calendar') },
     { href: '/bookings/list', nome: t.nav_lista, icone: ListBulletIcon, ativo: pathname.startsWith('/bookings/list') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
+    { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
   ]
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-park-50 via-white to-park-100 font-sans">
       <header className="bg-gradient-to-r from-park-700 via-park-600 to-park-500 text-white shadow-md">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+        <div className="max-w-[1800px] mx-auto px-4 sm:px-6">
           <div className="flex items-center gap-3 py-3">
-            <Link href="/portal" className="flex items-center gap-2 text-white/80 hover:text-white" title="Portal">
-              <ArrowLeftIcon className="h-4 w-4" />
+            <Voltar className="p-1 text-white/80 hover:text-white" />
+            <Link href="/portal" title="Portal">
               <Image src="/the-park-logo.png" alt="The Park" width={36} height={36} className="h-9 w-9 rounded-full ring-2 ring-white/40" />
             </Link>
             <div className="mr-auto leading-tight">
@@ -60,7 +62,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
           </nav>
         </div>
       </header>
-      <main className="max-w-7xl mx-auto p-4 sm:p-6">{children}</main>
+      <main className="max-w-[1800px] mx-auto p-4 sm:p-6">{children}</main>
     </div>
   )
 }
