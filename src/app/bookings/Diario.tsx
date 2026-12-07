@@ -8,7 +8,8 @@ import {
 } from '@heroicons/react/24/outline'
 import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
-import { normalizarRole } from '@/lib/permissoes'
+import { eGestor, normalizarRole, podeVer } from '@/lib/permissoes'
+import { duracao, hhmm, minutos } from '@/lib/crm/campos'
 import Caixa from './Caixa'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
@@ -24,6 +25,7 @@ export const ICONE: Record<string, typeof CakeIcon> = {
   experience: SparklesIcon, kids_party: CakeIcon, teambuilding: BriefcaseIcon,
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }
+type Fora = { hora: string; nome: string; pessoas: number; minutos?: number; campos?: number[]; preReserva?: boolean; bookNow?: string; lead?: string; ate?: string; aceite?: boolean }
 const inativa = (b: Linha) => b.estado === 'cancelled' || b.estado === 'no_show'
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -39,7 +41,8 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const { language } = useLanguage()
   const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const router = useRouter()
-  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
+  const eu = useSession().data?.user
+  const admin = normalizarRole(eu?.role) === 'admin'
   const hoje = hojeISO()
   const dia = !soHoje && DATA.test(diaPedido) ? diaPedido : hoje
   const segunda = inicioSemana(dia)
@@ -63,14 +66,12 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
     return () => { atual = false }
   }, [pedido])
 
-  // Pré-reservas das leads, o que ainda está no BookNow e autoconsumo da equipa nesse dia
-  const [fora, setFora] = useState<{ hora: string; nome: string; pessoas: number; preReserva?: boolean; bookNow?: string }[]>([])
+  // Pré-reservas das leads e o que ainda está no BookNow (nos mesmos dias), e autoconsumo da equipa nesse dia
+  const [porDia, setPorDia] = useState<Record<string, Fora[]>>({})
   const [consumos, setConsumos] = useState<{ _id: string; hora: string; quem: { nome: string }; linhas: { nome: string; quantidade: number }[] }[]>([])
   useEffect(() => {
     let atual = true
-    setFora([])
     setConsumos([])
-    fetch(`/api/crm/disponibilidade?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : { dias: {} })).then(j => atual && setFora(j.dias[dia] ?? [])).catch(() => {})
     fetch(`/api/crm/autoconsumo?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : [])).then(j => atual && setConsumos(j)).catch(() => {})
     return () => { atual = false }
   }, [dia])
@@ -80,9 +81,17 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   useEffect(() => {
     if (!soHoje) return
     Promise.all(['/api/crm/produtos?ativos=1', '/api/crm/produtos/stock'].map(u => fetch(u).then(r => (r.ok ? r.json() : Promise.reject()))))
-      .then(([ps, stock]) => setPoucoStock(ps.filter((p: any) => stock[p.posId] < (p.stockMinimo ?? 10)).length))
+      .then(([ps, stock]) => setPoucoStock(ps.filter((p: any) => stock[p.posId] < (p.stockMinimo || -Infinity)).length))
       .catch(() => {})
   }, [soHoje])
+
+  useEffect(() => {
+    let atual = true
+    setPorDia({})
+    fetch(`/api/crm/disponibilidade?${pedido}`).then(r => (r.ok ? r.json() : { dias: {} })).then(j => atual && setPorDia(j.dias)).catch(() => {})
+    return () => { atual = false }
+  }, [pedido])
+  const fora = porDia[dia] ?? []
 
   const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`)
 
@@ -95,6 +104,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const canceladas = doDia.filter(inativa)
   const stats = [
     { nome: t.st_bookings, valor: String(contar.length), icone: CalendarDaysIcon },
+    { nome: t.k_pre, valor: String(pre.length), icone: LockClosedIcon },
     { nome: t.st_pessoas, valor: String(contar.reduce((s, b) => s + (b.pessoas || 0), 0)), icone: UserGroupIcon },
     ...(admin ? [
     { nome: t.st_faturacao, valor: euros([...ativas, ...vendas].reduce((s, b) => s + b.total, 0)), icone: SparklesIcon },
@@ -109,7 +119,9 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const dataGrande = new Date(`${dia}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const horaAgora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`
   // Onde fica a linha "Agora" (só no dia de hoje)
-  const iAgora = dia === hoje ? ativas.findIndex(b => b.hora > horaAgora) : -2
+  const agenda: { hora: string; b?: Linha; p?: Fora }[] = [...ativas.map(b => ({ hora: b.hora, b })), ...pre.map(p => ({ hora: p.hora, p }))].sort((a, b) => a.hora.localeCompare(b.hora))
+  const iAgora = dia === hoje ? agenda.findIndex(x => x.hora > horaAgora) : -2
+  const abreLeads = eGestor(eu?.role) && podeVer(eu?.role, eu?.permissions, 'crm')
 
   return (
     <div className="space-y-5">
@@ -159,6 +171,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
         <div className="grid grid-cols-7 gap-1.5 sm:gap-2 mt-4">
           {semana.map(d => {
             const n = (lista ?? []).filter(b => b.data === d && b.tipo !== 'sale' && !inativa(b)).length
+            const nPre = (porDia[d] ?? []).filter(o => o.preReserva).length
             const data = new Date(`${d}T12:00:00`)
             const escolhido = d === dia
             return (
@@ -173,10 +186,9 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
                   {data.toLocaleDateString(local, { weekday: 'short' }).replace('.', '').slice(0, 3)}
                 </span>
                 <span className="text-lg font-bold leading-tight">{data.getDate()}</span>
-                <span className={`mt-0.5 h-5 min-w-[1.25rem] px-1.5 rounded-full text-[11px] font-semibold flex items-center justify-center ${
-                  n ? (escolhido ? 'bg-white text-park-700' : 'bg-park-100 text-park-700') : 'opacity-0'
-                }`}>
-                  {n}
+                <span className="mt-0.5 h-5 flex items-center gap-1 text-[11px] font-semibold">
+                  {n > 0 && <span className={`h-5 min-w-[1.25rem] px-1.5 rounded-full flex items-center justify-center ${escolhido ? 'bg-white text-park-700' : 'bg-park-100 text-park-700'}`}>{n}</span>}
+                  {nPre > 0 && <span title={t.k_pre} className="h-5 px-1.5 rounded-full flex items-center justify-center gap-0.5 bg-amber-100 text-amber-900"><LockClosedIcon className="h-3 w-3" />{nPre}</span>}
                 </span>
               </button>
             )
@@ -192,7 +204,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       )}
 
       {/* Números do dia */}
-      <section className={`grid grid-cols-2 gap-3 sm:gap-4 ${admin ? 'lg:grid-cols-4' : ''}`}>
+      <section className={`grid grid-cols-2 gap-3 sm:gap-4 ${admin ? 'lg:grid-cols-5' : 'sm:grid-cols-3'}`}>
         {stats.map(s => <Caixa key={s.nome} nome={s.nome} valor={lista ? s.valor : '…'} icone={s.icone} />)}
       </section>
 
@@ -203,14 +215,6 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_26rem] gap-5 items-start">
       <div className="space-y-5 min-w-0">
-      {pre.length > 0 && (
-        <section className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
-          <h2 className="flex items-center gap-2 font-semibold text-amber-900 mb-1"><LockClosedIcon className="h-5 w-5" />{t.k_pre}</h2>
-          <ul className="text-sm text-amber-900">
-            {pre.map((o, i) => <li key={i}><b>{o.hora}</b> · {o.nome} · {t.pessoas_n.replace('{n}', String(o.pessoas))}</li>)}
-          </ul>
-        </section>
-      )}
       {bookNow.length > 0 && (
         <section className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-4">
           <h2 className="flex items-center gap-2 font-semibold text-gray-800 mb-1"><CalendarDaysIcon className="h-5 w-5" />{t.k_booknow}</h2>
@@ -223,7 +227,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       <section className="space-y-3">
         {lista === null ? (
           <p className="text-center text-gray-400 py-12">{t.a_carregar}</p>
-        ) : ativas.length === 0 && canceladas.length === 0 ? (
+        ) : agenda.length === 0 && canceladas.length === 0 ? (
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 py-14 text-center">
             <CalendarDaysIcon className="h-14 w-14 mx-auto text-park-200" />
             <p className="mt-3 text-gray-500">{t.sem_dia}</p>
@@ -234,13 +238,13 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
           </div>
         ) : (
           <>
-            {ativas.map((b, i) => (
-              <div key={b._id}>
+            {agenda.map((x, i) => (
+              <div key={x.b?._id ?? x.p?.lead}>
                 {i === iAgora && <LinhaAgora t={t} hora={horaAgora} />}
-                <CartaoBooking b={b} t={t} />
+                {x.b ? <CartaoBooking b={x.b} t={t} /> : <CartaoPreReserva p={x.p!} t={t} abre={abreLeads} />}
               </div>
             ))}
-            {iAgora === -1 && ativas.length > 0 && <LinhaAgora t={t} hora={horaAgora} />}
+            {iAgora === -1 && agenda.length > 0 && <LinhaAgora t={t} hora={horaAgora} />}
             {canceladas.length > 0 && (
               <div className="pt-4">
                 <p className="text-xs font-semibold uppercase tracking-wide text-gray-400 mb-2">{t.canceladas}</p>
@@ -310,6 +314,28 @@ function LinhaAgora({ t, hora }: { t: TextosBooking; hora: string }) {
       <span className="text-[11px] font-semibold uppercase">{t.agora}</span>
     </div>
   )
+}
+
+/** Horas bloqueadas para uma lead, à espera de se fazer a reserva. */
+function CartaoPreReserva({ p, t, abre }: { p: Fora; t: TextosBooking; abre: boolean }) {
+  const prazo = p.ate ? new Date(p.ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''
+  const conteudo = (
+    <>
+      <div className="w-14 sm:w-20 shrink-0 text-right pt-3">
+        <p className="text-base sm:text-lg font-bold text-gray-900">{p.hora}</p>
+        <p className="text-[11px] text-gray-400">{t.ate} {hhmm(minutos(p.hora) + duracao(p))}</p>
+      </div>
+      <div className={`flex-1 min-w-0 bg-amber-50 rounded-2xl border-2 border-dashed border-amber-300 p-3 sm:p-4 flex flex-wrap items-center gap-x-4 gap-y-2 ${abre ? 'group-hover:border-amber-500' : ''}`}>
+        <span className="h-10 w-10 rounded-xl flex items-center justify-center shrink-0 bg-amber-100 text-amber-800"><LockClosedIcon className="h-5 w-5" /></span>
+        <div className="min-w-[9rem] flex-1">
+          <p className="font-semibold text-gray-900 truncate">{p.nome}</p>
+          <p className="text-sm text-amber-900"><b>{t.k_pre_1}</b> · {p.aceite ? t.k_pre_aceite : t.k_pre_bloq.replace('{d}', prazo)}</p>
+        </div>
+        <span className="flex items-center gap-1 text-sm text-gray-700 bg-white rounded-full px-2.5 py-1"><UserGroupIcon className="h-4 w-4 text-gray-400" />{p.pessoas}</span>
+      </div>
+    </>
+  )
+  return abre ? <Link href={`/crm/leads/${p.lead}`} className="group flex items-stretch gap-3">{conteudo}</Link> : <div className="flex items-stretch gap-3">{conteudo}</div>
 }
 
 function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {

@@ -11,7 +11,7 @@ import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useLanguage } from '@/context/LanguageContext'
 import { Confirmar, Partes, postJSON, valorDasPartes, type Parte } from '../Loja'
 import JuntarProdutos from './JuntarProdutos'
-import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
+import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
 import { useTextosBooking, euros, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
@@ -95,14 +95,14 @@ export default function PaginaBooking() {
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pessoas }) }).catch(() => null)
     const j = await r?.json().catch(() => null)
     if (r?.ok) setMudanca(j?.participantes ?? null)
-    else setErro(t.erro)
+    else setErro(mensagemErroBooking(t, j?.error))
     await carregar()
   }
 
   const mudarEstado = async (estado: string) => {
     setErro('')
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado }) })
-    if (!r.ok) setErro(t.erro)
+    if (!r.ok) setErro(mensagemErroBooking(t, (await r.json().catch(() => ({}))).error))
     await carregar()
   }
 

@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import PreReservas from '@/app/components/PreReservas'
 import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias, type Autores } from '../textos'
 
 type Linha = {
@@ -18,7 +19,7 @@ export default function Pagina() {
   )
 }
 
-const VISTAS = ['hoje', 'proximas', 'passadas', 'todas', 'vendas'] as const
+const VISTAS = ['hoje', 'proximas', 'pre', 'passadas', 'todas', 'vendas'] as const
 
 /** Intervalo de datas de cada vista (como as list views do BookNow). */
 function intervalo(vista: string) {
@@ -53,6 +54,7 @@ function ListaBookings() {
   )
 
   useEffect(() => {
+    if (vista === 'pre') return
     setACarregar(true)
     const { de, ate } = intervalo(vista)
     fetch(`/api/crm/bookings?${new URLSearchParams({ q, estado, de, ate, pagina: String(pagina), ordem: vista === 'passadas' || vista === 'vendas' ? 'desc' : '', vendas: vista === 'vendas' ? 'so' : '' })}`)
@@ -61,7 +63,7 @@ function ListaBookings() {
       .finally(() => setACarregar(false))
   }, [q, estado, vista, pagina])
 
-  const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, passadas: t.vista_passadas, todas: t.vista_todas, vendas: t.v_vendas }
+  const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, pre: t.k_pre, passadas: t.vista_passadas, todas: t.vista_todas, vendas: t.v_vendas }
   const linhas = dados?.bookings ?? []
 
   return (
@@ -69,7 +71,7 @@ function ListaBookings() {
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>
-          <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>
+          {vista !== 'pre' && <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>}
         </div>
       </div>
 
@@ -85,6 +87,7 @@ function ListaBookings() {
             </button>
           ))}
         </div>
+        {vista !== 'pre' && <>
         <select value={estado} onChange={e => irPara({ estado: e.target.value, pagina: '' })} className="px-3 py-1.5 text-sm border border-gray-300 rounded-full">
           <option value="">{t.todos_estados}</option>
           {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
@@ -97,8 +100,10 @@ function ListaBookings() {
             className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-park-500"
           />
         </form>
+        </>}
       </div>
 
+      {vista === 'pre' ? <div className="p-4"><PreReservas /></div> : <>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
@@ -158,6 +163,7 @@ function ListaBookings() {
           <button disabled={pagina >= dados.paginas} onClick={() => irPara({ pagina: String(pagina + 1) })} className="px-3 py-1.5 border border-gray-300 rounded-full disabled:opacity-40">{t.seguinte}</button>
         </div>
       )}
+      </>}
     </div>
   )
 }

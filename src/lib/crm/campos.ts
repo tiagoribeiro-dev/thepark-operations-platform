@@ -82,6 +82,18 @@ export function arrumar<T extends Ocupacao>(reservas: T[]) {
   return blocos
 }
 
+/** A pré-reserva que não deixa marcar isto, se houver: as horas ficam mesmo bloqueadas nos campos dela.
+ *  Sem campos escolhidos, o grupo tem de caber nos que estão livres. */
+export function preReservaNoCaminho<T extends Ocupacao & { preReserva?: boolean }>(doDia: T[], nova: Ocupacao): T | undefined {
+  const ini = minutos(nova.hora)
+  const ate = ini + duracao(nova)
+  const nesseTempo = arrumar(doDia).filter(b => b.ini < ate && b.ate > ini)
+  const bloqueados = nesseTempo.filter(b => b.reserva.preReserva)
+  if (nova.campos?.length) return bloqueados.find(b => nova.campos!.includes(b.campo + 1))?.reserva
+  const livres = CADA_CAMPO.filter(c => !nesseTempo.some(b => b.campo === c)).length
+  return quantos(nova) > livres ? bloqueados[0]?.reserva : undefined
+}
+
 /** O campo está livre a partir deste minuto, durante uma sessão (ou o tempo que se quiser)? */
 export const campoLivre = (blocos: { campo: number; ini: number; ate: number }[], campo: number, ini: number, durante = SESSAO_MIN) =>
   !blocos.some(b => b.campo === campo && b.ini < ini + durante && b.ate > ini)

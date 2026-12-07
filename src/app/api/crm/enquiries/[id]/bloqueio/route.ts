@@ -9,7 +9,7 @@ import { podeVerLead } from '@/lib/crm/acessoLeads'
 import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
 import { ocupacao } from '@/lib/crm/disponibilidade'
 import { enviarPreReserva, origemDoSite } from '@/lib/crm/preReserva'
-import { arrumar, campoLivre, duracao, hhmm, lerCampos, minutos, verHora } from '@/lib/crm/campos'
+import { arrumar, campoLivre, duracao, hhmm, lerCampos, minutos, preReservaNoCaminho, verHora } from '@/lib/crm/campos'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +23,7 @@ const resumo = (b: any) => (b ? `${b.data} ${b.hora}${b.minutos ? `–${hhmm(min
 // POST { data, hora, minutos, campos, pessoas, dias, email, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
 // email = mandar ao cliente o email com o botão para aceitar. Devolve { ok, email: 'enviado' | 'falhou' | '' }.
 // minutos = quanto tempo ficam ocupados (0 = 45 min por ronda); campos = quais (vazio = os que estiverem livres).
-// Repetir muda a hora ou o prazo. 409 'ocupado' se os campos não estão livres ou o grupo não cabe de uma vez (forcar = bloquear na mesma).
+// Repetir muda a hora ou o prazo. 409 'pre_reserva' se já há outra pré-reserva nessas horas; 409 'ocupado' se os campos não estão livres ou o grupo não cabe de uma vez (forcar = bloquear na mesma).
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -43,6 +43,8 @@ export async function POST(req: Request, { params }: Ctx) {
 
     const doDia = (await ocupacao(b.data, b.data, params.id))[b.data] ?? []
     const campos = lerCampos(b.campos)
+    const outra = preReservaNoCaminho(doDia, { hora: b.hora, pessoas, minutos: dura || undefined, campos })
+    if (outra) return NextResponse.json({ error: 'pre_reserva', nome: outra.nome }, { status: 409 })
     const { rondas, livres } = verHora(doDia, b.hora, pessoas, dura || undefined)
     const blocos = arrumar(doDia)
     const cabe = campos.length ? campos.every(c => campoLivre(blocos, c - 1, minutos(b.hora), duracao({ hora: b.hora, pessoas, minutos: dura, campos }))) : rondas === 1

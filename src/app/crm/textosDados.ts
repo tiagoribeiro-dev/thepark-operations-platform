@@ -10,7 +10,7 @@ const pt = {
   periodos: { mes: 'Este mês', passado: 'Mês passado', d30: 'Últimos 30 dias', d90: 'Últimos 90 dias', ano: 'Este ano', anoPassado: 'Ano passado', outro: 'Outras datas' } as Record<string, string>,
   f_cliente: 'Tipo de cliente', f_origem: 'Origem', f_responsavel: 'Responsável', f_tipo: 'Atividade',
   // Leads
-  d_titulo: 'Dashboards', tab_leads: 'Gestão de leads', tab_reservas: 'Reservas',
+  d_titulo: 'Dashboards', tab_leads: 'Gestão de leads', tab_reservas: 'Reservas', tab_pre: 'Pré-reservas',
   l_recebidas: 'Leads recebidas', l_contacto: 'Tempo médio até ao 1.º contacto', l_24h: 'Contactadas em 24 horas', l_conversao: 'Taxa de conversão',
   l_conversao_nota: '{v} das que já fecharam', l_ganhar: 'Tempo médio até ganhar', l_ganhas: 'Ganhas', l_perdidas: 'Perdidas', l_abertas: 'Em aberto agora', l_paradas7: 'Paradas há mais de 7 dias',
   l_funil: 'Funil', l_funil_nota: 'Quantas leads chegaram a cada fase (% de todas · % da fase anterior)',
@@ -61,7 +61,7 @@ const en: typeof pt = {
   periodo: 'Period', de: 'From', ate: 'To',
   periodos: { mes: 'This month', passado: 'Last month', d30: 'Last 30 days', d90: 'Last 90 days', ano: 'This year', anoPassado: 'Last year', outro: 'Other dates' },
   f_cliente: 'Customer type', f_origem: 'Source', f_responsavel: 'Owner', f_tipo: 'Activity',
-  d_titulo: 'Dashboards', tab_leads: 'Lead management', tab_reservas: 'Bookings',
+  d_titulo: 'Dashboards', tab_leads: 'Lead management', tab_reservas: 'Bookings', tab_pre: 'Pre-bookings',
   l_recebidas: 'Leads received', l_contacto: 'Average time to 1st contact', l_24h: 'Contacted within 24 hours', l_conversao: 'Conversion rate',
   l_conversao_nota: '{v} of the closed ones', l_ganhar: 'Average time to win', l_ganhas: 'Won', l_perdidas: 'Lost', l_abertas: 'Open now', l_paradas7: 'Stalled for over 7 days',
   l_funil: 'Funnel', l_funil_nota: 'How many leads reached each stage (% of all · % of previous stage)',

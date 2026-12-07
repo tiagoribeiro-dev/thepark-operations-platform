@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { LockClosedIcon } from '@heroicons/react/24/outline'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { hhmm, minutos } from '@/lib/crm/campos'
-import { useTextosEnquiry, hoje, dataPT, FASES_FECHADAS } from '../textos'
+import { useTextosEnquiry, hoje, FASES_FECHADAS } from '../textos'
 
 /** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
 export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: () => void }) {
@@ -47,7 +47,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       if (confirm(t.pre_ocupado.replace('{n}', String(j.livres)))) return bloquear(true)
       return
     }
-    if (!r?.ok) return setErro(t.erro)
+    if (!r?.ok) return setErro(j?.error === 'pre_reserva' ? t.pre_outra.replace('{n}', j.nome) : t.erro)
     if (j.email === 'falhou') setErro(t.pre_email_falhou)
     if (j.email === 'enviado') {
       setAviso(t.pre_email_ok.replace('{e}', lead.email))
@@ -64,6 +64,8 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
 
   if (!data) return null
   const quando = (d: string) => new Date(d).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  // Por extenso, para não se trocar o mês
+  const porExtenso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const ate = (h: string, min?: number) => (min ? hhmm(minutos(h) + min) : '')
   const horas = (h: string, min?: number) => [h, ate(h, min)].filter(Boolean).join('–')
   const podeBloquear = !lead.booking && (!FASES_FECHADAS.includes(lead.fase) || lead.fase === 'lost')
@@ -73,7 +75,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       <h2 className="font-semibold text-gray-800">{t.disponibilidade}</h2>
       {b && !lead.booking && (
         <div className={`rounded-lg px-3 py-2 text-sm ${b.aceiteEm ? 'bg-green-50 text-green-900' : ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
-          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {horas(b.hora, b.minutos)}{b.campos?.length ? ` · ${t.campos} ${b.campos.join(', ')}` : ''} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
+          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {porExtenso(b.data)} · {horas(b.hora, b.minutos)}{b.campos?.length ? ` · ${t.campos} ${b.campos.join(', ')}` : ''} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
           <p className="flex flex-wrap items-center gap-x-3">
             {b.aceiteEm ? t.pre_aceite.replace('{d}', quando(b.aceiteEm)) : (ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
             {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
@@ -85,7 +87,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       {hora && (
         <div className="border-t border-gray-100 pt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <b className="text-gray-900">{dataPT(data)} · {horas(hora, duracao)}</b>
+            <b className="w-full text-base text-gray-900 first-letter:uppercase">{porExtenso(data)} · {horas(hora, duracao)}</b>
             <label className="flex items-center gap-1 text-gray-600">{t.pessoas}
               <input type="number" min={1} value={pessoas} onChange={e => setPessoas(Math.max(1, Number(e.target.value) || 1))} className="w-16 px-2 py-1 border border-gray-300 rounded-md" />
             </label>

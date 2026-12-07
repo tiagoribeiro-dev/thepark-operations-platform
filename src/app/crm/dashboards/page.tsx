@@ -9,6 +9,7 @@ import { useTextosEnquiry } from '../leads/textos'
 import { useTextosBooking, hojeISO } from '@/app/bookings/textos'
 import PainelLeads from './PainelLeads'
 import PainelReservas from './PainelReservas'
+import PreReservas from '@/app/components/PreReservas'
 
 /** Primeiro e último dia do mês que está a n meses do de hoje */
 function mes(hoje: string, n: number): [string, string] {
@@ -34,7 +35,7 @@ export default function Dashboards() {
   const tl = useTextosEnquiry()
   const tb = useTextosBooking()
   const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
-  const [aba, setAba] = useState<'leads' | 'reservas'>('leads')
+  const [aba, setAba] = useState<'leads' | 'reservas' | 'pre'>('leads')
   const [periodo, setPeriodo] = useState('mes')
   const [[de, ate], setDatas] = useState<[string, string]>(() => datas('mes'))
   const [filtros, setFiltros] = useState({ tipoCliente: '', origem: '', responsavel: '', tipo: '' })
@@ -47,6 +48,7 @@ export default function Dashboards() {
     ...(aba === 'leads' ? { origem: filtros.origem, responsavel: filtros.responsavel } : { tipo: filtros.tipo }),
   }).toString()
   useEffect(() => {
+    if (aba === 'pre') return
     let atual = true
     setACarregar(true)
     fetch(`/api/crm/dashboards?${pedido}`)
@@ -55,7 +57,7 @@ export default function Dashboards() {
       .catch(() => atual && setErro(true))
       .finally(() => atual && setACarregar(false))
     return () => { atual = false }
-  }, [pedido])
+  }, [pedido, aba])
 
   const campo = 'px-2 py-1.5 text-sm border border-gray-300 rounded-md bg-white'
   const escolher = (nome: keyof typeof filtros, rotulo: string, opcoes: [string, string][]) => (
@@ -73,14 +75,13 @@ export default function Dashboards() {
       <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-end gap-x-4 gap-y-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold text-gray-900">{t.d_titulo}</h1>
-          {admin && (
             <div className="mt-2 inline-flex rounded-md border border-gray-300 overflow-hidden">
-              {(['leads', 'reservas'] as const).map(a => (
-                <button key={a} onClick={() => setAba(a)} aria-pressed={aba === a} className={`px-4 py-1.5 text-sm font-medium ${aba === a ? 'bg-park-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{a === 'leads' ? t.tab_leads : t.tab_reservas}</button>
+              {(['leads', 'reservas', 'pre'] as const).filter(a => admin || a !== 'reservas').map(a => (
+                <button key={a} onClick={() => setAba(a)} aria-pressed={aba === a} className={`px-4 py-1.5 text-sm font-medium ${aba === a ? 'bg-park-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{a === 'leads' ? t.tab_leads : a === 'pre' ? t.tab_pre : t.tab_reservas}</button>
               ))}
             </div>
-          )}
         </div>
+        {aba !== 'pre' && <>
         <label className="text-xs text-gray-500">{t.periodo}
           <select value={periodo} onChange={e => { setPeriodo(e.target.value); if (e.target.value !== 'outro') setDatas(datas(e.target.value)) }} className={`${campo} block text-gray-900`}>
             {Object.entries(t.periodos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
@@ -95,14 +96,17 @@ export default function Dashboards() {
             {escolher('responsavel', t.f_responsavel, ((mostra as DadosLeads | null)?.equipa ?? []).map(n => [n, n]))}
           </>
         ) : escolher('tipo', t.f_tipo, TIPOS.map(x => [x, tb.tipos[x]]))}
+        </>}
       </div>
 
+      {aba === 'pre' ? <PreReservas /> : <>
       {erro && <p role="alert" className="rounded-md bg-red-50 text-red-800 px-4 py-2 text-sm">{t.erro}</p>}
       {!mostra ? !erro && <p className="py-16 text-center text-gray-400">{t.a_carregar}</p> : (
         <div className={aCarregar ? 'opacity-60' : ''} aria-busy={aCarregar}>
           {aba === 'leads' ? <PainelLeads d={mostra as DadosLeads} /> : <PainelReservas d={mostra as DadosReservas} />}
         </div>
       )}
+      </>}
     </div>
   )
 }

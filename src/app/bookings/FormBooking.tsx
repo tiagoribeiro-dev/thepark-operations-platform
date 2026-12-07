@@ -34,6 +34,7 @@ function Campo({ rotulo, children, largo }: { rotulo: string; children: React.Re
 export function mensagemErroBooking(t: TextosBooking, erro: string) {
   if (erro === 'obrigatorio') return t.obrigatorio
   if (erro === 'data_hora') return t.data_hora
+  if (erro === 'pre_reserva') return t.k_bloqueada_x
   return t.erro
 }
 

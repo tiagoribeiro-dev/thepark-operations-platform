@@ -9,6 +9,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_EMISSAO, SEM_FATURA } from '@/lib/crm/bookings'
 import { camposDoGrupo } from '@/lib/crm/campos'
+import { horasBloqueadas } from '@/lib/crm/disponibilidade'
 import { faturas, porFaturar } from '@/lib/crm/faturacao'
 import { mudarParticipantes } from '@/lib/crm/participantes'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
@@ -16,6 +17,8 @@ import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 export const dynamic = 'force-dynamic'
 
 type Ctx = { params: { id: string } }
+// O que ocupa nos campos de jogo: se isto não mudar, não é preciso ver se as horas estão bloqueadas
+const lugar = (b: any) => JSON.stringify([b.tipo, b.data, b.hora, b.pessoas, b.horasMarcadas ? b.horas : 0, b.campos ?? [], ['cancelled', 'no_show'].includes(b.estado)])
 const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> booking + totais + histórico + nº de check-ins feitos
@@ -79,6 +82,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const autor = quem(sessao)
 
     if (estaFaturada(antes) && d.descontoCentimos !== (antes.descontoCentimos ?? 0)) return NextResponse.json({ error: 'faturada' }, { status: 409 })
+
+    const bloqueada = lugar(d) === lugar(antes) ? null : await horasBloqueadas(d, { lead: String(antes.enquiry ?? ''), booking: params.id })
+    if (bloqueada) return NextResponse.json({ error: 'pre_reserva', nome: bloqueada.nome }, { status: 409 })
 
     const novo: Record<string, unknown> = { ...d }
     if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos

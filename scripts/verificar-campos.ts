@@ -1,6 +1,6 @@
 // Verificação das contas dos campos: npx tsx scripts/verificar-campos.ts
 import assert from 'node:assert'
-import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos } from '../src/lib/crm/campos'
+import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos, preReservaNoCaminho } from '../src/lib/crm/campos'
 assert.deepStrictEqual(camposDoGrupo(8), { precisa: 2, campos: 2, rondas: 1 })
 assert.deepStrictEqual(camposDoGrupo(33), { precisa: 6, campos: 3, rondas: 2 })
 const r = [{ hora: '15:00', pessoas: 12 }] // 2 campos 15:00-15:45
@@ -40,4 +40,14 @@ assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [1, 2, 3] } as 
 assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 12, campos: [2] } as any]), [[1, 900, 990, false]]) // 12 num só campo: 2 rondas
 assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [2] }, { hora: '15:30', pessoas: 2, campos: [2] }] as any).map(x => x[3]), [false, true])
 assert.strictEqual(camposOcupados([{ hora: '15:00', pessoas: 2, campos: [2, 3] }], '15:00'), 2)
+// Pré-reservas: bloqueiam as horas e os campos delas, e mais nada
+const pre = { hora: '10:00', pessoas: 30, campos: [1, 2, 3], preReserva: true } // 2 rondas: 10:00-11:30
+const bate = (dia: any[], nova: any) => preReservaNoCaminho(dia, nova) !== undefined
+assert.deepStrictEqual(['09:15', '09:30', '10:00', '11:15', '11:30'].map(hora => bate([pre], { hora, pessoas: 2 })), [false, true, true, true, false])
+assert.strictEqual(bate([{ hora: '10:00', pessoas: 30 }], { hora: '10:00', pessoas: 2 }), false) // uma reserva normal só avisa
+const meia = { hora: '10:00', pessoas: 12, campos: [2, 3], preReserva: true }
+assert.deepStrictEqual([6, 7].map(pessoas => bate([meia], { hora: '10:00', pessoas })), [false, true]) // sobra 1 campo
+assert.deepStrictEqual([[1], [1, 2], [3]].map(campos => bate([meia], { hora: '10:00', pessoas: 6, campos })), [false, true, true])
+assert.strictEqual(bate([meia, { hora: '10:00', pessoas: 6, campos: [1] }], { hora: '10:00', pessoas: 2 }), true) // o que sobrava já tem gente
+assert.strictEqual(bate([meia], { hora: '09:00', pessoas: 6, campos: [2], minutos: 120 }), true)
 console.log('ok')
