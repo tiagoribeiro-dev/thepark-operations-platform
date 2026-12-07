@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon } from '@heroicons/react/24/outline'
+import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { comissao, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
@@ -375,12 +376,12 @@ export function usePagamento(faturacao: Faturacao, total: number, parcial = fals
   const [numero, setNumero] = useState('')
   const [querFatura, setQuerFatura] = useState(true)
   const podeFaturar = !!faturacao?.pronta && !parcial // um sinal não se fatura daqui
-  // A fatura a sério sai daqui; senão é preciso escrever o número da que se fez no Cloudware
-  const saiJa = podeFaturar && querFatura && faturacao?.modo === 'normal'
+  // A fatura sai daqui; senão é preciso escrever o número da que se fez no Cloudware
+  const saiJa = podeFaturar && querFatura
   const precisaNumero = !!metodo && !saiJa
   const falta = partes.length > 1 && !bate ? t.k_partes_mal.replace('{v}', euros(total)) : precisaNumero && !numero.trim() ? t.k_falta_fatura : ''
   const limpar = () => { setMetodo(''); setRecebido(''); setNumero('') }
-  return { faturacao, total, partes, setPartes, pagamentos, resumo, metodo, setMetodo, recebido, setRecebido, numero, setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
+  return { faturacao, total, partes, setPartes, pagamentos, resumo, metodo, setMetodo, recebido, setRecebido, numero: precisaNumero ? numero : '', setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
 }
 export type Pagar = ReturnType<typeof usePagamento>
 
@@ -543,3 +544,12 @@ export function Confirmar({ texto, aoSim, aoNao }: { texto: string; aoSim: () =>
 
 export const postJSON = (url: string, corpo: unknown) =>
   fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) })
+
+/** Emite a fatura da reserva e manda-a imprimir no balcão. */
+export async function emitirFatura(id: string, dados: object): Promise<{ numero: string; impressora: boolean; erro?: undefined } | { erro: string }> {
+  const r = await postJSON(`/api/crm/bookings/${id}/fatura`, dados).catch(() => null)
+  const j = await r?.json().catch(() => null)
+  if (!r?.ok) return { erro: j?.error ?? '' }
+  imprimirJa()
+  return j
+}

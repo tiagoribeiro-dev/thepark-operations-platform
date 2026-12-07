@@ -7,7 +7,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { eGestor } from '@/lib/permissoes'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { porNaFila } from '@/lib/crm/impressao'
-import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, ErroPos } from '@/lib/crm/faturacao'
+import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, lerTalao, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -117,7 +117,7 @@ export async function POST(req: Request, { params }: Ctx) {
     await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: quem(sessao), linhas: resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(p => p._id) } } })
     await Promise.all(novas.map(n => Produto.updateOne({ _id: n.produto }, { $set: { posId: n.posId } })))
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
-    return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila(doc.id, doc.number, m) }, { status: 201 })
+    return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila(doc.id, doc.number, m, doc.output && lerTalao(doc.output)) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao faturar:', e)
     if (e instanceof ErroPos) {

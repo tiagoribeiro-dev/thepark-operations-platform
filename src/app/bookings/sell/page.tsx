@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { CheckCircleIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
-import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON } from '../Loja'
+import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON, emitirFatura } from '../Loja'
 
 type Feita = { titulo: string; total: number | null; nota: string; ver?: { id: string; numero: string } }
 
@@ -56,10 +56,9 @@ export default function Venda() {
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : v.error === 'falta_fatura' ? t.k_falta_fatura : '')
         let nota = reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
-        if (real && pag.podeFaturar && pag.querFatura) {
-          const f = await postJSON(`/api/crm/bookings/${v._id}/fatura`, { nif: fiscal.nif, nome: fiscal.nome }).catch(() => null)
-          const j = await f?.json().catch(() => null)
-          nota = !f?.ok ? t.v_fatura_falhou.replace('{e}', j?.error ?? t.erro) : j?.impressora ? t.v_fatura_ok : t.fat_impressora_off
+        if (real && pag.saiJa) {
+          const f = await emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome })
+          nota = f.erro !== undefined ? t.v_fatura_falhou.replace('{e}', f.erro || t.erro) : `${f.numero}. ${f.impressora ? t.v_fatura_ok : t.fat_impressora_off}`
         }
         setFeita({ titulo: t.v_feita, total: v.total, nota, ver: { id: v._id, numero: v.numero } })
       }

@@ -11,7 +11,8 @@ import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, podeVer } from '@/lib/permissoes'
-import { Confirmar, METODOS, Partes, postJSON, valorDasPartes, type Parte } from '../Loja'
+import { Confirmar, METODOS, Partes, postJSON, emitirFatura, valorDasPartes, type Parte } from '../Loja'
+import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
@@ -36,7 +37,7 @@ type Booking = ValoresBooking & {
   responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
 }
-type Fatura = { id?: number; modo: string; numero?: string; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
+type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
@@ -253,7 +254,7 @@ export default function PaginaBooking() {
                 <Linha rotulo={t.emFalta} valor={euros(tot.emFalta)} forte vermelho={tot.emFalta > 0} />
               </dl>
             </Secao>
-            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos id={id} b={b} emFalta={tot.emFalta} aoMudar={carregar} /></div>
+            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos id={id} b={b} emFalta={tot.emFalta} faturas={faturas} aoMudar={carregar} /></div>
             <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} aoMudar={carregar} />
             <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
               {listaCheckins.length === 0 ? (
@@ -467,7 +468,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
 }
 
 // Booking Payments: lista + registar pagamento/reembolso
-function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking; emFalta: number; aoMudar: () => Promise<void> }) {
+function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b: Booking; emFalta: number; faturas: Fatura[]; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const [partes, setPartes] = useState<Parte[]>([{ metodo: 'card', valor: '' }])
   const [nota, setNota] = useState('')
@@ -485,9 +486,8 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
   // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
   const sai = !!faturacao?.pronta && !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
-  const aSerio = sai && faturacao?.modo === 'normal'
   // Senão é preciso o nº da fatura (os do site e os vouchers já a têm)
-  const precisaFatura = !reembolso && !aSerio && partes.some(p => !['stripe', 'voucher'].includes(p.metodo))
+  const precisaFatura = !reembolso && !sai && partes.some(p => !['stripe', 'voucher'].includes(p.metodo))
   const pedir = () => {
     const falta = !valores.every(v => v > 0) ? t.k_valor_mal : precisaFatura && !fatura.trim() ? t.k_falta_fatura : ''
     setErro(falta)
@@ -497,13 +497,12 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
   const registar = async () => {
     setAConfirmar(false)
     const r = await postJSON(`/api/crm/bookings/${id}/pagamentos`, {
-      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura: precisaFatura ? fatura : '', faturar: aSerio,
+      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura: precisaFatura ? fatura : '', faturar: sai,
     }).catch(() => null)
     if (!r?.ok) return setErro(t.erro)
     if (sai) {
-      const f = await postJSON(`/api/crm/bookings/${id}/fatura`, { nif: b.empresa?.nif ?? '', nome: b.empresa?.nome || b.nomeCliente }).catch(() => null)
-      const j = await f?.json().catch(() => null)
-      setErro(!f?.ok ? t.k_pago_sem_fatura.replace('{e}', j?.error ?? t.erro) : j?.impressora ? '' : t.fat_impressora_off)
+      const f = await emitirFatura(id, { nif: b.empresa?.nif ?? '', nome: b.empresa?.nome || b.nomeCliente })
+      setErro(f.erro !== undefined ? t.k_pago_sem_fatura.replace('{e}', f.erro || t.erro) : f.impressora ? '' : t.fat_impressora_off)
     }
     setPartes([{ metodo: 'card', valor: '' }])
     setNota('')
@@ -528,16 +527,19 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         <p className="text-sm text-gray-400 mb-3">{t.sem_pagamentos}</p>
       ) : (
         <ul className="divide-y divide-gray-100 text-sm mb-3">
-          {b.pagamentos.map(p => (
+          {b.pagamentos.map(p => {
+            const fatura = faturas.find(f => f.pagamentos?.includes(p._id))?.numero || p.fatura
+            return (
             <li key={p._id} className="py-1.5 flex items-center gap-3">
               <span className={`font-medium w-24 text-right ${p.valorCentimos < 0 ? 'text-red-700' : 'text-gray-900'}`}>{euros(p.valorCentimos)}</span>
               <span className="text-gray-700">{t.metodos[p.metodo] ?? p.metodo}</span>
               <span className="text-xs text-gray-500 mr-auto">
-                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{p.fatura ? ` · ${t.fatura} ${p.fatura}` : ''}{p.nota ? ` · ${p.nota}` : ''}
+                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{fatura ? ` · ${t.fatura} ${fatura}` : ''}{p.nota ? ` · ${p.nota}` : ''}
               </span>
               <button onClick={() => anular(p._id)} className="text-xs text-gray-400 hover:text-red-600">{t.anular}</button>
             </li>
-          ))}
+            )
+          })}
         </ul>
       )}
       <div className="space-y-3 text-sm">
@@ -552,7 +554,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         <input type="checkbox" checked={reembolso} onChange={e => setReembolso(e.target.checked)} className="h-4 w-4 accent-park-600" />
         {t.reembolso}
       </label>
-      {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${resumo}${aSerio ? `. ${t.k_sai_fatura}` : ''}`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
+      {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${resumo}${sai ? `. ${t.k_sai_fatura}` : ''}`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )
@@ -605,11 +607,10 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
     if (!d || (d.modo === 'normal' && !confirm(t.fat_confirmar.replace('{v}', euros(resto.bruto))))) return
     setErro('')
     setOcupado(true)
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nif, nome, po, ligacoes }) }).catch(() => null)
-    const j = await r?.json().catch(() => null)
+    const f = await emitirFatura(id, { nif, nome, po, ligacoes })
     setOcupado(false)
-    if (!r?.ok) return setErro(j?.error ?? t.erro)
-    if (!j?.impressora) setErro(t.fat_impressora_off)
+    if (f.erro !== undefined) return setErro(f.erro || t.erro)
+    if (!f.impressora) setErro(t.fat_impressora_off)
     setD(null)
     await aoMudar()
   }
@@ -622,6 +623,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
     setOcupado(false)
     if (!r?.ok) return setErro(t.erro)
     if (!j?.impressora) return setErro(t.fat_impressora_off)
+    imprimirJa()
     setAImprimir(doc)
     setTimeout(() => setAImprimir(undefined), 6000)
   }

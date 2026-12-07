@@ -4,7 +4,6 @@ import mongoose from 'mongoose'
 import Produto from '@/models/crm/Produto'
 import { METODOS_PAGAMENTO } from '@/models/crm/Booking'
 import { precoUnitario } from './precos'
-import { modo } from './faturacao'
 
 type Autor = { id: string; nome: string }
 const HORA = /^\d{2}:\d{2}$/
@@ -38,8 +37,7 @@ function lerPagamento(b: any, autor: Autor) {
   const valor = Math.round(Number(b?.valorCentimos))
   if (!(METODOS_PAGAMENTO as readonly string[]).includes(b?.metodo) || !Number.isFinite(valor) || valor === 0 || Math.abs(valor) > 10_000_000) return { erro: 'invalido' as const }
   const fatura = typeof b.fatura === 'string' ? b.fatura.trim().slice(0, 60) : ''
-  const saiJa = b.faturar === true && modo() === 'normal'
-  if (valor > 0 && !fatura && !saiJa && !SEM_NUMERO.includes(b.metodo)) return { erro: 'falta_fatura' as const }
+  if (valor > 0 && !fatura && b.faturar !== true && !SEM_NUMERO.includes(b.metodo)) return { erro: 'falta_fatura' as const }
   return { pagamento: { valorCentimos: valor, metodo: b.metodo as string, data: new Date(), nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 300) : '', fatura, utilizador: autor } }
 }
 

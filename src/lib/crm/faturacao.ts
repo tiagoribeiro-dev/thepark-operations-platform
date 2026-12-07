@@ -8,7 +8,7 @@ export const modo = (): 'normal' | 'tests' => (process.env.FATURACAO_MODO === 'n
 
 export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string; reference: string; category_id: number; stock_control: number; stock: number; unit_id: number }
 export type MetodoPos = { id: number; title: string; type: string; status: string }
-type Documento = { id: number; number: string; type: string; status?: string; external_reference?: string; amount_gross: string }
+type Documento = { id: number; number: string; type: string; status?: string; external_reference?: string; amount_gross: string; output?: string }
 
 /** O Cloudware respondeu que não (nada foi emitido). Outros erros (rede, tempo) não dão essa certeza. */
 export class ErroPos extends Error {}
@@ -48,8 +48,9 @@ export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pd
 export async function talao(id: number, m: string) {
   const d = await pos<{ output?: string }>(`documents/${id}/?mode=${m}&output=html`)
   if (!d?.output) throw new Error('O Cloudware não devolveu o talão')
-  return Buffer.from(d.output, 'base64').toString()
+  return lerTalao(d.output)
 }
+export const lerTalao = (base64: string) => Buffer.from(base64, 'base64').toString()
 
 // As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras
 const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${numero}` : numero)
@@ -194,6 +195,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       mode: m,
       type: 'FR',
       register_id: caixa,
+      output: 'html', // o talão vem logo na resposta
       external_reference: referencia(b.numero, m),
       ...(notas ? { notes: notas } : {}),
       tx_id: `thepark-${m}-${b.numero}`,

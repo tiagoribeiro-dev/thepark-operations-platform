@@ -8,7 +8,7 @@ import { hhmm, horasLivres, minutos, preReservaNoCaminho, verHora, type Ocupacao
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { HORAS } from '@/app/components/SeletorHora'
 import {
-  useCarrinho, usePagamento, EscolherProdutos, Cartoes, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, ATIVIDADES, BALCAO, caixa, postJSON, type Fiscal, type Produto,
+  useCarrinho, usePagamento, EscolherProdutos, Cartoes, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, ATIVIDADES, BALCAO, caixa, postJSON, emitirFatura, type Fiscal, type Produto,
 } from '../Loja'
 
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
@@ -176,10 +176,10 @@ function NovaReserva() {
       if (!r.ok) throw new Error(j.error === 'falta_fatura' ? t.k_falta_fatura : j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
       if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
-      if (paga && pag.podeFaturar && pag.querFatura) {
+      if (paga && pag.saiJa) {
         // Se a fatura falhar a reserva já existe: o motivo aparece na página dela, onde se tenta outra vez
-        const f = await postJSON(`/api/crm/bookings/${j._id}/fatura`, { nif: fiscal.nif, nome: fiscal.nome.trim() || nome.trim() }).catch(() => null)
-        if (!f?.ok) sessionStorage.setItem(`fatura-${j._id}`, (await f?.json().catch(() => null))?.error ?? t.erro)
+        const f = await emitirFatura(j._id, { nif: fiscal.nif, nome: fiscal.nome.trim() || nome.trim() })
+        if (f.erro !== undefined) sessionStorage.setItem(`fatura-${j._id}`, f.erro || t.erro)
       }
       router.push(`/bookings/${j._id}`)
     } catch (e: any) {
