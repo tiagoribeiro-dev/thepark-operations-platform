@@ -183,7 +183,7 @@ export default function PaginaBooking() {
                 <Item rotulo={t.horas} valor={String(b.horas)} />
                 <Item rotulo={t.pessoas} valor={String(b.pessoas)} />
                 <Item rotulo={t.codigoPromocional} valor={b.codigoPromocional} />
-                <Item rotulo={t.enquiry} valor={b.enquiry ? <Link href={`/crm/enquiries/${b.enquiry._id}`} className="text-park-700 hover:underline">{b.enquiry.numero}</Link> : ''} />
+                <Item rotulo={t.enquiry} valor={b.enquiry ? <Link href={`/crm/leads/${b.enquiry._id}`} className="text-park-700 hover:underline">{b.enquiry.numero}</Link> : ''} />
                 <Item rotulo={t.responsavel} valor={b.responsavel?.nome} />
                 {b.estado === 'cancelled' && <Item rotulo={t.motivoCancelamento} valor={b.motivoCancelamento} />}
                 <Item rotulo={t.descricao} valor={b.descricao} largo />

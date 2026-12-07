@@ -55,6 +55,7 @@ export async function POST(req: Request) {
 
   const v = validarCliente(await req.json().catch(() => null))
   if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
+  if (!v.dados.apelido) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
 
   try {
     await ligarBD()

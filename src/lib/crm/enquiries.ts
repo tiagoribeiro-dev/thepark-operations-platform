@@ -1,5 +1,6 @@
 // Validação e regras das Enquiries (pedidos de orçamento).
 import Cliente from '@/models/crm/Cliente'
+import Enquiry from '@/models/crm/Enquiry'
 import { FASES, TIPOS_EVENTO, ORIGENS_ENQUIRY, MOTIVOS_PERDA } from '@/models/crm/Enquiry'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -27,6 +28,7 @@ export function validarEnquiry(b: any) {
     apelido: txt(b.apelido, 80),
     email,
     telefone: txt(b.telefone, 30),
+    dataNascimento: comFormato(DATA, b.dataNascimento),
     idioma: IDIOMAS.includes(b.idioma) ? String(b.idioma) : 'pt',
     tipoCliente: b.tipoCliente === 'B2B' ? 'B2B' : 'B2C',
     empresa: txt(b.empresa, 200),
@@ -63,14 +65,41 @@ export type DadosEnquiry = NonNullable<ReturnType<typeof validarEnquiry>['dados'
 /** Título como no Salesforce: "tipo - Matosinhos - Porto - dd-mm-aa - Nome Apelido" */
 export function tituloEnquiry(d: Pick<DadosEnquiry, 'tipoEvento' | 'dataPretendida' | 'nome' | 'apelido'>) {
   const data = d.dataPretendida ? d.dataPretendida.split('-').reverse().map((p, i) => (i === 2 ? p.slice(2) : p)).join('-') : ''
-  return [d.tipoEvento || 'enquiry', 'Matosinhos - Porto', data, [d.nome, d.apelido].filter(Boolean).join(' ')]
+  return [d.tipoEvento || 'lead', 'Matosinhos - Porto', data, [d.nome, d.apelido].filter(Boolean).join(' ')]
     .filter(Boolean)
     .join(' - ')
 }
 
+/** O que se grava quando a lead muda de fase (de onde veio, quando, e se já foi contactada). */
+export function mudancaDeFase(antes: { fase: string; contactadaEm?: Date }, fase: string) {
+  if (antes.fase === fase) return {}
+  const agora = new Date()
+  return {
+    fase, faseAnterior: antes.fase, faseDesde: agora,
+    ...(!antes.contactadaEm && fase !== 'new' && fase !== 'lost' ? { contactadaEm: agora } : {}),
+  }
+}
+
+/** Alguém da equipa mexeu na lead: o "há quanto tempo está parada" volta a zero. */
+export async function marcarMovimento(id: string, contactou = false) {
+  await Enquiry.updateOne({ _id: id }, { $set: { ultimoMovimento: new Date() } })
+  if (contactou) await Enquiry.updateOne({ _id: id, contactadaEm: null }, { $set: { contactadaEm: new Date() } })
+}
+
+/** De onde veio a pessoa, pelo endereço da página onde preencheu o formulário (utm_source, fbclid, gclid...). */
+export function origemDoEndereco(endereco: string): { origem: 'website' | 'meta' | 'google_ads' | 'linkedin'; campanha: string } {
+  const p = new URLSearchParams(endereco.split('?')[1]?.split('#')[0] ?? '')
+  const fonte = (p.get('utm_source') ?? '').toLowerCase()
+  const campanha = (p.get('utm_campaign') ?? '').slice(0, 200)
+  if (p.has('fbclid') || /^(fb|ig|meta|facebook|instagram)/.test(fonte)) return { origem: 'meta', campanha }
+  if (p.has('gclid') || p.has('gbraid') || p.has('wbraid') || /google|adwords/.test(fonte)) return { origem: 'google_ads', campanha }
+  if (p.has('li_fat_id') || fonte.includes('linkedin')) return { origem: 'linkedin', campanha }
+  return { origem: 'website', campanha }
+}
+
 /** Encontra o cliente (Account) pelo email, ou cria-o. Devolve o _id ou undefined (sem email). */
 export async function ligarCliente(
-  d: Pick<DadosEnquiry, 'nome' | 'apelido' | 'email' | 'telefone' | 'idioma' | 'tipoCliente' | 'empresa'>,
+  d: Pick<DadosEnquiry, 'nome' | 'apelido' | 'email' | 'telefone' | 'idioma' | 'tipoCliente' | 'empresa'> & { dataNascimento?: string },
   origem: 'manual' | 'website' | 'importacao',
   criadoPor: { id: string; nome: string },
 ) {
@@ -80,7 +109,7 @@ export async function ligarCliente(
     {
       $setOnInsert: {
         nome: d.nome, apelido: d.apelido, email: d.email, telefone: d.telefone, idioma: d.idioma,
-        tipo: d.tipoCliente, origem, criadoPor,
+        tipo: d.tipoCliente, origem, criadoPor, ...(d.dataNascimento ? { dataNascimento: d.dataNascimento } : {}),
         ...(d.tipoCliente === 'B2B' && d.empresa ? { empresa: { nome: d.empresa } } : {}),
       },
     },

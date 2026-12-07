@@ -259,7 +259,7 @@ export default function DataImport() {
     return String(v).slice(0, 40)
   }
   const caixa = 'px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
-  const rotas: Record<TipoImportacao, string> = { accounts: '/crm/accounts', enquiries: '/crm/enquiries?vista=todas', bookings: '/bookings?vista=todas' }
+  const rotas: Record<TipoImportacao, string> = { accounts: '/crm/accounts', enquiries: '/crm/leads?vista=todas', bookings: '/bookings?vista=todas' }
 
   return (
     <div className="space-y-4 max-w-5xl mx-auto">

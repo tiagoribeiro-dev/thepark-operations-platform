@@ -59,9 +59,10 @@ const tipoCliente = (v: unknown, empresa: string) => {
 
 const FASES: Record<string, string> = {
   new: 'new', novo: 'new', open: 'new', contacted: 'contacted', contactado: 'contacted', offersent: 'offer_sent',
-  propostaenviada: 'offer_sent', slotsblocked: 'slots_blocked', followup: 'follow_up', venuevisit: 'venue_visit',
-  offeraccepted: 'offer_accepted', booked: 'booked', reservado: 'booked', invoiced: 'invoiced', faturado: 'invoiced',
-  aftersalesdone: 'aftersales', aftersales: 'aftersales', done: 'aftersales', lost: 'lost', closedlost: 'lost', perdido: 'lost',
+  propostaenviada: 'offer_sent', slotblocked: 'slots_blocked', slotsblocked: 'slots_blocked',
+  followup: 'offer_sent', venuevisit: 'offer_sent', offeraccepted: 'offer_sent', created: 'new', // fases antigas do Salesforce
+  booked: 'booked', reservado: 'booked', invoiced: 'invoiced', faturado: 'invoiced',
+  aftersalesdone: 'invoiced', aftersales: 'invoiced', done: 'invoiced', lost: 'lost', closedlost: 'lost', perdido: 'lost',
 }
 const ESTADOS: Record<string, string> = {
   booked: 'booked', confirmed: 'booked', confirmado: 'booked', reservado: 'booked', provisional: 'provisional',
@@ -80,14 +81,17 @@ function tipoEvento(texto: string, padrao: string) {
   if (t.includes('experi') || t.includes('jump') || t.includes('vr') || t.includes('mission') || t.includes('escape')) return 'experience'
   return texto ? padrao : ''
 }
-function origem(v: unknown, social: boolean) {
+function origem(v: unknown, lead: boolean) {
   const t = so(v)
   if (!t) return ''
+  if (lead && ['meta', 'facebook', 'instagram', 'social'].some(p => t.includes(p))) return 'meta'
+  if (lead && t.includes('google')) return 'google_ads'
+  if (lead && t.includes('linkedin')) return 'linkedin'
+  if (lead && t.includes('cold')) return 'cold_lead'
   if (t.includes('web') || t.includes('online') || t.includes('site')) return 'website'
   if (t.includes('phone') || t.includes('telef')) return 'phone'
   if (t.includes('mail')) return 'email'
   if (t.includes('walk') || t.includes('balcao') || t.includes('loja')) return 'walk_in'
-  if (social && (t.includes('facebook') || t.includes('instagram') || t.includes('social'))) return 'social'
   return 'other'
 }
 function motivoPerda(v: unknown) {
@@ -167,6 +171,7 @@ async function importarEnquiry(l: Linha, autor: Autor): Promise<'criado' | 'exis
     referenciaExterna: ref,
   })
   await dataCriacao(Enquiry, e._id, d.dataPrimeiroContacto)
+  if (d.dataPrimeiroContacto) await Enquiry.updateOne({ _id: e._id }, { $set: { ultimoMovimento: new Date(`${d.dataPrimeiroContacto}T12:00:00`) } })
   await registarHistorico('enquiry', String(e._id), 'criado', autor, [{ campo: 'importacao', de: null, para: antigo || 'Excel' }])
   return 'criado'
 }

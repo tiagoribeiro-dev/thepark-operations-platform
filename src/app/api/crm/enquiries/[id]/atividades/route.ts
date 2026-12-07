@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry from '@/models/crm/Enquiry'
-import Atividade, { TIPOS_ATIVIDADE } from '@/models/crm/Atividade'
+import Atividade, { TIPOS_ATIVIDADE, RESULTADOS_CHAMADA } from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
+import { marcarMovimento } from '@/lib/crm/enquiries'
+import { getEmployeeById } from '@/lib/employeeService'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,6 +28,13 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     if (!(await Enquiry.exists({ _id: params.id }))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    // Tarefa: quem a vai fazer (por omissão, quem a cria)
+    let responsavel = quem(sessao)
+    if (tipo === 'task' && typeof b.responsavelId === 'string' && b.responsavelId && b.responsavelId !== responsavel.id) {
+      const emp = await getEmployeeById(b.responsavelId)
+      if (!emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+      responsavel = { id: b.responsavelId, nome: emp.name }
+    }
     const a = await Atividade.create({
       entidade: 'enquiry',
       entidadeId: params.id,
@@ -34,8 +43,11 @@ export async function POST(req: Request, { params }: Ctx) {
       descricao: txt(b.descricao, 5000),
       dataLimite: tipo === 'task' && DATA.test(b.dataLimite) ? b.dataLimite : '',
       concluida: tipo !== 'task', // chamadas e notas já aconteceram
+      resultado: tipo === 'call' && (RESULTADOS_CHAMADA as readonly unknown[]).includes(b.resultado) ? b.resultado : '',
+      responsavel: tipo === 'task' ? responsavel : undefined,
       utilizador: quem(sessao),
     })
+    await marcarMovimento(params.id, tipo === 'call' && b.resultado === 'answered')
     return NextResponse.json({ _id: String(a._id) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao criar atividade:', e)
@@ -58,6 +70,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
       { $set: { concluida: b.concluida } },
     )
     if (!r.matchedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    await marcarMovimento(params.id)
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('Erro ao atualizar atividade:', e)

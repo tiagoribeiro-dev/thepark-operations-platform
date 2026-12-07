@@ -55,18 +55,32 @@ function NovaReserva() {
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
-  // Reservas do dia que ocupam campos (experiências VR) para ver a lotação
+  // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia e a hora
+  const lead = params.get('lead') ?? ''
+  useEffect(() => {
+    if (!lead) return
+    fetch(`/api/crm/enquiries/${lead}`).then(r => (r.ok ? r.json() : null)).then(j => {
+      const e = j?.enquiry
+      if (!e) return
+      setNome([e.nome, e.apelido].filter(Boolean).join(' '))
+      setEmail(e.email ?? '')
+      setTelefone(e.telefone ?? '')
+      if (e.dataPretendida) setData(e.dataPretendida)
+      if (HORAS.includes(e.horaPretendida)) setHora(e.horaPretendida)
+      if (e.pessoas) mudarPessoas(e.pessoas)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lead])
+
+  // O que já ocupa os campos nesse dia: reservas e pré-reservas das leads
   useEffect(() => {
     let atual = true
     setDoDia(null)
-    fetch(`/api/crm/bookings?de=${data}&ate=${data}&todas=1`)
-      .then(r => (r.ok ? r.json() : { bookings: [] }))
-      .then(j => {
-        if (atual)
-          setDoDia((j.bookings ?? []).filter((b: any) => b.tipo === 'experience' && b.estado !== 'cancelled' && b.estado !== 'no_show' && b.hora))
-      })
+    fetch(`/api/crm/disponibilidade?${new URLSearchParams({ de: data, ate: data, lead })}`)
+      .then(r => (r.ok ? r.json() : { dias: {} }))
+      .then(j => atual && setDoDia(j.dias[data] ?? []))
     return () => { atual = false }
-  }, [data])
+  }, [data, lead])
 
   // Procura no CRM enquanto se escreve o nome, email ou telemóvel
   const procura = [email, telefone, nome].map(s => s.trim()).find(s => s.length >= 3) ?? ''
@@ -103,13 +117,14 @@ function NovaReserva() {
     setACriar(true)
     try {
       const r = await postJSON('/api/crm/bookings', {
-        estado: 'booked', tipo, origem, data, hora, horas, pessoas, descontoCentimos,
+        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, pessoas, descontoCentimos,
         nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(),
         ...(tipo === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
       })
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error()
+      if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
       for (const x of itens) await postJSON(`/api/crm/bookings/${j._id}/linhas`, { produtoId: x.produto._id, quantidade: x.quantidade, hora })
       if (metodo && total > 0) await postJSON(`/api/crm/bookings/${j._id}/pagamentos`, { valorCentimos: total, metodo, nota: '' })
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })

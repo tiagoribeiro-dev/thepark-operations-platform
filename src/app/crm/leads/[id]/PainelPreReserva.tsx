@@ -1,0 +1,96 @@
+'use client'
+import { useEffect, useState } from 'react'
+import { LockClosedIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
+import Disponibilidade from '@/app/components/Disponibilidade'
+import { useTextosEnquiry, hoje, dataPT, FASES_FECHADAS } from '../textos'
+
+/** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
+export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: (texto: string) => void }) {
+  const t = useTextosEnquiry()
+  const b = lead.bloqueio as { data: string; hora: string; pessoas: number; ate: string } | undefined
+  const ativo = !!b && new Date(b.ate) > new Date()
+  const [data, setData] = useState('')
+  const [hora, setHora] = useState('')
+  const [pessoas, setPessoas] = useState(1)
+  const [dias, setDias] = useState('3')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
+
+  // Começa no dia e hora que o cliente pediu (ou nos que já estão bloqueados)
+  useEffect(() => {
+    const d = b?.data || lead.dataPretendida
+    setData(d && d >= hoje() ? d : hoje())
+    setHora(b?.hora || lead.horaPretendida || '')
+    setPessoas(b?.pessoas || lead.pessoas || 1)
+  }, [lead._id, b?.data, b?.hora, b?.pessoas, lead.dataPretendida, lead.horaPretendida, lead.pessoas])
+
+  const bloquear = async (forcar = false): Promise<void> => {
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(`/api/crm/enquiries/${id}/bloqueio`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ data, hora, pessoas, dias: Number(dias), forcar }),
+    }).catch(() => null)
+    const j = await r?.json().catch(() => ({}))
+    setOcupado(false)
+    if (r?.status === 409 && j.error === 'ocupado' && !forcar) {
+      if (confirm(t.pre_ocupado.replace('{n}', String(j.livres)))) return bloquear(true)
+      return
+    }
+    if (!r?.ok) return setErro(t.erro)
+    await aoMudar()
+  }
+  const libertar = async () => {
+    if (!confirm(t.pre_libertar_confirmar)) return
+    const r = await fetch(`/api/crm/enquiries/${id}/bloqueio`, { method: 'DELETE' }).catch(() => null)
+    if (!r?.ok) return setErro(t.erro)
+    await aoMudar()
+  }
+
+  if (!data) return null
+  const quando = (d: string) => new Date(d).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const podeBloquear = !lead.booking && (!FASES_FECHADAS.includes(lead.fase) || lead.fase === 'lost')
+
+  return (
+    <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
+      <h2 className="font-semibold text-gray-800">{t.disponibilidade}</h2>
+      {b && !lead.booking && (
+        <div className={`rounded-lg px-3 py-2 text-sm ${ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
+          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {b.hora} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
+          <p className="flex flex-wrap items-center gap-x-3">
+            {(ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
+            {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
+          </p>
+        </div>
+      )}
+      {podeBloquear && !b && <p className="text-xs text-gray-500">{t.pre_explica}</p>}
+      <Disponibilidade data={data} aoData={setData} hora={hora} aoHora={setHora} pessoas={pessoas} lead={id} />
+      {hora && (
+        <div className="border-t border-gray-100 pt-3 space-y-2">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <b className="text-gray-900">{dataPT(data)} · {hora}</b>
+            <label className="flex items-center gap-1 text-gray-600">{t.pessoas}
+              <input type="number" min={1} value={pessoas} onChange={e => setPessoas(Math.max(1, Number(e.target.value) || 1))} className="w-16 px-2 py-1 border border-gray-300 rounded-md" />
+            </label>
+            {podeBloquear && (
+              <label className="flex items-center gap-1 text-gray-600">{t.pre_prazo}
+                <input type="number" min={1} max={60} value={dias} onChange={e => setDias(e.target.value)} className="w-14 px-2 py-1 border border-gray-300 rounded-md" /> {t.pre_dias}
+              </label>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {podeBloquear && (
+              <button onClick={() => bloquear()} disabled={ocupado || !(Number(dias) > 0)} className="flex items-center gap-1.5 px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-40">
+                <LockClosedIcon className="h-4 w-4" />{ativo ? t.pre_mudar : t.pre_bloquear}
+              </button>
+            )}
+            <button onClick={() => aoEmail(t.pre_email_texto.replace('{d}', dataPT(data)).replace('{h}', hora))} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
+              <EnvelopeIcon className="h-4 w-4" />{t.pre_email}
+            </button>
+          </div>
+        </div>
+      )}
+      {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+    </section>
+  )
+}

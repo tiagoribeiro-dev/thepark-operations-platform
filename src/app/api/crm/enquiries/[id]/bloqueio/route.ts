@@ -1,0 +1,76 @@
+import { NextResponse } from 'next/server'
+import mongoose from 'mongoose'
+import Enquiry from '@/models/crm/Enquiry'
+import { ligarBD } from '@/lib/ligarBD'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { registarHistorico, quem } from '@/lib/crm/historico'
+import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
+import { ocupacao } from '@/lib/crm/disponibilidade'
+import { verHora } from '@/lib/crm/campos'
+
+export const dynamic = 'force-dynamic'
+
+type Ctx = { params: { id: string } }
+const DATA = /^\d{4}-\d{2}-\d{2}$/
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+const MAX_DIAS = 60
+
+const resumo = (b: any) => (b ? `${b.data} ${b.hora} · ${b.pessoas}p · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
+
+// POST { data, hora, pessoas, dias, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// Repetir muda a hora ou o prazo. 409 'ocupado' se o grupo não cabe de uma vez (forcar = bloquear na mesma).
+export async function POST(req: Request, { params }: Ctx) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+  const b = await req.json().catch(() => null)
+  const pessoas = Math.round(Number(b?.pessoas))
+  const dias = Number(b?.dias)
+  if (!DATA.test(b?.data) || !HORA.test(b?.hora) || !(pessoas >= 1 && pessoas <= 10000) || !(dias > 0 && dias <= MAX_DIAS)) {
+    return NextResponse.json({ error: 'invalido' }, { status: 400 })
+  }
+  try {
+    await ligarBD()
+    const antes: any = await Enquiry.findById(params.id).lean()
+    if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (antes.booking) return NextResponse.json({ error: 'ja_reservada' }, { status: 409 })
+
+    const doDia = (await ocupacao(b.data, b.data, params.id))[b.data] ?? []
+    const { rondas, livres } = verHora(doDia, b.hora, pessoas)
+    if (rondas !== 1 && b.forcar !== true) return NextResponse.json({ error: 'ocupado', livres }, { status: 409 })
+
+    const autor = quem(sessao)
+    const bloqueio = { data: b.data, hora: b.hora, pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
+    const fase = mudancaDeFase(antes, 'slots_blocked')
+    const novo = { dataPretendida: b.data, horaPretendida: b.hora, pessoas }
+    await Enquiry.updateOne(
+      { _id: params.id },
+      { $set: { ...novo, ...fase, bloqueio, motivoPerda: '', motivoPerdaTexto: '', titulo: tituloEnquiry({ ...antes, ...novo }), ultimoMovimento: new Date() } },
+    )
+    await registarHistorico('enquiry', params.id, 'alterado', autor, [
+      ...('fase' in fase ? [{ campo: 'fase', de: antes.fase, para: 'slots_blocked' }] : []),
+      { campo: 'bloqueio', de: resumo(antes.bloqueio), para: resumo(bloqueio) },
+    ])
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Erro na pré-reserva:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}
+
+// DELETE -> liberta as horas já (a fase não muda)
+export async function DELETE(_req: Request, { params }: Ctx) {
+  const { sessao, erro } = await exigirQuadrado('crm')
+  if (erro) return erro
+  if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+  try {
+    await ligarBD()
+    const antes: any = await Enquiry.findOneAndUpdate({ _id: params.id }, { $unset: { bloqueio: 1 }, $set: { ultimoMovimento: new Date() } }).lean()
+    if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (antes.bloqueio) await registarHistorico('enquiry', params.id, 'alterado', quem(sessao), [{ campo: 'bloqueio', de: resumo(antes.bloqueio), para: null }])
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Erro ao libertar a pré-reserva:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}

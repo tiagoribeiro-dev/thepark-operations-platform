@@ -2,12 +2,13 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PlusIcon } from '@heroicons/react/24/outline'
-import { useTextosEnquiry, ORDEM_FASES, corFase, estaAtrasada, dataPT } from './textos'
+import { PlusIcon, ArrowRightIcon, LockClosedIcon } from '@heroicons/react/24/outline'
+import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
 type Linha = {
   _id: string; numero: string; titulo: string; fase: string; nome: string; apelido?: string
-  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; dataLimite?: string; createdAt: string
+  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
+  email?: string; telefone?: string; empresa?: string; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string }
 }
 type Resposta = { enquiries: Linha[]; total: number; pagina: number; paginas: number }
 
@@ -19,7 +20,7 @@ export default function Pagina() {
   )
 }
 
-const VISTAS = ['abertas', 'minhas', 'atrasadas', 'todas'] as const
+const VISTAS = ['abertas', 'minhas', 'paradas', 'atrasadas', 'todas'] as const
 
 function ListaEnquiries() {
   const t = useTextosEnquiry()
@@ -27,6 +28,7 @@ function ListaEnquiries() {
   const params = useSearchParams()
   const q = params.get('q') ?? ''
   const fase = params.get('fase') ?? ''
+  const origem = params.get('origem') ?? ''
   const vista = params.get('vista') ?? 'abertas'
   const pagina = Math.max(1, parseInt(params.get('pagina') ?? '1') || 1)
 
@@ -39,20 +41,20 @@ function ListaEnquiries() {
     (mudar: Record<string, string>) => {
       const p = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
-      router.push(`/crm/enquiries${p.toString() ? `?${p}` : ''}`)
+      router.push(`/crm/leads${p.toString() ? `?${p}` : ''}`)
     },
     [params, router],
   )
 
   useEffect(() => {
     setACarregar(true)
-    fetch(`/api/crm/enquiries?${new URLSearchParams({ q, fase, vista, pagina: String(pagina) })}`)
+    fetch(`/api/crm/enquiries?${new URLSearchParams({ q, fase, origem, vista, pagina: String(pagina) })}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [q, fase, vista, pagina])
+  }, [q, fase, origem, vista, pagina])
 
-  const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, atrasadas: t.vista_atrasadas, todas: t.vista_todas }
+  const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas }
 
   return (
     <div className="bg-white rounded-lg border border-gray-200">
@@ -61,7 +63,7 @@ function ListaEnquiries() {
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>
           <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>
         </div>
-        <Link href="/crm/enquiries/new" className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
+        <Link href="/crm/leads/new" className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
           <PlusIcon className="h-4 w-4" />
           {t.nova}
         </Link>
@@ -84,6 +86,10 @@ function ListaEnquiries() {
           <option value="">{t.todas_fases}</option>
           {ORDEM_FASES.map(f => <option key={f} value={f}>{t.fases[f]}</option>)}
         </select>
+        <select value={origem} onChange={e => irPara({ origem: e.target.value, pagina: '' })} aria-label={t.origem} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md">
+          <option value="">{t.todas_origens}</option>
+          {Object.entries(t.origens).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
         <form onSubmit={e => { e.preventDefault(); irPara({ q: pesquisa.trim(), pagina: '' }) }} className="flex-1 min-w-[200px]">
           <input
             value={pesquisa}
@@ -99,32 +105,46 @@ function ListaEnquiries() {
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
               <th className="px-4 py-2">{t.col_numero}</th>
-              <th className="px-4 py-2">{t.col_titulo}</th>
+              <th className="px-4 py-2">{t.col_pessoa}</th>
               <th className="px-4 py-2">{t.col_fase}</th>
+              <th className="px-4 py-2">{t.col_parada}</th>
+              <th className="px-4 py-2">{t.col_evento}</th>
               <th className="px-4 py-2">{t.col_data}</th>
               <th className="px-4 py-2">{t.col_pessoas}</th>
+              <th className="px-4 py-2">{t.origem}</th>
               <th className="px-4 py-2">{t.col_owner}</th>
               <th className="px-4 py-2">{t.col_criado}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !dados?.enquiries.length ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map(e => (
                 <tr key={e._id} className="hover:bg-gray-50">
                   <td className="px-4 py-2 whitespace-nowrap">
-                    <Link href={`/crm/enquiries/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
+                    <Link href={`/crm/leads/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
                   </td>
-                  <td className="px-4 py-2 text-gray-700">{e.titulo}</td>
+                  <td className="px-4 py-2 min-w-[12rem]">
+                    <Link href={`/crm/leads/${e._id}`} className="font-medium text-gray-900 hover:underline">{[e.nome, e.apelido].filter(Boolean).join(' ')}</Link>
+                    {e.empresa && <span className="text-gray-500"> · {e.empresa}</span>}
+                    <span className="block text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).join(' · ')}</span>
+                  </td>
                   <td className="px-4 py-2 whitespace-nowrap">
+                    {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corFase(e.fase)}`}>{t.fases[e.fase]}</span>
+                    {e.bloqueio && new Date(e.bloqueio.ate) > new Date() && <LockClosedIcon className="inline h-4 w-4 ml-1 text-amber-600" title={t.pre_ativa.replace('{d}', new Date(e.bloqueio.ate).toLocaleString('pt-PT'))} />}
                     {estaAtrasada(e) && <span className="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-600 text-white">{t.overdue}</span>}
                   </td>
+                  <td className="px-4 py-2 whitespace-nowrap">
+                    {!FASES_FECHADAS.includes(e.fase) && <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corParada(e.ultimoMovimento ?? e.createdAt)}`}>{haQuanto(t, e.ultimoMovimento ?? e.createdAt)}</span>}
+                  </td>
+                  <td className="px-4 py-2 text-gray-700">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
                   <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
                   <td className="px-4 py-2 text-gray-700">{e.pessoas || ''}</td>
+                  <td className="px-4 py-2 text-gray-700">{t.origens[e.origem] ?? e.origem}</td>
                   <td className="px-4 py-2 text-gray-700">{e.responsavel?.nome}</td>
                   <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
                 </tr>
@@ -137,7 +157,7 @@ function ListaEnquiries() {
       {dados && dados.paginas > 1 && (
         <div className="p-4 flex items-center justify-between text-sm border-t border-gray-200">
           <button disabled={pagina <= 1} onClick={() => irPara({ pagina: String(pagina - 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.anterior}</button>
-          <span className="text-gray-500">{t.pagina.replace('{p}', String(pagina)).replace('{n}', String(dados.paginas))}</span>
+          <span className="text-gray-500">{t.pagina_n.replace('{p}', String(pagina)).replace('{n}', String(dados.paginas))}</span>
           <button disabled={pagina >= dados.paginas} onClick={() => irPara({ pagina: String(pagina + 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.seguinte}</button>
         </div>
       )}

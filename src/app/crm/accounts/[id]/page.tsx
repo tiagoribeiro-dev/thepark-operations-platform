@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import { normalizarRole } from '@/lib/permissoes'
 import { nomeOrigem, mensagemErro } from '@/app/crm/textos'
+import { useTextosEnquiry, corFase, dataPT } from '@/app/crm/leads/textos'
 import FormCliente, { paraValores, type ValoresCliente } from '../FormCliente'
 
 type T = (typeof translations)['pt']
@@ -34,6 +35,9 @@ export default function DetalheCliente() {
   const [cliente, setCliente] = useState<any>(null)
   const [historico, setHistorico] = useState<Historico[]>([])
   const [visitas, setVisitas] = useState<Visita[]>([])
+  const [leads, setLeads] = useState<{ _id: string; numero: string; fase: string; tipoEvento?: string; createdAt: string }[]>([])
+  const [reservas, setReservas] = useState<{ _id: string; numero: string; data: string; hora: string; descricao?: string }[]>([])
+  const tl = useTextosEnquiry()
   const [estado, setEstado] = useState<'a_carregar' | 'ok' | 'erro'>('a_carregar')
   const [erroTexto, setErroTexto] = useState('')
   const [aEditar, setAEditar] = useState(false)
@@ -48,6 +52,8 @@ export default function DetalheCliente() {
     setCliente(j.cliente)
     setHistorico(j.historico)
     setVisitas(j.visitas)
+    setLeads(j.leads)
+    setReservas(j.bookings)
     setEstado('ok')
   }, [id, t])
 
@@ -154,6 +160,28 @@ export default function DetalheCliente() {
         </section>
 
         <div className="space-y-4">
+          <section className="bg-white rounded-lg border border-gray-200 p-5">
+            <h2 className="font-semibold text-gray-800 mb-3">{tl.titulo} ({leads.length})</h2>
+            <ul className="space-y-1 text-sm">
+              {leads.map(l => (
+                <li key={l._id} className="flex items-center justify-between gap-2">
+                  <Link href={`/crm/leads/${l._id}`} className="text-park-700 hover:underline">{l.numero}</Link>
+                  <span className="text-gray-500 flex-1 truncate">{tl.tiposEvento[l.tipoEvento ?? ''] ?? ''}</span>
+                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corFase(l.fase)}`}>{tl.fases[l.fase]}</span>
+                </li>
+              ))}
+            </ul>
+            <h2 className="font-semibold text-gray-800 mt-4 mb-3">{t.crm_bookings} ({reservas.length})</h2>
+            <ul className="space-y-1 text-sm">
+              {reservas.map(b => (
+                <li key={b._id} className="flex items-center justify-between gap-2">
+                  <Link href={`/bookings/${b._id}`} className="text-park-700 hover:underline whitespace-nowrap">{dataPT(b.data)} {b.hora}</Link>
+                  <span className="text-gray-500 flex-1 truncate">{b.descricao}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
           {/* Visitas */}
           <section className="bg-white rounded-lg border border-gray-200 p-5">
             <h2 className="font-semibold text-gray-800 mb-3">{t.crm_visits} ({visitas.length})</h2>

@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry from '@/models/crm/Enquiry'
+import Cliente from '@/models/crm/Cliente'
 import '@/models/crm/Booking' // regista o modelo para o populate('booking')
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
-import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
+import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 import { getEmployeeById } from '@/lib/employeeService'
 
@@ -54,7 +55,10 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const d = v.dados
     const autor = quem(sessao)
 
-    const novo: Record<string, unknown> = { ...d, titulo: tituloEnquiry(d) }
+    // "Slot blocked" faz-se com a pré-reserva (rota /bloqueio), para nunca ficar sem horas bloqueadas
+    if (d.fase === 'slots_blocked' && antes.fase !== 'slots_blocked') return NextResponse.json({ error: 'bloqueio' }, { status: 400 })
+
+    const novo: Record<string, unknown> = { ...d, titulo: tituloEnquiry(d), ultimoMovimento: new Date(), ...mudancaDeFase(antes, d.fase) }
     // Mudar o email liga a enquiry ao cliente certo
     if (d.email !== antes.email) novo.cliente = (await ligarCliente(d, 'manual', autor)) ?? null
 
@@ -65,7 +69,20 @@ export async function PATCH(req: Request, { params }: Ctx) {
       novo.responsavel = { id: corpo.responsavelId, nome: emp.name }
     }
 
-    await Enquiry.updateOne({ _id: params.id }, { $set: novo }, { runValidators: true })
+    // Perdida: as horas da pré-reserva ficam logo livres
+    await Enquiry.updateOne({ _id: params.id }, { $set: novo, ...(d.fase === 'lost' ? { $unset: { bloqueio: 1 } } : {}) }, { runValidators: true })
+
+    // Os dados da pessoa mudam também na conta dela
+    if (antes.cliente && d.email === antes.email) {
+      const daConta: Record<string, unknown> = {}
+      for (const [k, conta] of [['nome', 'nome'], ['apelido', 'apelido'], ['telefone', 'telefone'], ['idioma', 'idioma'], ['dataNascimento', 'dataNascimento'], ['tipoCliente', 'tipo'], ['empresa', 'empresa.nome']] as const) {
+        if (d[k] && d[k] !== (antes[k] ?? '')) daConta[conta] = d[k]
+      }
+      if (Object.keys(daConta).length) {
+        await Cliente.updateOne({ _id: antes.cliente }, { $set: daConta })
+        await registarHistorico('cliente', String(antes.cliente), 'alterado', autor, Object.entries(daConta).map(([campo, para]) => ({ campo, de: null, para })))
+      }
+    }
 
     const campos = Object.keys(d).concat('responsavel')
     const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k === 'responsavel' ? o?.[k]?.nome : o?.[k]]))

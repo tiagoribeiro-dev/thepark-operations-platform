@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Cliente from '@/models/crm/Cliente'
+import Enquiry from '@/models/crm/Enquiry'
+import Booking from '@/models/crm/Booking'
 import Historico from '@/models/crm/Historico'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
@@ -24,7 +26,9 @@ export async function GET(_req: Request, { params }: Ctx) {
     const cliente: any = await Cliente.findById(params.id).lean()
     if (!cliente) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
-    const [historico, reservas] = await Promise.all([
+    const [leads, bookings, historico, reservas] = await Promise.all([
+      Enquiry.find({ cliente: params.id }).sort({ createdAt: -1 }).limit(50).select('numero fase tipoEvento createdAt').lean(),
+      Booking.find({ cliente: params.id }).sort({ data: -1 }).limit(50).select('numero data hora estado descricao').lean(),
       Historico.find({ entidade: 'cliente', entidadeId: params.id }).sort({ createdAt: -1 }).limit(100).lean(),
       cliente.email
         ? Reservation.find({ 'clients.email': cliente.email })
@@ -39,7 +43,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       data: r.date || (r.datetime ? String(r.datetime).split('T')[0] : ''),
       tipo: r.eventType ?? '',
     }))
-    return NextResponse.json({ cliente, historico, visitas })
+    return NextResponse.json({ cliente, leads, bookings, historico, visitas })
   } catch (e) {
     console.error('Erro ao ler cliente CRM:', e)
     return NextResponse.json({ error: 'Erro ao ler cliente' }, { status: 500 })

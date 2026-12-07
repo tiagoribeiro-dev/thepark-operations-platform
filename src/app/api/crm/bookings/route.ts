@@ -7,7 +7,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
 import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
 import { autores } from '@/lib/crm/autores'
-import { ligarCliente } from '@/lib/crm/enquiries'
+import { ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
@@ -133,7 +133,7 @@ export async function POST(req: Request) {
     await registarHistorico('booking', String(booking._id), 'criado', autor)
 
     if (enquiry) {
-      await Enquiry.updateOne({ _id: enquiry._id }, { $set: { booking: booking._id, fase: 'booked' } })
+      await Enquiry.updateOne({ _id: enquiry._id }, { $set: { booking: booking._id, ultimoMovimento: new Date(), ...mudancaDeFase(enquiry, 'booked') }, $unset: { bloqueio: 1 } })
       await registarHistorico('enquiry', String(enquiry._id), 'alterado', autor, [
         { campo: 'fase', de: enquiry.fase, para: 'booked' },
         { campo: 'booking', de: null, para: booking.numero },

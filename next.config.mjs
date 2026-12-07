@@ -1,6 +1,10 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false, // não anunciar que o site corre em Next.js
+  // As leads chamavam-se Enquiries
+  async redirects() {
+    return [{ source: '/crm/enquiries/:path*', destination: '/crm/leads/:path*', permanent: false }]
+  },
   async headers() {
     return [
       {

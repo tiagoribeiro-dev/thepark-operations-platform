@@ -1,22 +1,19 @@
 import { Schema, model, models } from 'mongoose'
 
-// Enquiry = pedido de orçamento (como o Bnow__Enquiry__c do Salesforce).
-// Chega do formulário do site ou é criado à mão; passa pelas fases do funil até Booked/Invoiced ou Lost.
+// Lead (no código ficou "Enquiry", o nome do Salesforce) = pedido de orçamento.
+// Chega do formulário do site ou é criado à mão; passa pelas fases do funil até Booked/Invoiced, ou Lost a qualquer altura.
 
-// Fases, pela ordem do "Path" do Salesforce
-export const FASES = [
-  'new', 'contacted', 'offer_sent', 'slots_blocked', 'follow_up', 'venue_visit',
-  'offer_accepted', 'booked', 'invoiced', 'aftersales', 'lost',
-] as const
+// Fases, pela ordem em que aparecem na lead
+export const FASES = ['new', 'contacted', 'offer_sent', 'slots_blocked', 'booked', 'invoiced', 'lost'] as const
 export type Fase = (typeof FASES)[number]
 /** Fases em que o pedido já não precisa de seguimento (não conta como "Overdue"). */
-export const FASES_FECHADAS: Fase[] = ['booked', 'invoiced', 'aftersales', 'lost']
+export const FASES_FECHADAS: Fase[] = ['booked', 'invoiced', 'lost']
 
 export const TIPOS_EVENTO = [
   'kids_party', 'adult_party', 'teambuilding', 'school', 'experience', 'room_rental', 'gift_card', 'other',
 ] as const
 
-export const ORIGENS_ENQUIRY = ['website', 'phone', 'email', 'walk_in', 'social', 'other'] as const
+export const ORIGENS_ENQUIRY = ['website', 'meta', 'google_ads', 'linkedin', 'cold_lead', 'phone', 'email', 'walk_in', 'other'] as const
 
 export const MOTIVOS_PERDA = [
   'price', 'date_unavailable', 'no_response', 'competitor', 'event_cancelled', 'other',
@@ -27,6 +24,17 @@ const EnquirySchema = new Schema(
     numero: { type: String, required: true, unique: true }, // ENQ-000001
     titulo: { type: String, maxlength: 300, default: '' },
     fase: { type: String, enum: FASES, default: 'new' },
+    faseAnterior: { type: String, default: '' },
+    faseDesde: { type: Date, default: Date.now },
+    contactadaEm: { type: Date }, // primeira vez que alguém falou com o cliente
+    ultimoMovimento: { type: Date, default: Date.now }, // última vez que alguém da equipa mexeu na lead
+
+    // Pré-reserva: estes campos de jogo ficam ocupados até "ate"; depois ficam livres sozinhos
+    bloqueio: {
+      type: new Schema({ data: String, hora: String, pessoas: Number, ate: Date, utilizador: { id: String, nome: String } }, { _id: false }),
+      default: undefined,
+    },
+
     motivoPerda: { type: String, enum: [...MOTIVOS_PERDA, ''], default: '' },
     motivoPerdaTexto: { type: String, maxlength: 1000, default: '' },
 
@@ -36,10 +44,13 @@ const EnquirySchema = new Schema(
     apelido: { type: String, trim: true, maxlength: 80, default: '' },
     email: { type: String, trim: true, lowercase: true, maxlength: 200, default: '' },
     telefone: { type: String, trim: true, maxlength: 30, default: '' },
+    dataNascimento: { type: String, default: '' }, // AAAA-MM-DD
     idioma: { type: String, default: 'pt' },
     tipoCliente: { type: String, enum: ['B2C', 'B2B'], default: 'B2C' },
     empresa: { type: String, trim: true, maxlength: 200, default: '' },
     origem: { type: String, enum: ORIGENS_ENQUIRY, default: 'other' },
+    // De onde veio ao certo (só as do site): formulário, página e campanha
+    proveniencia: { formulario: String, pagina: String, campanha: String },
     comentario: { type: String, maxlength: 10000, default: '' }, // texto que veio do formulário
     notas: { type: String, maxlength: 10000, default: '' },
     dataPrimeiroContacto: { type: String, default: '' }, // AAAA-MM-DD
@@ -77,6 +88,8 @@ const EnquirySchema = new Schema(
 
 EnquirySchema.index({ createdAt: -1 })
 EnquirySchema.index({ fase: 1, createdAt: -1 })
+EnquirySchema.index({ fase: 1, ultimoMovimento: 1 })
+EnquirySchema.index({ 'bloqueio.data': 1 })
 EnquirySchema.index({ cliente: 1 })
 EnquirySchema.index({ email: 1 })
 EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })

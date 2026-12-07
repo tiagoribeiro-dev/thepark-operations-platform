@@ -9,6 +9,7 @@ import { configEmail, enviarEmail } from '@/lib/crm/email'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
 import { assuntoComNumero } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
+import { marcarMovimento } from '@/lib/crm/enquiries'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,7 +40,10 @@ export async function GET(req: Request, { params }: Ctx) {
         erroSincronizar = true
       })
     }
-    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: params.id })
+    // Toda a conversa com este cliente, mesmo a de outras leads dele
+    const lead: any = await Enquiry.findById(params.id).select('cliente').lean()
+    const leads = lead?.cliente ? (await Enquiry.find({ cliente: lead.cliente }).select('_id').lean()).map((l: any) => String(l._id)) : [params.id]
+    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: { $in: leads } })
       .sort({ data: 1 })
       .select('-html')
       .lean()
@@ -103,6 +107,7 @@ export async function POST(req: Request, { params }: Ctx) {
       templateId: txt(b.templateId, 50),
     })
     await Atividade.create({ entidade: 'enquiry', entidadeId: params.id, tipo: 'email', assunto: assuntoFinal, concluida: true, utilizador: autor })
+    await marcarMovimento(params.id, true)
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (e: any) {
     console.error('Erro ao enviar email:', e?.message ?? e)

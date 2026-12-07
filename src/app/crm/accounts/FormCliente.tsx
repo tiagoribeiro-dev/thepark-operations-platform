@@ -65,7 +65,7 @@ export default function FormCliente({
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
     setErro('')
-    if (!v.nome.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.crm_required)
+    if (!v.nome.trim() || !v.apelido.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.crm_required)
     setAGuardar(true)
     const r = await aoGuardar(v)
     setAGuardar(false)
@@ -76,7 +76,7 @@ export default function FormCliente({
     <form onSubmit={submeter} className="space-y-5">
       {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <Campo label={t.crm_type}>
           <select value={v.tipo} onChange={e => mudar('tipo', e.target.value as 'B2C' | 'B2B')} className={campo}>
             <option value="B2C">{t.crm_type_b2c}</option>
@@ -95,7 +95,7 @@ export default function FormCliente({
         <Campo label={`${t.crm_first_name} *`}>
           <input value={v.nome} onChange={e => mudar('nome', e.target.value)} maxLength={80} className={campo} />
         </Campo>
-        <Campo label={t.crm_last_name}>
+        <Campo label={`${t.crm_last_name} *`}>
           <input value={v.apelido} onChange={e => mudar('apelido', e.target.value)} maxLength={80} className={campo} />
         </Campo>
         <Campo label={t.crm_email}>

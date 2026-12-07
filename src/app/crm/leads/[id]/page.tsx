@@ -1,0 +1,294 @@
+'use client'
+import Link from 'next/link'
+import { useCallback, useEffect, useState } from 'react'
+import { useParams, useRouter } from 'next/navigation'
+import { useSession } from 'next-auth/react'
+import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon } from '@heroicons/react/24/outline'
+import { normalizarRole } from '@/lib/permissoes'
+import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
+import PainelAtividade, { type Atividade, type Historico } from './PainelAtividade'
+import PainelPreReserva from './PainelPreReserva'
+import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, estaAtrasada, dataPT, haQuanto, corParada, type TextosEnquiry } from '../textos'
+
+type Funcionario = { id: string; name: string }
+
+const mostrar = (t: TextosEnquiry, campo: string, v: unknown) => {
+  if (v === true) return t.sim
+  if (v === false) return t.nao
+  if (v == null || v === '' || v === 0) return '—'
+  if (campo === 'fase') return t.fases[String(v)] ?? String(v)
+  if (campo === 'tipoEvento') return t.tiposEvento[String(v)] ?? String(v)
+  if (campo === 'origem') return t.origens[String(v)] ?? String(v)
+  if (campo === 'motivoPerda') return t.motivos[String(v)] ?? String(v)
+  if (campo === 'tipoCliente') return v === 'B2B' ? t.empresarial : t.particular
+  if (/^\d{4}-\d{2}-\d{2}$/.test(String(v))) return dataPT(String(v))
+  return String(v)
+}
+
+const CAMPOS_CLIENTE = ['nome', 'apelido', 'email', 'telefone', 'tipoCliente', 'empresa', 'dataNascimento', 'idioma', 'origem', 'dataPrimeiroContacto', 'dataLimite'] as const
+const CAMPOS_PACOTE = ['tipoEvento', 'pessoas', 'dataPretendida', 'horaPretendida', 'pacote', 'formulaBar', 'catering', 'formulaCatering', 'nachos', 'boloProprio', 'salaReunioes', 'duracaoSala', 'montagemSala', 'voucher', 'giftcard'] as const
+
+export default function DetalheLead() {
+  const { id } = useParams<{ id: string }>()
+  const router = useRouter()
+  const t = useTextosEnquiry()
+  const { data: session } = useSession()
+  const isAdmin = normalizarRole(session?.user?.role) === 'admin'
+
+  const [enquiry, setEnquiry] = useState<any>(null)
+  const [atividades, setAtividades] = useState<Atividade[]>([])
+  const [historico, setHistorico] = useState<Historico[]>([])
+  const [funcionarios, setFuncionarios] = useState<Funcionario[]>([])
+  const [estado, setEstado] = useState<'a_carregar' | 'ok' | 'erro'>('a_carregar')
+  const [aEditar, setAEditar] = useState(false)
+  const [faseEscolhida, setFaseEscolhida] = useState('')
+  const [motivo, setMotivo] = useState({ motivoPerda: '', motivoPerdaTexto: '' })
+  const [aviso, setAviso] = useState('')
+  const [paraEmail, setParaEmail] = useState<{ texto: string } | null>(null) // frase da disponibilidade para o email
+
+  const carregar = useCallback(async () => {
+    const r = await fetch(`/api/crm/enquiries/${id}`)
+    if (!r.ok) return setEstado('erro')
+    const j = await r.json()
+    setEnquiry(j.enquiry)
+    setAtividades(j.atividades)
+    setHistorico(j.historico)
+    setFaseEscolhida(j.enquiry.fase)
+    setMotivo({ motivoPerda: j.enquiry.motivoPerda ?? '', motivoPerdaTexto: j.enquiry.motivoPerdaTexto ?? '' })
+    setEstado('ok')
+  }, [id])
+
+  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => {
+    fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setFuncionarios).catch(() => {})
+  }, [])
+
+  const atualizar = async (mudancas: Record<string, unknown>) => {
+    setAviso('')
+    const r = await fetch(`/api/crm/enquiries/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(mudancas),
+    })
+    const j = await r.json().catch(() => ({}))
+    if (!r.ok) {
+      setAviso(j.error === 'obrigatorio' ? t.obrigatorio : t.erro)
+      return { erro: j.error ?? 'erro' }
+    }
+    await carregar()
+    return {}
+  }
+
+  const guardarEdicao = async (v: ValoresEnquiry) => {
+    const r = await atualizar(v)
+    if (!r.erro) setAEditar(false)
+    return r
+  }
+
+  const apagar = async () => {
+    if (!confirm(t.apagar_confirmar)) return
+    const r = await fetch(`/api/crm/enquiries/${id}`, { method: 'DELETE' })
+    if (r.ok) router.push('/crm/leads')
+    else setAviso(t.erro)
+  }
+
+  if (estado === 'a_carregar') return <p className="text-center text-gray-400 py-12">{t.a_carregar}</p>
+  if (estado === 'erro')
+    return (
+      <div className="text-center py-12">
+        <p className="text-gray-600">{t.nao_encontrada}</p>
+        <Link href="/crm/leads" className="text-park-700 hover:underline text-sm">{t.titulo}</Link>
+      </div>
+    )
+
+  const e = enquiry
+  const indiceAtual = ORDEM_FASES.indexOf(e.fase)
+  const aberta = !FASES_FECHADAS.includes(e.fase)
+  const mexida = e.ultimoMovimento ?? e.updatedAt
+  // Por onde a lead passou: New → Contacted → Lost, com quem e quando
+  const percurso = historico
+    .flatMap(h => h.alteracoes.filter(a => a.campo === 'fase').map(a => ({ de: String(a.de), para: String(a.para), quem: h.utilizador?.nome ?? '', quando: h.createdAt })))
+    .reverse()
+
+  return (
+    <div className="space-y-3">
+      {/* Cabeçalho: quem é, como se contacta e há quanto tempo ninguém mexe */}
+      <div className="bg-white rounded-lg border border-gray-200 p-4">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <div className="min-w-0">
+            <p className="text-xs text-gray-500">{e.numero}{e.tipoEvento ? ` · ${t.tiposEvento[e.tipoEvento]}` : ''}</p>
+            <h1 className="text-xl font-bold text-gray-900 break-words">{[e.nome, e.apelido].filter(Boolean).join(' ')}</h1>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 text-sm mr-auto">
+            {e.empresa && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800"><BuildingOffice2Icon className="h-4 w-4" />{e.empresa}</span>}
+            {e.telefone && <a href={`tel:${e.telefone}`} className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200"><PhoneIcon className="h-4 w-4" />{e.telefone}</a>}
+            {e.email && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700"><EnvelopeIcon className="h-4 w-4" />{e.email}</span>}
+            {aberta && (
+              <span className={`flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold ${corParada(mexida)}`}>
+                <ClockIcon className="h-4 w-4" />
+                {(Date.now() - +new Date(mexida) < 86_400_000 ? t.mexida : t.parada).replace('{t}', haQuanto(t, mexida))}
+              </span>
+            )}
+            {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
+          </div>
+          {!aEditar && e.booking && (
+            <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">{t.ver_booking} {e.booking.numero}</Link>
+          )}
+          {!aEditar && !e.booking && e.fase === 'booked' && (
+            <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
+          )}
+          {!aEditar && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
+          {isAdmin && !aEditar && <button onClick={apagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
+        </div>
+
+        {/* Fases */}
+        <div className="flex overflow-x-auto gap-1 mt-3">
+          {ORDEM_FASES.map((f, i) => {
+            const atual = f === e.fase
+            const passada = e.fase !== 'lost' && i < indiceAtual
+            const cor = f === faseEscolhida && !atual
+              ? 'bg-park-800 text-white'
+              : atual
+                ? (f === 'lost' ? 'bg-red-600 text-white' : 'bg-park-600 text-white')
+                : passada ? 'bg-park-100 text-park-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+            return (
+              <button key={f} onClick={() => setFaseEscolhida(f)} aria-current={atual ? 'step' : undefined} className={`flex-1 flex items-center justify-center gap-1 whitespace-nowrap px-3 py-2 text-xs font-semibold first:rounded-l-full last:rounded-r-full ${cor}`}>
+                {passada && <CheckIcon className="h-3.5 w-3.5" />}
+                {t.fases[f]}
+              </button>
+            )
+          })}
+        </div>
+        {faseEscolhida !== e.fase && (faseEscolhida === 'slots_blocked' ? (
+          <p className="mt-3 text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2">{t.pre_fase}</p>
+        ) : (
+          <div className="mt-3 flex flex-wrap items-end gap-3">
+            <span className="flex items-center gap-2 text-sm font-semibold text-gray-700 py-1.5">{t.fases[e.fase]} <ArrowRightIcon className="h-4 w-4" /> {t.fases[faseEscolhida]}</span>
+            {faseEscolhida === 'lost' && (
+              <>
+                <label className="block">
+                  <span className="block text-xs text-gray-600 mb-1">{t.escolher_motivo}</span>
+                  <select value={motivo.motivoPerda} onChange={ev => setMotivo(m => ({ ...m, motivoPerda: ev.target.value }))} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md">
+                    <option value="">—</option>
+                    {Object.entries(t.motivos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+                  </select>
+                </label>
+                <label className="block flex-1 min-w-[200px]">
+                  <span className="block text-xs text-gray-600 mb-1">{t.motivoPerdaTexto}</span>
+                  <input value={motivo.motivoPerdaTexto} onChange={ev => setMotivo(m => ({ ...m, motivoPerdaTexto: ev.target.value }))} maxLength={1000} className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md" />
+                </label>
+              </>
+            )}
+            <button
+              disabled={faseEscolhida === 'lost' && !motivo.motivoPerda}
+              onClick={() => atualizar({ fase: faseEscolhida, ...(faseEscolhida === 'lost' ? motivo : {}) })}
+              className="ml-auto px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-40"
+            >
+              {t.marcar_fase}
+            </button>
+          </div>
+        ))}
+        {percurso.length > 0 && (
+          <p className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-600">
+            <span className="text-gray-400 mr-1">{t.percurso}:</span>
+            <span className="px-2 py-0.5 rounded-full bg-gray-100 font-semibold">{t.fases[percurso[0].de] ?? percurso[0].de}</span>
+            {percurso.map((p, i) => (
+              <span key={i} className="flex items-center gap-1.5" title={`${p.quem} · ${new Date(p.quando).toLocaleString('pt-PT')}`}>
+                <ArrowRightIcon className="h-3.5 w-3.5 text-gray-400" />
+                <span className={`px-2 py-0.5 rounded-full font-semibold ${p.para === 'lost' ? 'bg-red-100 text-red-800' : 'bg-park-100 text-park-800'}`}>{t.fases[p.para] ?? p.para}</span>
+                <span className="text-gray-400">{new Date(p.quando).toLocaleDateString('pt-PT')}{p.quem ? `, ${p.quem}` : ''}</span>
+              </span>
+            ))}
+          </p>
+        )}
+        {e.fase === 'lost' && e.motivoPerda && (
+          <p className="mt-2 text-sm text-red-700">{t.motivoPerda}: {t.motivos[e.motivoPerda]}{e.motivoPerdaTexto ? ` — ${e.motivoPerdaTexto}` : ''}</p>
+        )}
+      </div>
+
+      {aviso && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{aviso}</p>}
+
+      {aEditar ? (
+        <section className="bg-white rounded-lg border border-gray-200 p-5">
+          <FormEnquiry inicial={paraValores(e)} aoGuardar={guardarEdicao} aoCancelar={() => setAEditar(false)} />
+        </section>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-12 gap-3 items-start">
+          {/* Dados */}
+          <section className="xl:col-span-3 bg-white rounded-lg border border-gray-200 p-4 space-y-4">
+            <div>
+              <h2 className="font-semibold text-gray-800 mb-2">{t.sec_cliente}</h2>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {CAMPOS_CLIENTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
+                <Dado rotulo={t.cliente} valor={e.cliente ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : '—'} />
+                <Dado rotulo={t.criadaPor} valor={`${e.criadoPor?.nome || '—'} · ${new Date(e.createdAt).toLocaleDateString('pt-PT')}`} />
+                <Dado rotulo={t.responsavel} valor={
+                  <select aria-label={t.responsavel} value={e.responsavel?.id ?? ''} onChange={ev => atualizar({ responsavelId: ev.target.value })} className="text-sm border border-gray-200 rounded px-1 py-0.5 w-full">
+                    {!funcionarios.some(f => f.id === e.responsavel?.id) && <option value={e.responsavel?.id ?? ''}>{e.responsavel?.nome || '—'}</option>}
+                    {funcionarios.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+                  </select>
+                } />
+                {(['formulario', 'pagina', 'campanha'] as const).map(k => (e.proveniencia?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.proveniencia[k]} /> : null))}
+              </dl>
+            </div>
+            {e.comentario && <TextoLongo rotulo={t.comentario} texto={e.comentario} />}
+            {e.notas && <TextoLongo rotulo={t.notas} texto={e.notas} />}
+            <div>
+              <h2 className="font-semibold text-gray-800 mb-2">{t.sec_pacote}</h2>
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {CAMPOS_PACOTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
+              </dl>
+            </div>
+          </section>
+
+          <div className="xl:col-span-5 min-w-0">
+            <PainelAtividade id={id} lead={e} atividades={atividades} historico={historico} funcionarios={funcionarios} aoMudar={carregar} paraEmail={paraEmail} />
+          </div>
+
+          <div className="lg:col-span-2 xl:col-span-4 space-y-3">
+            <PainelPreReserva id={id} lead={e} aoMudar={carregar} aoEmail={texto => setParaEmail({ texto })} />
+            <details className="bg-white rounded-lg border border-gray-200 p-4">
+              <summary className="font-semibold text-gray-800 cursor-pointer">{t.sec_historico} ({historico.length})</summary>
+              {historico.length === 0 ? (
+                <p className="text-sm text-gray-400 mt-3">{t.sem_historico}</p>
+              ) : (
+                <ul className="space-y-3 text-sm mt-3">
+                  {historico.map(h => (
+                    <li key={h._id} className="border-l-2 border-park-200 pl-3">
+                      <p className="text-xs text-gray-500">{new Date(h.createdAt).toLocaleString('pt-PT')}</p>
+                      <p className="text-gray-800">{(h.acao === 'criado' ? t.hist_criou : h.acao === 'apagado' ? t.hist_apagou : t.hist_alterou).replace('{u}', h.utilizador?.nome || '—')}</p>
+                      {h.alteracoes.map(a => (
+                        <p key={a.campo} className="text-xs text-gray-600">
+                          <span className="font-medium">{(t[a.campo as keyof TextosEnquiry] as string) ?? a.campo}:</span>{' '}
+                          {mostrar(t, a.campo, a.de)} → {mostrar(t, a.campo, a.para)}
+                        </p>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </details>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function Dado({ rotulo, valor }: { rotulo: string; valor: React.ReactNode }) {
+  return (
+    <div className="border-b border-gray-100 pb-1 min-w-0">
+      <dt className="text-xs text-gray-500">{rotulo}</dt>
+      <dd className="text-sm text-gray-900 break-words">{valor}</dd>
+    </div>
+  )
+}
+
+function TextoLongo({ rotulo, texto }: { rotulo: string; texto: string }) {
+  return (
+    <div>
+      <p className="text-xs text-gray-500">{rotulo}</p>
+      <p className="text-sm text-gray-900 whitespace-pre-wrap break-words bg-gray-50 rounded p-2 mt-1 max-h-48 overflow-y-auto">{texto}</p>
+    </div>
+  )
+}

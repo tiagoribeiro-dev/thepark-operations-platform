@@ -15,14 +15,14 @@ export default function NovaEnquiry() {
     })
     const j = await r.json().catch(() => ({}))
     if (!r.ok) return { erro: j.error ?? 'erro' }
-    router.push(`/crm/enquiries/${j._id}`)
+    router.push(`/crm/leads/${j._id}`)
     return {}
   }
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200 p-5 max-w-4xl mx-auto">
+    <div className="bg-white rounded-lg border border-gray-200 p-5 max-w-7xl mx-auto">
       <h1 className="text-xl font-bold text-gray-900 mb-5">{t.nova}</h1>
-      <FormEnquiry inicial={ENQUIRY_VAZIA} aoGuardar={guardar} aoCancelar={() => router.push('/crm/enquiries')} />
+      <FormEnquiry inicial={ENQUIRY_VAZIA} aoGuardar={guardar} aoCancelar={() => router.push('/crm/leads')} />
     </div>
   )
 }

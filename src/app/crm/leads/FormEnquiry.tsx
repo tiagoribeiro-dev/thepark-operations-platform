@@ -3,7 +3,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTextosEnquiry } from './textos'
 
 export type ValoresEnquiry = {
-  nome: string; apelido: string; email: string; telefone: string; idioma: string; tipoCliente: 'B2C' | 'B2B'
+  nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B'
   empresa: string; origem: string; comentario: string; notas: string; dataPrimeiroContacto: string; dataLimite: string
   tipoEvento: string; dataPretendida: string; horaPretendida: string; pessoas: number; pacote: string
   formulaBar: string; catering: boolean; formulaCatering: string; nachos: boolean; boloProprio: boolean
@@ -11,7 +11,7 @@ export type ValoresEnquiry = {
 }
 
 export const ENQUIRY_VAZIA: ValoresEnquiry = {
-  nome: '', apelido: '', email: '', telefone: '', idioma: 'pt', tipoCliente: 'B2C', empresa: '', origem: 'phone',
+  nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', idioma: 'pt', tipoCliente: 'B2C', empresa: '', origem: 'phone',
   comentario: '', notas: '', dataPrimeiroContacto: '', dataLimite: '', tipoEvento: '', dataPretendida: '',
   horaPretendida: '', pessoas: 0, pacote: '', formulaBar: '', catering: false, formulaCatering: '', nachos: false,
   boloProprio: false, salaReunioes: false, duracaoSala: '', montagemSala: '', giftcard: '', voucher: '',
@@ -60,7 +60,7 @@ export default function FormEnquiry({
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
     setErro('')
-    if (!v.nome.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.obrigatorio)
+    if (!v.nome.trim() || !v.apelido.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.obrigatorio)
     setAGuardar(true)
     const r = await aoGuardar(v)
     setAGuardar(false)
@@ -73,25 +73,26 @@ export default function FormEnquiry({
 
       <fieldset>
         <legend className="font-semibold text-gray-800 mb-3">{t.sec_cliente}</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={`${t.nome} *`}>{texto('nome', { maxLength: 80 })}</Campo>
-          <Campo label={t.apelido}>{texto('apelido', { maxLength: 80 })}</Campo>
+          <Campo label={`${t.apelido} *`}>{texto('apelido', { maxLength: 80 })}</Campo>
           <Campo label={t.email}>{texto('email', { type: 'email', maxLength: 200 })}</Campo>
-          <Campo label={t.telefone}>{texto('telefone', { maxLength: 30 })}</Campo>
+          <Campo label={t.telefone}>{texto('telefone', { type: 'tel', maxLength: 30 })}</Campo>
+          <Campo label={t.dataNascimento}>{texto('dataNascimento', { type: 'date' })}</Campo>
           <Campo label={t.tipoCliente}>
             <select value={v.tipoCliente} onChange={e => mudar('tipoCliente', e.target.value as 'B2C' | 'B2B')} className={campo}>
-              <option value="B2C">B2C</option>
-              <option value="B2B">B2B</option>
+              <option value="B2C">{t.particular}</option>
+              <option value="B2B">{t.empresarial}</option>
             </select>
           </Campo>
           <Campo label={t.empresa}>{texto('empresa', { maxLength: 200 })}</Campo>
           <Campo label={t.idioma}>
             <select value={v.idioma} onChange={e => mudar('idioma', e.target.value)} className={campo}>
-              <option value="pt">pt-pt</option>
-              <option value="en">en</option>
-              <option value="es">es</option>
-              <option value="fr">fr</option>
-              <option value="nl">nl</option>
+              <option value="pt">Português</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="nl">Nederlands</option>
             </select>
           </Campo>
           <Campo label={t.origem}>
@@ -106,7 +107,7 @@ export default function FormEnquiry({
 
       <fieldset>
         <legend className="font-semibold text-gray-800 mb-3">{t.sec_pacote}</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={t.tipoEvento}>
             <select value={v.tipoEvento} onChange={e => mudar('tipoEvento', e.target.value)} className={campo}>
               <option value="">—</option>
@@ -134,7 +135,7 @@ export default function FormEnquiry({
 
       <fieldset>
         <legend className="font-semibold text-gray-800 mb-3">{t.sec_faturacao}</legend>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={t.giftcard}>{texto('giftcard', { maxLength: 100 })}</Campo>
           <Campo label={t.voucher}>{texto('voucher', { maxLength: 100 })}</Campo>
         </div>

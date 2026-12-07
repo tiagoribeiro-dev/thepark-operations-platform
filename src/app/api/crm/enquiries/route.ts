@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import Enquiry, { FASES, FASES_FECHADAS } from '@/models/crm/Enquiry'
+import Enquiry, { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY } from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
@@ -11,7 +11,9 @@ export const dynamic = 'force-dynamic'
 
 const POR_PAGINA = 25
 
-// GET /api/crm/enquiries?q=&fase=&vista=abertas|todas|minhas|atrasadas&pagina=1
+const DIAS_PARADA = 3
+
+// GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -26,6 +28,9 @@ export async function GET(req: Request) {
   if ((FASES as readonly string[]).includes(fase)) filtro.fase = fase
   else if (vista !== 'todas') filtro.fase = { $nin: FASES_FECHADAS }
   if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
+  if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
+  const origem = p.get('origem') ?? ''
+  if ((ORIGENS_ENQUIRY as readonly string[]).includes(origem)) filtro.origem = origem
   if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
   if (q) {
     filtro.$and = q.split(/\s+/).map(s => {
@@ -38,10 +43,10 @@ export async function GET(req: Request) {
     await ligarBD()
     const [enquiries, total] = await Promise.all([
       Enquiry.find(filtro)
-        .sort({ createdAt: -1 })
+        .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : { createdAt: -1 })
         .skip((pagina - 1) * POR_PAGINA)
         .limit(POR_PAGINA)
-        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel dataLimite origem createdAt')
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio')
         .lean(),
       Enquiry.countDocuments(filtro),
     ])
@@ -59,6 +64,7 @@ export async function POST(req: Request) {
   const v = validarEnquiry(await req.json().catch(() => null))
   if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
   const d = v.dados
+  if (!d.apelido) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
 
   try {
     await ligarBD()
