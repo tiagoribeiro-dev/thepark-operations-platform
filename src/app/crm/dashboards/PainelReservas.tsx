@@ -35,7 +35,7 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
   return (
     <div className="space-y-4">
       {d.antigas > 0 && <p className="rounded-md bg-amber-50 border border-amber-200 text-amber-900 px-4 py-2 text-sm">{t.r_antigas.replace('{n}', num(d.antigas))}</p>}
-      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 2xl:grid-cols-7 gap-3">
         <Numero titulo={t.r_n} valor={num(r.n)} n={r.n} antes={d.antes.n} />
         <Numero titulo={t.r_pessoas} valor={num(r.pessoas)} n={r.pessoas} antes={d.antes.pessoas} />
         <Numero titulo={t.r_valor} valor={euros(r.valor)} n={r.valor} antes={d.antes.valor} nota={t.r_sem_iva.replace('{v}', euros(r.liquido))} />

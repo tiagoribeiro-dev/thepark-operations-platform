@@ -1,4 +1,4 @@
-// Textos das páginas Check-in e Dashboards.
+// Textos das páginas Check-in, Dashboards e Relatórios.
 import { useLanguage } from '@/context/LanguageContext'
 
 const pt = {
@@ -42,6 +42,16 @@ const pt = {
   ci_procurar: 'Procurar por nome, email ou telefone', ci_ultima: 'Última visita', ci_visitas: 'Visitas', ci_contacto: 'Contacto', ci_nascimento: 'Nascimento', ci_cidade: 'Cidade', ci_recentes: 'Mais recentes', ci_mais_visitas: 'Mais visitas',
   ci_meses: 'Check-ins por mês', ci_cidades: 'De onde são', ci_fontes: 'Como nos conheceram', ci_idades: 'Idades', ci_trouxe: 'Quem trouxe mais pessoas', ci_vazio: 'Ninguém encontrado.', ci_anterior: 'Anterior', ci_seguinte: 'Seguinte',
   ci_tipos: { birthday: 'Aniversário', teambuilding: 'Team building', experiencia: 'Experiência' } as Record<string, string>,
+  // Relatórios com IA
+  ia_titulo: 'Relatórios', ia_desc: 'Escreva o que quer saber e a IA faz o relatório com os números do office.', ia_exemplo: 'Ex.: Quantas leads recebemos este mês e quantas passaram a reserva?',
+  ia_sugestoes: ['Como correram as leads este mês, comparadas com o mês passado?', 'Porque perdemos leads nos últimos 3 meses?', 'De onde vêm as leads que acabam em reserva?'],
+  ia_sugestoes_admin: ['Resumo do mês passado: reservas, participantes e faturação', 'Aniversários deste ano: dias úteis contra fins de semana', 'Que dias e horas têm menos gente e o que podemos fazer?', 'Porque perdemos leads nos últimos 3 meses?'],
+  ia_fazer: 'Fazer relatório', ia_a_fazer: 'A IA está a ver os números e a escrever. Costuma demorar 1 a 2 minutos.', ia_imprimir: 'Imprimir ou guardar em PDF', ia_pedido: 'Pedido',
+  ia_aviso: 'Escrito por IA com os números do office. Confirme antes de tomar decisões importantes.', ia_meus: 'Os meus relatórios', ia_nenhum: 'Ainda não fez nenhum.',
+  ia_erros: {
+    desligada: 'A IA ainda não está ligada: falta criar a conta paga e pôr a chave (ANTHROPIC_API_KEY) na Vercel.', chave: 'A chave da IA não está certa. Veja a ANTHROPIC_API_KEY na Vercel.', saldo: 'A conta da IA está sem saldo.',
+    ocupada: 'A IA está com muitos pedidos. Tente daqui a um minuto.', falhou: 'Não foi possível fazer o relatório. Tente outra vez; se continuar, veja o saldo da conta da IA.', invalido: 'Escreva um pouco mais sobre o que quer saber.', carregar: 'Não foi possível carregar. Tente outra vez.',
+  } as Record<string, string>,
 }
 
 const en: typeof pt = {
@@ -81,6 +91,15 @@ const en: typeof pt = {
   ci_procurar: 'Search by name, email or phone', ci_ultima: 'Last visit', ci_visitas: 'Visits', ci_contacto: 'Contact', ci_nascimento: 'Date of birth', ci_cidade: 'City', ci_recentes: 'Most recent', ci_mais_visitas: 'Most visits',
   ci_meses: 'Check-ins per month', ci_cidades: 'Where they are from', ci_fontes: 'How they found us', ci_idades: 'Ages', ci_trouxe: 'Who brought the most people', ci_vazio: 'Nobody found.', ci_anterior: 'Previous', ci_seguinte: 'Next',
   ci_tipos: { birthday: 'Birthday', teambuilding: 'Team building', experiencia: 'Experience' },
+  ia_titulo: 'Reports', ia_desc: 'Write what you want to know and the AI makes the report with the office numbers.', ia_exemplo: 'E.g. How many leads did we get this month and how many became bookings?',
+  ia_sugestoes: ['How did leads do this month compared with last month?', 'Why did we lose leads in the last 3 months?', 'Where do the leads that become bookings come from?'],
+  ia_sugestoes_admin: ['Last month summary: bookings, participants and revenue', 'Birthday parties this year: weekdays vs. weekends', 'Which days and times are quietest and what can we do?', 'Why did we lose leads in the last 3 months?'],
+  ia_fazer: 'Make report', ia_a_fazer: 'The AI is looking at the numbers and writing. It usually takes 1 to 2 minutes.', ia_imprimir: 'Print or save as PDF', ia_pedido: 'Request',
+  ia_aviso: 'Written by AI with the office numbers. Check before making important decisions.', ia_meus: 'My reports', ia_nenhum: 'You have not made any yet.',
+  ia_erros: {
+    desligada: 'The AI is not connected yet: the paid account must be created and its key (ANTHROPIC_API_KEY) added in Vercel.', chave: 'The AI key is not right. Check ANTHROPIC_API_KEY in Vercel.', saldo: 'The AI account is out of credit.',
+    ocupada: 'The AI has too many requests. Try again in a minute.', falhou: 'Could not make the report. Try again; if it keeps failing, check the AI account credit.', invalido: 'Write a bit more about what you want to know.', carregar: 'Could not load. Please try again.',
+  },
 }
 
 export type TextosDados = typeof pt

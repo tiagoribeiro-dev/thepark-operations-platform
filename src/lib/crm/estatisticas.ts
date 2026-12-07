@@ -42,9 +42,9 @@ export type Lead = {
   mudancas: Mudanca[] // do histórico, da mais antiga para a mais recente
 }
 
-/** Até onde chegou a lead (mesmo que depois se tenha perdido) e quando foi ganha. */
+/** Até onde chegou a lead (a fase de agora; se se perdeu, a mais longe por onde passou) e quando foi ganha. */
 function percurso(l: Lead) {
-  const fases = [l.fase, l.faseAnterior ?? '', ...l.mudancas.flatMap(m => [m.de, m.para])]
+  const fases = l.fase === 'lost' ? [l.faseAnterior ?? '', ...l.mudancas.flatMap(m => [m.de, m.para])] : [l.fase]
   const chegou = Math.max(0, ...fases.map(f => CAMINHO.indexOf(ANTIGAS[f] ?? f)))
   const ganha = l.fase === 'booked' || l.fase === 'invoiced'
   const em = l.mudancas.find(m => m.para === 'booked' || m.para === 'invoiced')?.em ?? l.faseDesde

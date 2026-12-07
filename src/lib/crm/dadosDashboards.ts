@@ -1,15 +1,25 @@
 // Lê da base de dados o que os dashboards (e os relatórios) precisam (só servidor).
-import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
+import Enquiry, { FASES_FECHADAS, ORIGENS_ENQUIRY } from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
 import EmailMensagem from '@/models/crm/EmailMensagem'
-import Booking from '@/models/crm/Booking'
+import Booking, { TIPOS_BOOKING } from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import Autoconsumo from '@/models/crm/Autoconsumo'
 import Reservation from '@/models/Reservation'
 import { diasEntre, dozeMeses, estatisticasLeads, estatisticasReservas, somarDias, type Lead, type Mudanca, type Reserva } from './estatisticas'
 
 export type Filtros = { de: string; ate: string; tipoCliente?: string; origem?: string; responsavel?: string; tipo?: string }
+
+/** Filtros vindos de fora (endereço ou IA): null se as datas não prestam, e o que não existe na lista não conta. */
+export function lerFiltros(ler: (nome: keyof Filtros) => unknown): Filtros | null {
+  const texto = (nome: keyof Filtros) => String(ler(nome) ?? '')
+  const de = texto('de'), ate = texto('ate')
+  const n = [de, ate].every(d => /^\d{4}-\d{2}-\d{2}$/.test(d)) ? diasEntre(de, ate) : 0
+  if (!(n >= 1 && n <= 1200)) return null
+  const um = (lista: readonly string[], nome: keyof Filtros) => lista.find(x => x === texto(nome))
+  return { de, ate, tipoCliente: um(['B2B', 'B2C'], 'tipoCliente'), origem: um(ORIGENS_ENQUIRY, 'origem'), tipo: um(TIPOS_BOOKING, 'tipo'), responsavel: texto('responsavel').slice(0, 100) || undefined }
+}
 
 /** Primeiro dia que é preciso ler: cobre o período, o anterior (para comparar) e os 12 meses dos gráficos */
 const inicio = ({ de, ate }: Filtros) => [somarDias(de, -diasEntre(de, ate)), `${dozeMeses(ate)[0]}-01`].sort()[0]

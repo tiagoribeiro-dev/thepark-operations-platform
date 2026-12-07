@@ -22,6 +22,7 @@ assert.deepStrictEqual([l.resumo.conversao, l.resumo.conversaoFechadas, l.resumo
 assert.equal(l.resumo.horasContacto, 25) // (2 h + 48 h) / 2
 assert.equal(l.resumo.em24h, 1 / 3) // a nova ainda não conta
 assert.deepStrictEqual(l.funil.map(f => f.n), [4, 2, 2, 1, 1, 0]) // a perdida chegou a Offer sent
+assert.equal(estatisticasLeads([lead({ fase: 'contacted', mudancas: [{ de: 'contacted', para: 'booked', em: agora }, { de: 'booked', para: 'contacted', em: agora }] })], [], '2026-12-01', '2026-12-07', agora).funil[4].n, 0) // voltou para trás
 assert.equal(l.antes.recebidas, 1)
 assert.deepStrictEqual([l.agora.abertas, l.agora.paradas7, l.dataPassada.length], [2, 1, 1])
 assert.deepStrictEqual(l.paradas.filter(p => p.n).map(p => [p.desde, p.ate]), [[10, 19], [0, 1]])
