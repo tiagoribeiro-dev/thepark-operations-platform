@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, paraCentimos } from './textos'
-import { precoUnitario, repartirDesconto, totais, type Escalao } from '@/lib/crm/precos'
+import { precoSemDesconto, precoUnitario, repartirDesconto, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
 export type Produto = {
   _id: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number; porPessoa: boolean; duracaoMinutos: number
-  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; stockMinimo?: number
+  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; desconto?: Desconto | null; stockMinimo?: number
 }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 type Codigo = { codigo: string; emPercentagem: boolean; valor: number; categorias: string[] }
@@ -84,7 +84,8 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
         const no = itens.find(x => x.produto._id === p._id)
         const ha = p.posId === undefined ? undefined : stock[p.posId]
         const pouco = ha !== undefined && ha < (p.stockMinimo ?? 10)
-        const menor = p.escaloes?.length ? Math.min(...p.escaloes.map(e => e.precoCentimos)) : 0
+        const agora = precoUnitario(p, 1)
+        const menor = p.escaloes?.length ? Math.min(...p.escaloes.map(e => precoUnitario(p, e.de))) : 0
         return (
           <button
             key={p._id}
@@ -97,10 +98,11 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
             <p className="font-semibold text-gray-900 text-sm leading-snug">{p.nome}</p>
             <div className="mt-2">
               <p className="leading-tight">
-                <span className="text-xl font-bold text-park-700">{euros(p.precoCentimos)}</span>
+                {agora < p.precoCentimos && <s className="mr-1.5 text-sm text-gray-500">{euros(p.precoCentimos)}</s>}
+                <span className="text-xl font-bold text-park-700">{euros(agora)}</span>
                 <span className="block text-xs text-gray-500">
                   {p.porPessoa ? t.w_por_pessoa : t.w_por_unidade} · {t.k_iva.replace('{t}', String(p.taxaIva))}
-                  {menor > 0 && menor < p.precoCentimos ? ` · ${t.k_desde.replace('{v}', euros(menor))}` : ''}
+                  {menor > 0 && menor < agora ? ` · ${t.k_desde.replace('{v}', euros(menor))}` : ''}
                 </span>
               </p>
               {ha !== undefined && (
@@ -260,7 +262,10 @@ export function ResumoCarrinho({ carrinho }: { carrinho: Carrinho }) {
                 </div>
                 <span className="flex-1 min-w-0 text-gray-800 truncate" title={x.produto.nome}>{x.produto.nome}</span>
                 <span className="text-xs text-gray-400">{x.produto.taxaIva}%</span>
-                <span className="text-gray-900 font-medium">{euros(x.quantidade * preco(x))}</span>
+                <span className="text-gray-900 font-medium">
+                  {preco(x) < precoSemDesconto(x.produto, x.quantidade) && <s className="mr-1 text-xs font-normal text-gray-500">{euros(x.quantidade * precoSemDesconto(x.produto, x.quantidade))}</s>}
+                  {euros(x.quantidade * preco(x))}
+                </span>
                 <button type="button" onClick={() => mudarQtd(x.produto._id, -x.quantidade)} aria-label={`${t.tirar} ${x.produto.nome}`} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
               </div>
               {conta.desconto > 0 && (

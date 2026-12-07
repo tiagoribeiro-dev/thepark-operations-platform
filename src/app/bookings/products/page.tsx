@@ -1,14 +1,10 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
-import type { Escalao } from '@/lib/crm/precos'
+import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
+import Descontos, { CamposDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
 
-type Produto = {
-  _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
-  duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string; posId?: number
-  stockMinimo?: number; escaloes?: Escalao[]
-}
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
 
 const COM_STOCK = ['food', 'snacks', 'ice_cream', 'chocolates', 'drinks'] // o bar tem stock; experiências, festas e salas não
@@ -18,6 +14,8 @@ export default function Products() {
   const [lista, setLista] = useState<Produto[]>([])
   const [atual, setAtual] = useState<Produto | null>(null)
   const [preco, setPreco] = useState('')
+  const [desconto, setDesconto] = useState(paraCampos())
+  const [aba, setAba] = useState<'produtos' | 'descontos'>('produtos')
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')
@@ -47,6 +45,8 @@ export default function Products() {
 
   const abrir = (p: Produto) => {
     setAtual(p)
+    setAba('produtos')
+    setDesconto(paraCampos(p.desconto))
     setPreco(p._id ? (p.precoCentimos / 100).toFixed(2).replace('.', ',') : '')
     setErro('')
     setAviso('')
@@ -60,6 +60,8 @@ export default function Products() {
     if (!atual || aGuardar) return
     const centimos = paraCentimos(preco)
     if (!atual.nome.trim() || !Number.isFinite(centimos) || centimos < 0) return setErro(t.erro)
+    const oDesconto = paraDesconto(desconto)
+    if (oDesconto && !descontoValido(oDesconto, centimos)) return setErro(t.k_desc_mau)
     if (criarNoPos && !categoriaPos) return setErro(t.p_escolha_cat)
     setErro('')
     setAGuardar(true)
@@ -67,7 +69,7 @@ export default function Products() {
       method: atual._id ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        ...atual, precoCentimos: centimos,
+        ...atual, precoCentimos: centimos, desconto: oDesconto,
         ...(criarNoPos ? { pos: { categoriaId: Number(categoriaPos), controlarStock: temStock, stock: temStock ? Number(stockInicial) || 0 : 0 } } : {}),
       }),
     }).catch(() => null)
@@ -118,6 +120,14 @@ export default function Products() {
           <PlusIcon className="h-4 w-4" />
           {t.p_novo}
         </button>
+      </div>
+
+      <div className="px-4 flex gap-6 border-b border-gray-200">
+        {(['produtos', 'descontos'] as const).map(a => (
+          <button key={a} onClick={() => { setAba(a); setAtual(null); setErro(''); setAviso('') }} aria-pressed={aba === a} className={`-mb-px py-2.5 font-semibold border-b-2 ${aba === a ? 'border-park-600 text-park-700' : 'border-transparent text-gray-500 hover:text-gray-800'}`}>
+            {a === 'produtos' ? t.p_titulo : t.k_desc_aba.replace('{n}', String(lista.filter(p => p.desconto).length))}
+          </button>
+        ))}
       </div>
 
       {aviso && <p className="px-4 py-2 text-sm text-emerald-800 bg-emerald-50 border-b border-emerald-100">{aviso}</p>}
@@ -179,6 +189,10 @@ export default function Products() {
             })}
             <button type="button" onClick={() => mudar('escaloes', [...(atual.escaloes ?? []), { de: 0, precoCentimos: 0 }])} className="text-park-700 font-medium hover:underline">+ {t.k_mais_escalao}</button>
           </div>
+          <div className="space-y-1">
+            <p className="text-xs text-gray-600">{t.k_desc_so}</p>
+            <div className="flex flex-wrap gap-3 items-end text-xs text-gray-600"><CamposDesconto v={desconto} aoMudar={setDesconto} /></div>
+          </div>
           <div className="flex flex-wrap gap-6 text-sm text-gray-700">
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={atual.porPessoa} onChange={e => mudar('porPessoa', e.target.checked)} className="h-4 w-4 accent-park-600" />
@@ -226,7 +240,7 @@ export default function Products() {
         </div>
       )}
 
-      {lista.length === 0 ? (
+      {aba === 'descontos' ? <Descontos lista={lista} aoGuardar={carregar} /> : lista.length === 0 ? (
         <p className="p-6 text-sm text-gray-400 text-center">{t.p_vazio}</p>
       ) : (
         <>
@@ -269,7 +283,7 @@ export default function Products() {
                     {!p.ativo && <span className="ml-2 text-xs text-amber-700">({t.p_inativo})</span>}
                   </td>
                   <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria]}</td>
-                  <td className="px-4 py-2 text-right text-gray-900">{euros(p.precoCentimos)}{p.porPessoa ? ' /pp' : ''}</td>
+                  <td className="px-4 py-2 text-right text-gray-900 whitespace-nowrap">{precoUnitario(p, 1) < p.precoCentimos && <s className="mr-1.5 text-gray-400">{euros(p.precoCentimos)}</s>}{euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.taxaIva}%</td>
                   <td className={`px-4 py-2 text-right ${p.posId && stock[p.posId] <= 0 ? 'text-red-600 font-medium' : pouco(p) ? 'text-amber-700 font-medium' : 'text-gray-700'}`}>{p.posId ? stock[p.posId] ?? '' : ''}</td>
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>

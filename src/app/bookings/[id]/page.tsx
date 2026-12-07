@@ -13,6 +13,7 @@ import { Confirmar } from '../Loja'
 import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
+import { precoUnitario, type Desconto } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
 const ICONE: Record<string, typeof CakeIcon> = {
@@ -37,7 +38,7 @@ type Fatura = { estado: string; modo: string; numero?: string; totalCentimos?: n
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
-type Produto = { _id: string; nome: string; precoCentimos: number; porPessoa: boolean }
+type Produto = { _id: string; nome: string; precoCentimos: number; desconto?: Desconto | null; porPessoa: boolean }
 
 const caixa = 'px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
 const campo = `w-full ${caixa}`
@@ -425,7 +426,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
         <div className="flex flex-wrap gap-2 items-end">
           <select value={produtoId} onChange={e => escolher(e.target.value)} className={`${caixa} flex-1 min-w-[180px]`}>
             <option value="">{t.escolher_produto}</option>
-            {produtos.map(p => <option key={p._id} value={p._id}>{p.nome} — {euros(p.precoCentimos)}{p.porPessoa ? ' /pp' : ''}</option>)}
+            {produtos.map(p => <option key={p._id} value={p._id}>{p.nome} — {euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</option>)}
           </select>
           <input type="number" min={1} max={10000} value={quantidade} onChange={e => setQuantidade(Number(e.target.value) || 1)} className={`${caixa} w-20`} title={t.quantidade} />
           <input type="time" value={hora} onChange={e => setHora(e.target.value)} className={`${caixa} w-28`} title={t.hora} />
