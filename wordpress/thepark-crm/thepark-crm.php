@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.3.0
+ * Version: 1.4.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -37,6 +37,12 @@ function thepark_crm_enviar($entryId, $formData, $form)
         return;
     }
 
+    // Página onde a pessoa preencheu (com os códigos dos anúncios): o primeiro endereço da visita, se estiver guardado
+    $pagina = isset($_COOKIE['thepark_entrada']) ? wp_unslash($_COOKIE['thepark_entrada']) : '';
+    if (!$pagina && !empty($formData['_wp_http_referer'])) {
+        $pagina = (string) $formData['_wp_http_referer'];
+    }
+
     // Tira os campos técnicos do Fluent Forms (tokens, nonce, referer)
     $campos = [];
     foreach ((array) $formData as $chave => $valor) {
@@ -56,6 +62,7 @@ function thepark_crm_enviar($entryId, $formData, $form)
             'form_id' => $formId,
             'entry_id' => (int) $entryId,
             'campos' => $campos,
+            'pagina' => substr(esc_url_raw($pagina), 0, 1000),
         ]),
     ]);
 
@@ -66,6 +73,12 @@ function thepark_crm_enviar($entryId, $formData, $form)
         error_log('[The Park CRM] O CRM respondeu ' . wp_remote_retrieve_response_code($resposta) . ' ao formulário ' . $formId);
     }
 }
+
+// Quem chega por um anúncio (utm_source, fbclid, gclid, li_fat_id) anda por várias páginas antes de preencher:
+// guarda-se o endereço de entrada durante 30 dias, só quando vem de um anúncio.
+add_action('wp_footer', function () {
+    echo "<script>(function(){var s=location.search;if(/[?&](utm_source|fbclid|gclid|gbraid|wbraid|li_fat_id)=/.test(s)){document.cookie='thepark_entrada='+encodeURIComponent((location.pathname+s).slice(0,900))+';path=/;max-age=2592000;SameSite=Lax;Secure'}})()</script>";
+});
 
 // Nome novo e nome antigo do mesmo evento (depende da versão do Fluent Forms)
 add_action('fluentform/submission_inserted', 'thepark_crm_enviar', 10, 3);

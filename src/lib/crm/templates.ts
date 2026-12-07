@@ -1,20 +1,27 @@
 // Campos que se podem usar nos templates de email (partilhado entre o browser e o servidor).
 
 export const CAMPOS_TEMPLATE: { campo: string; descricao: string }[] = [
-  { campo: 'nome', descricao: 'Nome do cliente' },
-  { campo: 'apelido', descricao: 'Apelido' },
-  { campo: 'numero', descricao: 'Nº da Enquiry (ENQ-…)' },
-  { campo: 'data', descricao: 'Play Date (dd/mm/aaaa)' },
-  { campo: 'hora', descricao: 'Preferred Experience Time' },
-  { campo: 'pessoas', descricao: 'Nº de pessoas' },
-  { campo: 'empresa', descricao: 'Empresa' },
-  { campo: 'pacote', descricao: 'Package' },
-  { campo: 'responsavel', descricao: 'Owner (quem trata do pedido)' },
+  { campo: 'nome', descricao: 'Primeiro nome / First name' },
+  { campo: 'apelido', descricao: 'Último nome / Last name' },
+  { campo: 'email', descricao: 'Email' },
+  { campo: 'telefone', descricao: 'Telefone / Phone' },
+  { campo: 'empresa', descricao: 'Empresa / Company' },
+  { campo: 'aniversario', descricao: 'Data de aniversário / Birthday (dd/mm)' },
+  { campo: 'numero', descricao: 'Nº da lead / Lead number (ENQ-…)' },
+  { campo: 'data', descricao: 'Data do jogo / Play date (dd/mm/aaaa)' },
+  { campo: 'hora', descricao: 'Hora do jogo / Play time' },
+  { campo: 'pessoas', descricao: 'Nº de pessoas / People' },
+  { campo: 'pacote', descricao: 'Pacote / Package' },
+  { campo: 'codigo', descricao: 'Código de desconto / Discount code' },
+  { campo: 'giftcard', descricao: 'Cartão presente / Gift card' },
+  { campo: 'prazo', descricao: 'Até quando as horas estão bloqueadas / Hold ends (dd/mm hh:mm)' },
+  { campo: 'responsavel', descricao: 'Quem trata da lead / Owner' },
 ]
 
 type DadosEnquiry = {
   nome?: string; apelido?: string; numero?: string; dataPretendida?: string; horaPretendida?: string
-  pessoas?: number; empresa?: string; pacote?: string; responsavel?: { nome?: string }
+  pessoas?: number; empresa?: string; pacote?: string; responsavel?: { nome?: string }; email?: string; telefone?: string
+  dataNascimento?: string; voucher?: string; giftcard?: string; bloqueio?: { ate?: string | Date }
 }
 
 /** Troca {{campo}} pelos dados da Enquiry. Campos desconhecidos ficam como estão. */
@@ -29,6 +36,12 @@ export function preencherTemplate(texto: string, e: DadosEnquiry): string {
     empresa: e.empresa ?? '',
     pacote: e.pacote ?? '',
     responsavel: e.responsavel?.nome ?? '',
+    email: e.email ?? '',
+    telefone: e.telefone ?? '',
+    aniversario: e.dataNascimento ? e.dataNascimento.split('-').slice(1).reverse().join('/') : '',
+    codigo: e.voucher ?? '',
+    giftcard: e.giftcard ?? '',
+    prazo: e.bloqueio?.ate ? new Date(e.bloqueio.ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '',
   }
   return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (todo, campo) => (campo in valores ? valores[campo] : todo))
 }

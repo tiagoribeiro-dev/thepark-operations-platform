@@ -11,16 +11,16 @@ const VAZIO: Template = { nome: '', assunto: '', corpo: '', idioma: 'pt', ativo:
 // Dados de exemplo para a pré-visualização
 const EXEMPLO = {
   nome: 'Ana', apelido: 'Silva', numero: 'ENQ-000123', dataPretendida: '2026-12-22', horaPretendida: '10:00',
-  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', responsavel: { nome: 'The Park VR Porto' },
+  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' },
 }
 
 const TXT = {
   pt: {
-    titulo: 'Email Templates', novo: 'New Template', nome: 'Nome do template', idioma: 'Idioma', assunto: 'Assunto',
-    corpo: 'Mensagem', ativo: 'Ativo (aparece ao escrever emails)', guardar: 'Save', apagar: 'Delete', vazio: 'Ainda não há templates.',
+    titulo: 'Modelos de email', novo: 'Novo modelo', nome: 'Nome do modelo', idioma: 'Idioma', assunto: 'Assunto',
+    corpo: 'Mensagem', ativo: 'Ativo (aparece ao escrever emails)', guardar: 'Guardar', apagar: 'Apagar', vazio: 'Ainda não há modelos.',
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
-    erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este template?', inativo: 'inativo',
-    escolha: 'Escolha um template à esquerda ou crie um novo.',
+    erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
+    escolha: 'Escolha um modelo à esquerda ou crie um novo.',
   },
   en: {
     titulo: 'Email Templates', novo: 'New Template', nome: 'Template name', idioma: 'Language', assunto: 'Subject',

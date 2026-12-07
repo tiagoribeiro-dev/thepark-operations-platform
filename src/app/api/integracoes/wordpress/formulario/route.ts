@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
-import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
+import { validarEnquiry, tituloEnquiry, ligarCliente, origemDoEndereco } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico } from '@/lib/crm/historico'
 import { chaveCerta } from '@/lib/crm/segredo'
@@ -89,6 +89,10 @@ export async function POST(req: Request) {
     ...Object.entries(config.rotulos).filter(([k]) => campos[k]).map(([k, r]) => `${r}: ${campos[k]}`),
   ].join('\n')
 
+  // Endereço da página onde preencheu (com utm_source, fbclid, gclid...): diz de que anúncio veio
+  const pagina = txt(b.pagina, 1000)
+  const { origem, campanha } = origemDoEndereco(pagina)
+
   const v = validarEnquiry({
     nome: nome || '?',
     apelido: resto.join(' '),
@@ -96,7 +100,7 @@ export async function POST(req: Request) {
     telefone: campos.telefone,
     tipoCliente: campos.organizacao ? 'B2B' : 'B2C',
     empresa: campos.organizacao,
-    origem: 'website',
+    origem,
     comentario,
     tipoEvento: tipoEvento(campos.categoria || campos.assunto),
     dataPretendida: data(campos.data_pretendida),
@@ -120,6 +124,7 @@ export async function POST(req: Request) {
       dataPrimeiroContacto: new Date().toISOString().slice(0, 10),
       responsavel: SITE,
       criadoPor: SITE,
+      proveniencia: { formulario: config.nome, pagina: pagina.split('?')[0].slice(0, 300), campanha },
       referenciaExterna,
     })
     await registarHistorico('enquiry', String(enquiry._id), 'criado', SITE)
