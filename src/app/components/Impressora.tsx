@@ -23,7 +23,8 @@ export async function imprimir(html: string) {
   f.srcdoc = html + CSS
   await new Promise(pronto => { f.onload = pronto; document.body.append(f) })
   const d = f.contentDocument!
-  const alto = Math.ceil((d.documentElement.scrollHeight * 25.4) / 96) + 5 // mm: uma folha só, do tamanho do talão
+  // Uma folha só, do tamanho do talão (em mm). Nunca mais larga do que alta: o Windows virava-a de lado
+  const alto = Math.max(100, Math.ceil((d.documentElement.scrollHeight * 25.4) / 96) + 5)
   d.body.insertAdjacentHTML('beforeend', `<style>@page{size:80mm ${alto}mm}</style>`)
   f.contentWindow!.print()
 }
