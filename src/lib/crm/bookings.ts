@@ -31,6 +31,7 @@ export function validarBooking(b: any) {
     data: formato(DATA, b.data),
     hora: formato(HORA, b.hora),
     horas: Number.isFinite(horas) && horas >= 0 ? Math.min(24, Math.round(horas * 4) / 4) : 1,
+    horasMarcadas: b.horasMarcadas === true,
     pessoas: inteiro(b.pessoas, 0, 10000),
     descricao: txt(b.descricao, 500),
     nomeCliente: txt(b.nomeCliente, 160),

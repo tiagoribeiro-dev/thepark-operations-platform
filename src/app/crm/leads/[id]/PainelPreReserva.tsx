@@ -2,15 +2,17 @@
 import { useEffect, useState } from 'react'
 import { LockClosedIcon, EnvelopeIcon } from '@heroicons/react/24/outline'
 import Disponibilidade from '@/app/components/Disponibilidade'
+import { hhmm, minutos } from '@/lib/crm/campos'
 import { useTextosEnquiry, hoje, dataPT, FASES_FECHADAS } from '../textos'
 
 /** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
 export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: (texto: string) => void }) {
   const t = useTextosEnquiry()
-  const b = lead.bloqueio as { data: string; hora: string; pessoas: number; ate: string } | undefined
+  const b = lead.bloqueio as { data: string; hora: string; minutos?: number; pessoas: number; ate: string } | undefined
   const ativo = !!b && new Date(b.ate) > new Date()
   const [data, setData] = useState('')
   const [hora, setHora] = useState('')
+  const [duracao, setDuracao] = useState(0)
   const [pessoas, setPessoas] = useState(1)
   const [dias, setDias] = useState('3')
   const [ocupado, setOcupado] = useState(false)
@@ -21,15 +23,16 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
     const d = b?.data || lead.dataPretendida
     setData(d && d >= hoje() ? d : hoje())
     setHora(b?.hora || lead.horaPretendida || '')
+    setDuracao(b?.minutos || 0)
     setPessoas(b?.pessoas || lead.pessoas || 1)
-  }, [lead._id, b?.data, b?.hora, b?.pessoas, lead.dataPretendida, lead.horaPretendida, lead.pessoas])
+  }, [lead._id, b?.data, b?.hora, b?.minutos, b?.pessoas, lead.dataPretendida, lead.horaPretendida, lead.pessoas])
 
   const bloquear = async (forcar = false): Promise<void> => {
     setErro('')
     setOcupado(true)
     const r = await fetch(`/api/crm/enquiries/${id}/bloqueio`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data, hora, pessoas, dias: Number(dias), forcar }),
+      body: JSON.stringify({ data, hora, minutos: duracao, pessoas, dias: Number(dias), forcar }),
     }).catch(() => null)
     const j = await r?.json().catch(() => ({}))
     setOcupado(false)
@@ -49,6 +52,8 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
 
   if (!data) return null
   const quando = (d: string) => new Date(d).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+  const ate = (h: string, min?: number) => (min ? hhmm(minutos(h) + min) : '')
+  const horas = (h: string, min?: number) => [h, ate(h, min)].filter(Boolean).join('–')
   const podeBloquear = !lead.booking && (!FASES_FECHADAS.includes(lead.fase) || lead.fase === 'lost')
 
   return (
@@ -56,7 +61,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       <h2 className="font-semibold text-gray-800">{t.disponibilidade}</h2>
       {b && !lead.booking && (
         <div className={`rounded-lg px-3 py-2 text-sm ${ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
-          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {b.hora} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
+          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {horas(b.hora, b.minutos)} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
           <p className="flex flex-wrap items-center gap-x-3">
             {(ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
             {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
@@ -64,11 +69,11 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
         </div>
       )}
       {podeBloquear && !b && <p className="text-xs text-gray-500">{t.pre_explica}</p>}
-      <Disponibilidade data={data} aoData={setData} hora={hora} aoHora={setHora} pessoas={pessoas} lead={id} />
+      <Disponibilidade data={data} aoData={setData} hora={hora} duracao={duracao} aoHora={(h, d) => { setHora(h); setDuracao(d) }} pessoas={pessoas} lead={id} />
       {hora && (
         <div className="border-t border-gray-100 pt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <b className="text-gray-900">{dataPT(data)} · {hora}</b>
+            <b className="text-gray-900">{dataPT(data)} · {horas(hora, duracao)}</b>
             <label className="flex items-center gap-1 text-gray-600">{t.pessoas}
               <input type="number" min={1} value={pessoas} onChange={e => setPessoas(Math.max(1, Number(e.target.value) || 1))} className="w-16 px-2 py-1 border border-gray-300 rounded-md" />
             </label>
@@ -84,7 +89,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
                 <LockClosedIcon className="h-4 w-4" />{ativo ? t.pre_mudar : t.pre_bloquear}
               </button>
             )}
-            <button onClick={() => aoEmail(t.pre_email_texto.replace('{d}', dataPT(data)).replace('{h}', hora))} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
+            <button onClick={() => aoEmail((duracao ? t.pre_email_ate : t.pre_email_texto).replace('{d}', dataPT(data)).replace('{h}', hora).replace('{f}', ate(hora, duracao)))} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
               <EnvelopeIcon className="h-4 w-4" />{t.pre_email}
             </button>
           </div>

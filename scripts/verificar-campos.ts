@@ -24,4 +24,12 @@ assert.deepStrictEqual(ver([{ hora: '10:00', pessoas: 18 }, { hora: '10:30', pes
 const dia = arrumar([{ hora: '18:30', pessoas: 6 }])
 assert.deepStrictEqual([1065, 1080, 1140, 1155].map(m => campoLivre(dia, 0, m)), [true, false, false, true])
 assert(campoLivre(dia, 1, 1110))
+// Duração marcada à mão: 15:00-17:00
+const longa = [{ hora: '15:00', pessoas: 18, minutos: 120 }]
+assert.strictEqual(camposOcupados(longa, '16:45'), 3)
+assert.strictEqual(camposOcupados(longa, '17:00'), 0)
+assert.deepStrictEqual(ver(longa)[0], [0, 900, 1020, false])
+assert.strictEqual(verHora(longa, '14:00', 2).rondas, 1)
+assert.strictEqual(verHora(longa, '14:00', 2, 75).rondas, 0) // até às 15:15 já apanha a outra
+assert(campoLivre(dia, 0, 1050, 60) && !campoLivre(dia, 0, 1050, 75))
 console.log('ok')

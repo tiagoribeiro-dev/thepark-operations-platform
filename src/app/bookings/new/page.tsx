@@ -4,7 +4,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, UserIcon, SparklesIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
-import { verHora, horasLivres, type Ocupacao } from '@/lib/crm/campos'
+import { hhmm, horasLivres, minutos, verHora, type Ocupacao } from '@/lib/crm/campos'
 import Disponibilidade, { HORAS } from '@/app/components/Disponibilidade'
 import {
   useCarrinho, usePagamento, EscolherProdutos, Cartoes, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, ATIVIDADES, BALCAO, caixa, postJSON, type Fiscal, type Produto,
@@ -56,6 +56,8 @@ function NovaReserva() {
   // Vindo do Calendário: já com o dia escolhido
   const [data, setData] = useState(/^\d{4}-\d{2}-\d{2}$/.test(params.get('data') ?? '') ? params.get('data')! : hojeISO())
   const [hora, setHora] = useState(() => (HORAS.includes(agoraArredondado()) ? agoraArredondado() : '15:00'))
+  const [duracao, setDuracao] = useState(0) // minutos, quando se arrasta o bloco na disponibilidade
+  const marcarHora = (h: string, d = duracao) => { setHora(h); setDuracao(d) }
   const [origem, setOrigem] = useState<string>('walk_in')
   const [sugestoes, setSugestoes] = useState<ClienteCRM[]>([])
   const [doDia, setDoDia] = useState<Ocupacao[] | null>(null)
@@ -84,7 +86,7 @@ function NovaReserva() {
       const dia = e.bloqueio?.data || e.dataPretendida
       const h = e.bloqueio?.hora || e.horaPretendida
       if (dia) setData(dia)
-      if (HORAS.includes(h)) setHora(h)
+      if (HORAS.includes(h)) marcarHora(h, e.bloqueio?.minutos || 0)
       if (e.bloqueio?.pessoas || e.pessoas) mudarPessoas(e.bloqueio?.pessoas || e.pessoas)
       if (CATEGORIA_POR_TIPO[e.tipoEvento]) setCategoria(CATEGORIA_POR_TIPO[e.tipoEvento])
       setAdulto(e.tipoEvento === 'adult_party')
@@ -140,11 +142,12 @@ function NovaReserva() {
   const tipoBase = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
   const tipo = tipoBase === 'kids_party' && (adulto || Number(idade) >= 18) ? 'adult_party' : tipoBase
   const soSala = itens.some(x => x.produto.categoria === 'room') && !itens.some(x => ['experience', 'party', 'teambuilding', 'school'].includes(x.produto.categoria))
-  const campos = !soSala && doDia ? verHora(doDia, hora, pessoas) : null
-  const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00') : []
+  const campos = !soSala && doDia ? verHora(doDia, hora, pessoas, duracao || undefined) : null
+  const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00', duracao || undefined) : []
   const emailMau = !!email.trim() && !EMAIL.test(email.trim())
   const clienteOk = nome.trim() && telefone.trim() && email.trim() && !emailMau
-  const horas = Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
+  const marcada = !soSala && duracao > 0
+  const horas = marcada ? duracao / 60 : Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
   const paga = !!pag.metodo && total > 0
 
   const criar = async () => {
@@ -153,7 +156,7 @@ function NovaReserva() {
     setACriar(true)
     try {
       const r = await postJSON('/api/crm/bookings', {
-        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, pessoas,
+        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, horasMarcadas: marcada, pessoas,
         nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(), notas: notas.trim(),
         tipoCliente: fiscal.nif.startsWith('5') ? 'B2B' : 'B2C', empresa: fiscal,
         codigoPromocional: carrinho.codigo?.codigo ?? '',
@@ -279,7 +282,7 @@ function NovaReserva() {
                       <button key={d} onClick={() => setData(d)} aria-pressed={data === d} className={`py-2 rounded-xl border-2 font-semibold ${data === d ? 'bg-park-600 border-park-600 text-white' : 'border-park-200 text-park-800 hover:border-park-500'}`}>{n}</button>
                     ))}
                   </div>
-                  <Disponibilidade data={data} aoData={setData} hora={hora} aoHora={setHora} pessoas={pessoas} lead={lead} />
+                  <Disponibilidade data={data} aoData={setData} hora={hora} duracao={duracao} aoHora={marcarHora} pessoas={pessoas} lead={lead} />
                 </>
               )}
               {campos && campos.rondas !== 1 && (
@@ -363,7 +366,7 @@ function NovaReserva() {
         <aside className="lg:sticky lg:top-4 bg-white rounded-3xl shadow-md border border-gray-100 p-5 space-y-4">
           <p className="font-bold text-gray-900">{t.w_carrinho}</p>
           <ul className="text-sm text-gray-700 space-y-0.5 border-b border-gray-100 pb-3">
-            <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}</b></li>
+            <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}{marcada && `–${hhmm(minutos(hora) + duracao)}`}</b></li>
             {nome.trim() && <li className="font-medium">{nome}</li>}
           </ul>
           <ResumoCarrinho carrinho={carrinho} />

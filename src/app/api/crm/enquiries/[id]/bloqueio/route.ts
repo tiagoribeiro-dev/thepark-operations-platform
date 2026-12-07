@@ -6,7 +6,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
 import { ocupacao } from '@/lib/crm/disponibilidade'
-import { verHora } from '@/lib/crm/campos'
+import { hhmm, minutos, verHora } from '@/lib/crm/campos'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,9 +15,10 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const MAX_DIAS = 60
 
-const resumo = (b: any) => (b ? `${b.data} ${b.hora} · ${b.pessoas}p · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
+const resumo = (b: any) => (b ? `${b.data} ${b.hora}${b.minutos ? `–${hhmm(minutos(b.hora) + b.minutos)}` : ''} · ${b.pessoas}p · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
 
-// POST { data, hora, pessoas, dias, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// POST { data, hora, minutos, pessoas, dias, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// minutos = quanto tempo ficam ocupados; 0 = 45 min por ronda.
 // Repetir muda a hora ou o prazo. 409 'ocupado' se o grupo não cabe de uma vez (forcar = bloquear na mesma).
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
@@ -26,7 +27,8 @@ export async function POST(req: Request, { params }: Ctx) {
   const b = await req.json().catch(() => null)
   const pessoas = Math.round(Number(b?.pessoas))
   const dias = Number(b?.dias)
-  if (!DATA.test(b?.data) || !HORA.test(b?.hora) || !(pessoas >= 1 && pessoas <= 10000) || !(dias > 0 && dias <= MAX_DIAS)) {
+  const dura = Number(b?.minutos ?? 0)
+  if (!DATA.test(b?.data) || !HORA.test(b?.hora) || !(pessoas >= 1 && pessoas <= 10000) || !(dias > 0 && dias <= MAX_DIAS) || !(dura >= 0 && dura <= 720 && dura % 15 === 0)) {
     return NextResponse.json({ error: 'invalido' }, { status: 400 })
   }
   try {
@@ -36,11 +38,11 @@ export async function POST(req: Request, { params }: Ctx) {
     if (antes.booking) return NextResponse.json({ error: 'ja_reservada' }, { status: 409 })
 
     const doDia = (await ocupacao(b.data, b.data, params.id))[b.data] ?? []
-    const { rondas, livres } = verHora(doDia, b.hora, pessoas)
+    const { rondas, livres } = verHora(doDia, b.hora, pessoas, dura || undefined)
     if (rondas !== 1 && b.forcar !== true) return NextResponse.json({ error: 'ocupado', livres }, { status: 409 })
 
     const autor = quem(sessao)
-    const bloqueio = { data: b.data, hora: b.hora, pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
+    const bloqueio = { data: b.data, hora: b.hora, ...(dura ? { minutos: dura } : {}), pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
     const fase = mudancaDeFase(antes, 'slots_blocked')
     const novo = { dataPretendida: b.data, horaPretendida: b.hora, pessoas }
     await Enquiry.updateOne(

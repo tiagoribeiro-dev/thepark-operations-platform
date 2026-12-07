@@ -54,6 +54,7 @@ const BookingSchema = new Schema(
     data: { type: String, required: true }, // AAAA-MM-DD
     hora: { type: String, required: true }, // HH:MM
     horas: { type: Number, min: 0, max: 24, default: 1 }, // Number of Hours
+    horasMarcadas: { type: Boolean, default: false }, // a hora de fim foi escolhida na disponibilidade: ocupa os campos as horas todas
     pessoas: { type: Number, min: 0, max: 10000, default: 0 },
     descricao: { type: String, maxlength: 500, default: '' }, // ex. "2x Mission Planet X"
 

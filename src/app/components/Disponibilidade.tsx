@@ -1,17 +1,19 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as Ponteiro } from 'react'
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CAMPOS, SESSAO_MIN, arrumar, campoLivre, hhmm, minutos, verHora } from '@/lib/crm/campos'
+import { CAMPOS, SESSAO_MIN, arrumar, campoLivre, camposDoGrupo, hhmm, minutos, verHora } from '@/lib/crm/campos'
 
-type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean }
+type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number }
 
 const TXT = {
-  pt: { campo: 'Campo', livre: 'Livre', comeca: 'Começa às', passou: 'O dia já acabou.', cabe: 'Cabe o grupo todo', partes: 'Só cabe por partes', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', pessoas: '{n} pessoas' },
-  en: { campo: 'Arena', livre: 'Free', comeca: 'Starts at', passou: 'The day is over.', cabe: 'Whole group fits', partes: 'Fits in turns', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', pessoas: '{n} people' },
+  pt: { campo: 'Campo', livre: 'Livre', das: 'Das', as: 'às', arrastar: 'Arraste para mudar a hora', esticar: 'Arraste para mudar a hora de fim', passou: 'O dia já acabou.', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', pessoas: '{n} pessoas' },
+  en: { campo: 'Arena', livre: 'Free', das: 'From', as: 'to', arrastar: 'Drag to change the time', esticar: 'Drag to change the end time', passou: 'The day is over.', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', pessoas: '{n} people' },
 }
+const caixaHora = 'px-2 py-1.5 border border-gray-300 rounded-lg font-semibold text-gray-900'
 const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
 const PX = 48 // altura de uma hora no quadro
+const FECHO = 23 * 60 // não se arrasta para além das 23:00
 
 // Horário de marcação: 10:00 às 20:00, de 15 em 15 minutos
 export const HORAS = Array.from({ length: 41 }, (_, i) => hhmm(600 + i * 15))
@@ -24,15 +26,19 @@ const somar = (data: string, dias: number) => {
   return iso(d)
 }
 
-/** Os 3 campos ao longo do dia, com o que está livre e quem lá está, e os dias à volta para saltar. Sem aoHora é só para ver. */
-export default function Disponibilidade({ data, aoData, hora = '', aoHora, pessoas = 1, lead = '', comDias = true }: {
-  data: string; aoData?: (d: string) => void; hora?: string; aoHora?: (h: string) => void; pessoas?: number; lead?: string; comDias?: boolean
+/** Os 3 campos ao longo do dia, com o que está livre e quem lá está, e os dias à volta para saltar. Sem aoHora é só para ver.
+ *  Carrega-se numa hora e arrasta-se o bloco; duracao (minutos) é 0 enquanto ninguém a muda: 45 min por ronda. */
+export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, aoHora, pessoas = 1, lead = '', comDias = true }: {
+  data: string; aoData?: (d: string) => void; hora?: string; duracao?: number; aoHora?: (h: string, duracao: number) => void; pessoas?: number; lead?: string; comDias?: boolean
 }) {
   const { language } = useLanguage()
   const t = TXT[language === 'en' ? 'en' : 'pt']
   const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const [dias, setDias] = useState<Record<string, Ocupado[]> | null>(null)
   const [erro, setErro] = useState(false)
+  const [campo, setCampo] = useState(0) // onde se carregou: é por aí que o grupo começa a ocupar campos
+  const colunas = useRef<(HTMLDivElement | null)[]>([])
+  const arrastou = useRef(false)
   const de = comDias ? somar(data, -3) : data
   const ate = comDias ? somar(data, 3) : data
 
@@ -54,14 +60,56 @@ export default function Disponibilidade({ data, aoData, hora = '', aoHora, pesso
   // O quadro vai das 10h às 21h, ou mais se houver reservas fora disso; hoje só mostra o que falta do dia
   const blocos = arrumar(ocupados)
   const primeira = data === hojeStr ? agora.getHours() : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
-  const ultima = Math.min(24, Math.max(21, ...blocos.map(b => Math.ceil(b.ate / 60))))
+  const escolha = aoHora && hora && !passou(data, hora) ? verHora(ocupados, hora, pessoas, duracao || undefined) : null
+  const inicio = hora ? minutos(hora) : 0
+  const fim = inicio + (duracao || SESSAO_MIN * (escolha?.rondas || camposDoGrupo(pessoas).rondas))
+  const ultima = Math.min(24, Math.max(21, ...blocos.map(b => Math.ceil(b.ate / 60)), escolha ? Math.ceil(fim / 60) : 0))
   const linhas = Array.from({ length: Math.max(0, ultima - Math.max(8, primeira)) }, (_, i) => Math.max(8, primeira) + i)
   const lugar = (ini: number, ate: number) => ({ top: ((ini - linhas[0] * 60) / 60) * PX, height: ((ate - ini) / 60) * PX - 4 })
   // O grupo na hora escolhida: em que campos fica
-  const escolha = aoHora && hora && !passou(data, hora) ? verHora(ocupados, hora, pessoas) : null
-  const escolhidos = escolha?.rondas ? CADA_CAMPO.filter(c => campoLivre(blocos, c, minutos(hora))).slice(0, escolha.precisa) : []
-  const fimEscolha = escolha ? minutos(hora) + SESSAO_MIN * escolha.rondas : 0
-  const minutosDaHora = hora ? HORAS.filter(h => h.startsWith(hora.slice(0, 2))) : []
+  const camposPara = (ini: number, durante: number, perto: number) =>
+    CADA_CAMPO.filter(c => campoLivre(blocos, c, ini, durante)).sort((a, b) => Math.abs(a - perto) - Math.abs(b - perto)).slice(0, camposDoGrupo(pessoas).precisa)
+  const escolhidos = escolha?.rondas ? camposPara(inicio, duracao || SESSAO_MIN, campo) : []
+  // O mais tarde que pode acabar sem passar por cima de outra reserva
+  const ateLivre = (campos: number[], ini: number) => Math.min(FECHO, ...blocos.filter(b => campos.includes(b.campo) && b.ini >= ini + SESSAO_MIN).map(b => b.ini))
+
+  // Segue o rato (ou o dedo) até se largar: dá o minuto do dia e o campo por baixo dele, e quantos minutos já andou
+  const seguir = (e: Ponteiro, aoMexer: (p: { minuto: number; campo: number; andou: number }) => void) => {
+    if (e.button !== 0) return
+    e.stopPropagation()
+    arrastou.current = false
+    const { clientX, clientY } = e
+    const mexer = (ev: PointerEvent) => {
+      if (!arrastou.current && Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < 6) return
+      arrastou.current = true
+      const caixas = colunas.current.map(c => c!.getBoundingClientRect())
+      const i = caixas.findIndex(r => ev.clientX <= r.right)
+      aoMexer({ minuto: linhas[0] * 60 + ((ev.clientY - caixas[0].top) / PX) * 60, campo: i < 0 ? CAMPOS - 1 : i, andou: ((ev.clientY - clientY) / PX) * 60 })
+    }
+    const largar = () => {
+      window.removeEventListener('pointermove', mexer)
+      window.removeEventListener('pointerup', largar)
+      window.removeEventListener('pointercancel', largar)
+      setTimeout(() => { arrastou.current = false }) // só depois do click que o browser manda a seguir
+    }
+    window.addEventListener('pointermove', mexer)
+    window.addEventListener('pointerup', largar)
+    window.addEventListener('pointercancel', largar)
+  }
+  const quarto = (m: number) => Math.round(m / 15) * 15
+  const esticar = (campos: number[], ini: number, ate: number) => aoHora!(hhmm(ini), Math.max(SESSAO_MIN, Math.min(quarto(ate), ateLivre(campos, ini)) - ini))
+  // A partir de uma hora livre: puxa-se para baixo até à hora a que acaba
+  const puxar = (e: Ponteiro, c: number, ini: number) => {
+    if (e.pointerType === 'touch') return // no telemóvel arrastar o quadro faz scroll
+    const campos = camposPara(ini, SESSAO_MIN, c)
+    seguir(e, p => { setCampo(c); esticar(campos, ini, p.minuto) })
+  }
+  const mover = (e: Ponteiro) => seguir(e, p => {
+    const ini = Math.max(minutos(HORAS[0]), Math.min(minutos(HORAS[HORAS.length - 1]), inicio + quarto(p.andou)))
+    if (passou(data, hhmm(ini)) || camposPara(ini, fim - inicio, p.campo).length < escolhidos.length) return
+    setCampo(p.campo)
+    aoHora!(hhmm(ini), duracao)
+  })
 
   return (
     <div className="space-y-3">
@@ -105,22 +153,23 @@ export default function Disponibilidade({ data, aoData, hora = '', aoHora, pesso
             {CADA_CAMPO.map(c => <span key={c} className="pb-1.5 text-center text-sm font-bold text-gray-900">{t.campo} {c + 1}</span>)}
             <div>{linhas.map(h => <p key={h} style={{ height: PX }} className="text-sm font-semibold text-gray-500">{h}h</p>)}</div>
             {CADA_CAMPO.map(c => (
-              <div key={c} className="relative overflow-hidden">
+              <div key={c} ref={el => { colunas.current[c] = el }} className="relative overflow-hidden">
                 {linhas.map(h => {
                   const q = HORAS.find(x => Number(x.slice(0, 2)) === h && !passou(data, x) && campoLivre(blocos, c, minutos(x)))
                   if (!q) return <div key={h} style={{ height: PX - 4, marginBottom: 4 }} className="rounded-lg bg-gray-50" />
-                  const emPonto = q.endsWith(':00')
-                  const tapado = q.endsWith(':45') || (escolhidos.includes(c) && minutos(hora) < h * 60 + 60 && fimEscolha > h * 60)
-                  const texto = tapado ? '' : emPonto ? t.livre : `${t.livre} ${q}`
-                  const classe = `w-full flex justify-center rounded-lg border border-park-300 bg-park-50 text-park-800 font-semibold ${emPonto ? 'items-center text-sm' : 'items-end pb-1 text-xs'}`
+                  const classe = 'block w-full rounded-lg border border-park-300 bg-park-50'
                   const estilo = { height: PX - 4, marginBottom: 4 }
                   return aoHora
-                    ? <button key={h} type="button" onClick={() => aoHora(q)} aria-label={`${t.campo} ${c + 1}, ${q}: ${t.livre}`} style={estilo} className={`${classe} hover:bg-park-100 hover:border-park-600`}>{texto}</button>
-                    : <div key={h} style={estilo} className={classe}>{texto}</div>
+                    ? <button key={h} type="button" onPointerDown={e => puxar(e, c, minutos(q))} onClick={() => { if (!arrastou.current) { setCampo(c); aoHora(q, 0) } }}
+                        aria-label={`${t.campo} ${c + 1}, ${q}: ${t.livre}`} style={estilo} className={`${classe} select-none hover:bg-park-100 hover:border-park-600`} />
+                    : <div key={h} style={estilo} className={classe} />
                 })}
                 {escolhidos.includes(c) && (
-                  <div style={lugar(minutos(hora), fimEscolha)} className="absolute inset-x-0 pointer-events-none rounded-lg bg-park-600 text-white text-xs font-bold flex items-center justify-center shadow">
-                    {hora}–{hhmm(fimEscolha)}
+                  <div onPointerDown={mover} title={t.arrastar} style={lugar(inicio, fim)} className="absolute inset-x-0 rounded-lg bg-park-600 text-white text-xs font-bold flex items-center justify-center shadow select-none touch-none cursor-grab active:cursor-grabbing">
+                    {hora}–{hhmm(fim)}
+                    <span onPointerDown={e => seguir(e, p => esticar(escolhidos, inicio, fim + p.andou))} title={t.esticar} className="absolute inset-x-0 bottom-0 h-3 flex items-end justify-center pb-1 cursor-ns-resize touch-none">
+                      <span className="h-1 w-8 rounded-full bg-white/70" />
+                    </span>
                   </div>
                 )}
                 {blocos.filter(b => b.campo === c && b.ate > linhas[0] * 60).map((b, i) => {
@@ -137,16 +186,20 @@ export default function Disponibilidade({ data, aoData, hora = '', aoHora, pesso
               </div>
             ))}
           </div>
-          {aoHora && minutosDaHora.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-sm text-gray-600 mr-1">{t.comeca}</span>
-              {minutosDaHora.map(h => {
-                const r = rondas(data, h)
-                const cor = h === hora ? 'bg-park-600 border-park-600 text-white'
-                  : r === 1 ? 'border-park-300 text-park-800 bg-white' : r > 1 ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-gray-100 bg-gray-100 text-gray-400 line-through'
-                const dica = `${h} · ${r === 1 ? t.cabe : r > 1 ? t.partes : t.ocupado}`
-                return <button key={h} type="button" onClick={() => aoHora(h)} title={dica} aria-label={dica} aria-pressed={h === hora} className={`px-3 py-1.5 rounded-lg border text-sm font-semibold hover:border-park-600 ${cor}`}>{h}</button>
-              })}
+          {aoHora && hora && (
+            <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
+              <label className="flex items-center gap-2">{t.das}
+                <select value={hora} onChange={e => aoHora(e.target.value, duracao)} className={caixaHora}>
+                  {HORAS.includes(hora) ? null : <option>{hora}</option>}
+                  {HORAS.filter(h => h === hora || !passou(data, h)).map(h => <option key={h} value={h}>{h}{rondas(data, h) ? '' : ` · ${t.ocupado}`}</option>)}
+                </select>
+              </label>
+              <label className="flex items-center gap-2">{t.as}
+                <select value={fim} onChange={e => aoHora(hora, Number(e.target.value) - inicio)} className={caixaHora}>
+                  {Array.from({ length: Math.max(1, (Math.max(FECHO, fim) - inicio - SESSAO_MIN) / 15 + 1) }, (_, i) => inicio + SESSAO_MIN + i * 15)
+                    .map(m => <option key={m} value={m} disabled={m !== fim && m > ateLivre(escolhidos, inicio)}>{hhmm(m)}</option>)}
+                </select>
+              </label>
             </div>
           )}
         </>
