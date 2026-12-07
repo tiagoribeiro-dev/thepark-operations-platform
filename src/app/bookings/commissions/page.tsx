@@ -2,34 +2,44 @@
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
-import { useTextosBooking, paraCentimos } from '../textos'
+import { BanknotesIcon, ReceiptPercentIcon, ShoppingBagIcon } from '@heroicons/react/24/outline'
+import { useTextosBooking, euros, paraCentimos } from '../textos'
+import Caixa from '../Caixa'
 
 type Escalao = { de: string; percentagem: string }
 type Pessoa = { id: string; name: string }
 
-// Percentagem de comissão de cada pessoa (só admin). O valor ganho só o vê o próprio, na página de hoje.
+// Cada um vê a percentagem e o que já ganhou este mês (nunca o dos outros); o admin define as percentagens de todos.
 export default function Comissoes() {
   const t = useTextosBooking()
   const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
+  const [minha, setMinha] = useState<{ base: number; valor: number; percentagem: number } | null | undefined>() // null = não tem comissão
   const [equipa, setEquipa] = useState<Pessoa[]>([])
   const [valores, setValores] = useState<Record<string, { de: number; percentagem: number }[]> | null>(null)
 
+  useEffect(() => { fetch('/api/crm/comissao').then(r => (r.ok ? r.json() : null)).then(setMinha).catch(() => {}) }, [])
   useEffect(() => {
     if (!admin) return
     fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa)
     fetch('/api/crm/comissao?todas=1').then(r => (r.ok ? r.json() : {})).then(setValores)
   }, [admin])
 
-  if (!admin) return null
   return (
     <div className="max-w-3xl mx-auto space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-900">{t.k_comissoes}</h1>
-        <p className="text-gray-500">{t.k_comissoes_desc}</p>
-      </div>
+      <h1 className="text-2xl font-bold text-gray-900">{t.k_comissoes}</h1>
+      {minha !== undefined && (
+        <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
+          <Caixa nome={t.k_percentagem} valor={`${String(minha?.percentagem ?? 0).replace('.', ',')}%`} icone={ReceiptPercentIcon} />
+          <Caixa nome={t.k_comissao} valor={euros(minha?.valor ?? 0)} icone={BanknotesIcon} />
+          <Caixa nome={t.k_comissao_base} valor={euros(minha?.base ?? 0)} icone={ShoppingBagIcon} />
+        </div>
+      )}
+      {admin && <>
+      <p className="text-gray-500 pt-2">{t.k_comissoes_desc}</p>
       <div className="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y divide-gray-100">
         {!valores ? <p className="p-6 text-center text-gray-400">{t.a_carregar}</p> : equipa.map(p => <LinhaPessoa key={p.id} pessoa={p} inicial={valores[p.id] ?? []} />)}
       </div>
+      </>}
     </div>
   )
 }

@@ -9,6 +9,7 @@ import {
 import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { normalizarRole } from '@/lib/permissoes'
+import Caixa from './Caixa'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
 
@@ -62,14 +63,14 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
     return () => { atual = false }
   }, [pedido])
 
-  // Pré-reservas das leads e autoconsumo da equipa nesse dia
-  const [pre, setPre] = useState<{ hora: string; nome: string; pessoas: number }[]>([])
+  // Pré-reservas das leads, o que ainda está no BookNow e autoconsumo da equipa nesse dia
+  const [fora, setFora] = useState<{ hora: string; nome: string; pessoas: number; preReserva?: boolean; bookNow?: string }[]>([])
   const [consumos, setConsumos] = useState<{ _id: string; hora: string; quem: { nome: string }; linhas: { nome: string; quantidade: number }[] }[]>([])
   useEffect(() => {
     let atual = true
-    setPre([])
+    setFora([])
     setConsumos([])
-    fetch(`/api/crm/disponibilidade?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : { dias: {} })).then(j => atual && setPre((j.dias[dia] ?? []).filter((o: any) => o.preReserva))).catch(() => {})
+    fetch(`/api/crm/disponibilidade?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : { dias: {} })).then(j => atual && setFora(j.dias[dia] ?? [])).catch(() => {})
     fetch(`/api/crm/autoconsumo?de=${dia}&ate=${dia}`).then(r => (r.ok ? r.json() : [])).then(j => atual && setConsumos(j)).catch(() => {})
     return () => { atual = false }
   }, [dia])
@@ -83,25 +84,27 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       .catch(() => {})
   }, [soHoje])
 
-  // A comissão é só de quem está com sessão; null = não tem
-  const [comissao, setComissao] = useState<{ base: number; valor: number; percentagem: number } | null>(null)
-  useEffect(() => { fetch('/api/crm/comissao').then(r => (r.ok ? r.json() : null)).then(setComissao).catch(() => {}) }, [])
-
   const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`)
 
   const vendas = (lista ?? []).filter(b => b.data === dia && b.tipo === 'sale' && !inativa(b))
   const doDia = (lista ?? []).filter(b => b.data === dia && b.tipo !== 'sale').sort((a, b) => a.hora.localeCompare(b.hora))
   const ativas = doDia.filter(b => !inativa(b))
+  const pre = fora.filter(o => o.preReserva)
+  const bookNow = fora.filter(o => o.bookNow)
+  const contar = [...ativas, ...bookNow.map(o => ({ tipo: o.bookNow!, pessoas: o.pessoas }))]
   const canceladas = doDia.filter(inativa)
   const stats = [
-    { nome: t.st_bookings, valor: String(ativas.length), icone: CalendarDaysIcon, cor: 'text-park-600 bg-park-100' },
-    { nome: t.st_pessoas, valor: String(ativas.reduce((s, b) => s + (b.pessoas || 0), 0)), icone: UserGroupIcon, cor: 'text-park-600 bg-park-100' },
+    { nome: t.st_bookings, valor: String(contar.length), icone: CalendarDaysIcon },
+    { nome: t.st_pessoas, valor: String(contar.reduce((s, b) => s + (b.pessoas || 0), 0)), icone: UserGroupIcon },
     ...(admin ? [
-    { nome: t.st_faturacao, valor: euros([...ativas, ...vendas].reduce((s, b) => s + b.total, 0)), icone: SparklesIcon, cor: 'text-park-600 bg-park-100' },
-    { nome: t.st_receber, valor: euros(ativas.reduce((s, b) => s + Math.max(0, b.emFalta), 0)), icone: TicketIcon, cor: 'text-park-600 bg-park-100' },
+    { nome: t.st_faturacao, valor: euros([...ativas, ...vendas].reduce((s, b) => s + b.total, 0)), icone: SparklesIcon },
+    { nome: t.st_receber, valor: euros(ativas.reduce((s, b) => s + Math.max(0, b.emFalta), 0)), icone: TicketIcon },
     ] : []),
   ]
-  const atividades = Object.entries(ativas.reduce<Record<string, number>>((g, b) => ({ ...g, [b.tipo]: (g[b.tipo] ?? 0) + 1 }), {})).sort((a, b) => b[1] - a[1])
+  // Quantas de cada tipo (os aniversários de criança e de adulto contam juntos); "Outro" só aparece se houver
+  const atividades = [['experience'], ['kids_party', 'adult_party'], ['teambuilding'], ['school'], ['room_rental'], ['other']]
+    .map(tipos => ({ tipo: tipos[0], n: contar.filter(b => tipos.includes(b.tipo)).length }))
+    .filter(a => a.tipo !== 'other' || a.n > 0)
 
   const dataGrande = new Date(`${dia}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const horaAgora = `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}`
@@ -190,34 +193,29 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
 
       {/* Números do dia */}
       <section className={`grid grid-cols-2 gap-3 sm:gap-4 ${admin ? 'lg:grid-cols-4' : ''}`}>
-        {stats.map(s => (
-          <div key={s.nome} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4 flex items-center gap-3">
-            <span className={`h-11 w-11 rounded-xl flex items-center justify-center ${s.cor}`}>
-              <s.icone className="h-6 w-6" />
-            </span>
-            <div>
-              <p className="text-xs text-gray-500">{s.nome}</p>
-              <p className="text-xl font-bold text-gray-900">{lista ? s.valor : '…'}</p>
-            </div>
-          </div>
-        ))}
+        {stats.map(s => <Caixa key={s.nome} nome={s.nome} valor={lista ? s.valor : '…'} icone={s.icone} />)}
+      </section>
+
+      {/* Quantas de cada tipo */}
+      <section aria-label={t.k_atividades} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-flow-col lg:auto-cols-fr lg:grid-cols-none gap-3 sm:gap-4">
+        {atividades.map(a => <Caixa key={a.tipo} nome={t.k_grupos[a.tipo]} valor={lista ? String(a.n) : '…'} icone={ICONE[a.tipo]} />)}
       </section>
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_26rem] gap-5 items-start">
       <div className="space-y-5 min-w-0">
-      {atividades.length > 0 && (
-        <ul aria-label={t.k_atividades} className="flex flex-wrap gap-2">
-          {atividades.map(([tipo, n]) => {
-            const cor = COR_TIPO[tipo] ?? COR_TIPO.other
-            return <li key={tipo} className={`px-3 py-1.5 rounded-full text-sm font-semibold ${cor.fundo} ${cor.texto}`}>{n} × {t.tipos[tipo]}</li>
-          })}
-        </ul>
-      )}
       {pre.length > 0 && (
         <section className="rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 p-4">
           <h2 className="flex items-center gap-2 font-semibold text-amber-900 mb-1"><LockClosedIcon className="h-5 w-5" />{t.k_pre}</h2>
           <ul className="text-sm text-amber-900">
             {pre.map((o, i) => <li key={i}><b>{o.hora}</b> · {o.nome} · {t.pessoas_n.replace('{n}', String(o.pessoas))}</li>)}
+          </ul>
+        </section>
+      )}
+      {bookNow.length > 0 && (
+        <section className="rounded-2xl border border-dashed border-gray-300 bg-white/70 p-4">
+          <h2 className="flex items-center gap-2 font-semibold text-gray-800 mb-1"><CalendarDaysIcon className="h-5 w-5" />{t.k_booknow}</h2>
+          <ul className="text-sm text-gray-700">
+            {bookNow.map((o, i) => <li key={i}><b>{o.hora}</b> · {o.nome} · {t.tipos[o.bookNow!]} · {t.pessoas_n.replace('{n}', String(o.pessoas))}</li>)}
           </ul>
         </section>
       )}
@@ -293,13 +291,6 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       )}
       </div>
       <aside className="xl:sticky xl:top-4 space-y-4">
-        {comissao && (
-          <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
-            <h2 className="text-sm text-gray-500">{t.k_comissao} ({String(comissao.percentagem).replace('.', ',')}%)</h2>
-            <p className="text-2xl font-bold text-park-700">{euros(comissao.valor)}</p>
-            <p className="text-xs text-gray-500">{t.k_comissao_nota.replace('{v}', euros(comissao.base))}</p>
-          </section>
-        )}
         <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4">
           <h2 className="font-semibold text-gray-900 mb-3">{t.k_livres}</h2>
           <Disponibilidade data={dia} comDias={false} />

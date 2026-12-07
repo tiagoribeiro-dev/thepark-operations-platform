@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
-// GET ?de=AAAA-MM-DD&ate=AAAA-MM-DD&lead= -> { dias: { data: [{ hora, pessoas, nome, preReserva }] } }
+// GET ?de=AAAA-MM-DD&ate=AAAA-MM-DD&lead= -> { dias: { data: [{ hora, pessoas, nome, preReserva, bookNow: tipo }] } }
 export async function GET(req: Request) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro

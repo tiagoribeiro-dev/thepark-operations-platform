@@ -2,8 +2,6 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
-import { useSession } from 'next-auth/react'
-import { normalizarRole } from '@/lib/permissoes'
 import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
@@ -13,14 +11,13 @@ import { useTextosBooking } from './textos'
 export default function BookingsLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const t = useTextosBooking()
-  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
   const separadores = [
     { href: '/bookings', nome: t.hoje, icone: ClockIcon, ativo: pathname === '/bookings' },
     { href: '/bookings/calendar', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname.startsWith('/bookings/calendar') },
     { href: '/bookings/list', nome: t.nav_lista, icone: ListBulletIcon, ativo: pathname.startsWith('/bookings/list') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
     { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
-    ...(admin ? [{ href: '/bookings/commissions', nome: t.k_comissoes, icone: BanknotesIcon, ativo: pathname.startsWith('/bookings/commissions') }] : []),
+    { href: '/bookings/commissions', nome: t.k_comissoes, icone: BanknotesIcon, ativo: pathname.startsWith('/bookings/commissions') },
   ]
 
   return (
