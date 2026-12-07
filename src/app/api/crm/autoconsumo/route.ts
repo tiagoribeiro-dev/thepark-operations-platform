@@ -1,11 +1,9 @@
 import { NextResponse } from 'next/server'
-import mongoose from 'mongoose'
 import Autoconsumo from '@/models/crm/Autoconsumo'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { linhasDosItens } from '@/lib/crm/linhas'
 import { quem } from '@/lib/crm/historico'
-import { getEmployeeById } from '@/lib/employeeService'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,21 +20,21 @@ export async function GET(req: Request) {
   return NextResponse.json(await Autoconsumo.find({ data: { $gte: de, $lte: ate } }).sort({ data: -1, hora: -1 }).limit(1000).lean())
 }
 
-// POST { itens: [{ produtoId, quantidade }], quemId } -> regista (grátis, sem limite)
+// POST { itens: [{ produtoId, quantidade }] } -> regista o consumo de quem tem a sessão iniciada (grátis, sem limite)
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
-  if (!mongoose.Types.ObjectId.isValid(b?.quemId)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   try {
     await ligarBD()
-    const [pessoa, linhas] = await Promise.all([getEmployeeById(b.quemId), linhasDosItens(b.itens, quem(sessao))])
-    if (!pessoa || !linhas?.length) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+    const eu = quem(sessao)
+    const linhas = await linhasDosItens(b?.itens, eu)
+    if (!linhas?.length) return NextResponse.json({ error: 'invalido' }, { status: 400 })
     const lisboa = new Date().toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' })
     await Autoconsumo.create({
-      quem: { id: b.quemId, nome: pessoa.name },
+      quem: eu,
       linhas: linhas.map(l => ({ produto: l.produto, nome: l.nome, quantidade: l.quantidade, precoCentimos: l.precoCentimos })),
-      data: lisboa.slice(0, 10), hora: lisboa.slice(11, 16), registadoPor: quem(sessao),
+      data: lisboa.slice(0, 10), hora: lisboa.slice(11, 16), registadoPor: eu,
     })
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (e) {

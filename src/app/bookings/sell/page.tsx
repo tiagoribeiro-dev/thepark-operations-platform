@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
 import { CheckCircleIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
 import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON } from '../Loja'
@@ -8,7 +9,7 @@ import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento,
 type Feita = { titulo: string; total: number | null; nota: string; ver?: { id: string; numero: string } }
 
 // Venda ao balcão (como no POS): produtos, pagamento e já está. Também se pode pôr na conta de uma reserva de hoje
-// ou registar como autoconsumo de um trabalhador.
+// ou registar como autoconsumo de quem tem a sessão iniciada.
 export default function Venda() {
   const t = useTextosBooking()
   const carrinho = useCarrinho()
@@ -17,8 +18,7 @@ export default function Venda() {
   const [fiscal, setFiscal] = useState(FISCAL_VAZIO)
   const [reservas, setReservas] = useState<{ _id: string; hora: string; nomeCliente: string; estado: string }[]>([])
   const [reservaId, setReservaId] = useState('')
-  const [equipa, setEquipa] = useState<{ id: string; name: string }[]>([])
-  const [quemId, setQuemId] = useState('')
+  const eu = useSession().data?.user?.name ?? ''
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')
@@ -28,17 +28,15 @@ export default function Venda() {
     const hoje = hojeISO()
     fetch(`/api/crm/bookings?${new URLSearchParams({ de: hoje, ate: hoje, todas: '1' })}`).then(r => (r.ok ? r.json() : { bookings: [] }))
       .then(j => setReservas(j.bookings.filter((b: any) => b.estado !== 'cancelled'))).catch(() => {})
-    fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa).catch(() => {})
   }, [])
 
   const reserva = reservas.find(r => r._id === reservaId)
-  const quem = equipa.find(e => e.id === quemId)
   const auto = pag.metodo === 'auto'
   const depois = pag.metodo === 'depois'
   const real = METODOS.includes(pag.metodo)
 
   const pedir = () => {
-    const falta = !pag.metodo ? t.v_escolha : auto && !quemId ? t.k_auto_quem : real ? pag.falta : ''
+    const falta = !pag.metodo ? t.v_escolha : real ? pag.falta : ''
     setErro(falta)
     if (!falta) setAConfirmar(true)
   }
@@ -48,9 +46,9 @@ export default function Venda() {
     setAGuardar(true)
     try {
       if (auto) {
-        const r = await postJSON('/api/crm/autoconsumo', { itens: carrinho.paraGravar.map(x => ({ ...x, descontoCentimos: 0 })), quemId })
+        const r = await postJSON('/api/crm/autoconsumo', { itens: carrinho.paraGravar.map(x => ({ ...x, descontoCentimos: 0 })) })
         if (!r.ok) throw new Error()
-        setFeita({ titulo: t.k_auto_ok, total: null, nota: quem?.name ?? '' })
+        setFeita({ titulo: t.k_auto_ok, total: null, nota: eu })
       } else {
         const r = await postJSON('/api/crm/vendas', {
           itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], fatura: pag.numero, faturar: pag.saiJa && !reservaId, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
@@ -68,7 +66,6 @@ export default function Venda() {
       pag.limpar()
       setFiscal(FISCAL_VAZIO)
       setReservaId('')
-      setQuemId('')
     } catch (e: any) {
       setErro(e?.message || t.erro)
     }
@@ -111,12 +108,6 @@ export default function Venda() {
         <div className="space-y-2">
           <p className="text-sm font-semibold text-gray-700">{t.v_pagamento}</p>
           <Pagamento p={pag} extras={reservaId ? [['depois', t.k_pagam_depois]] : [['auto', t.k_auto]]} />
-          {auto && (
-            <select value={quemId} onChange={e => setQuemId(e.target.value)} aria-label={t.k_auto_quem} className={caixa}>
-              <option value="">{t.k_auto_quem}</option>
-              {equipa.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
-            </select>
-          )}
         </div>
         {real && !reservaId && (
           <details className="rounded-xl border border-gray-200 p-3">
@@ -132,7 +123,7 @@ export default function Venda() {
       </aside>
       {aConfirmar && (
         <Confirmar
-          texto={auto ? t.k_conf_auto.replace('{n}', quem?.name ?? '') : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}
+          texto={auto ? t.k_conf_auto.replace('{n}', eu) : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}
           aoNao={() => setAConfirmar(false)}
           aoSim={finalizar}
         />
