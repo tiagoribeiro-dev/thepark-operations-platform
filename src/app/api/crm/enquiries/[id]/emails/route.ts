@@ -7,7 +7,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { configEmail, enviarEmail } from '@/lib/crm/email'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
-import { assuntoComNumero } from '@/lib/crm/templates'
+import { assuntoComNumero, MAX_ANEXOS } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
 import { marcarMovimento } from '@/lib/crm/enquiries'
 
@@ -55,14 +55,18 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { para, cc, assunto, corpo, templateId, respondeA } -> envia o email e guarda-o na conversa
+// POST (formulário) dados = JSON { para, cc, assunto, corpo, templateId, respondeA }, anexos = ficheiros -> envia o email e guarda-o na conversa
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   if (!configEmail()) return NextResponse.json({ error: 'nao_configurado' }, { status: 503 })
 
-  const b = await req.json().catch(() => null)
+  const form = await req.formData().catch(() => null)
+  let b: any = null
+  try { b = JSON.parse(String(form?.get('dados'))) } catch {}
+  const ficheiros = (form?.getAll('anexos') ?? []).filter((f): f is File => typeof f !== 'string')
+  if (ficheiros.reduce((s, f) => s + f.size, 0) > MAX_ANEXOS) return NextResponse.json({ error: 'anexos_grandes' }, { status: 413 })
   const para = enderecos(b?.para)
   const cc = b?.cc ? enderecos(b.cc) : []
   const assunto = txt(b?.assunto, 300)
@@ -86,7 +90,8 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     const assuntoFinal = assuntoComNumero(assunto, enquiry.numero)
-    const enviado = await enviarEmail({ para: para.join(', '), cc: cc.join(', '), assunto: assuntoFinal, texto: corpo, inReplyTo, references })
+    const anexos = await Promise.all(ficheiros.map(async f => ({ filename: f.name, content: Buffer.from(await f.arrayBuffer()), contentType: f.type || undefined })))
+    const enviado = await enviarEmail({ para: para.join(', '), cc: cc.join(', '), assunto: assuntoFinal, texto: corpo, inReplyTo, references, anexos })
     const autor = quem(sessao)
 
     await EmailMensagem.create({
@@ -99,6 +104,7 @@ export async function POST(req: Request, { params }: Ctx) {
       assunto: assuntoFinal,
       texto: corpo,
       html: enviado.html,
+      anexos: ficheiros.map(f => ({ nome: f.name.slice(0, 200), tamanho: f.size })),
       messageId: enviado.messageId,
       inReplyTo,
       data: new Date(),

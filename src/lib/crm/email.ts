@@ -26,6 +26,7 @@ export async function enviarEmail(m: {
   texto: string
   inReplyTo?: string
   references?: string[]
+  anexos?: { filename: string; content: Buffer; contentType?: string }[]
 }) {
   const cfg = configEmail()
   if (!cfg) throw new Error('Email não configurado')
@@ -45,6 +46,7 @@ export async function enviarEmail(m: {
     html,
     inReplyTo: m.inReplyTo || undefined,
     references: m.references?.length ? m.references : undefined,
+    attachments: m.anexos,
   })
   return { messageId: info.messageId as string, de: `${cfg.nome} <${cfg.utilizador}>`, html }
 }

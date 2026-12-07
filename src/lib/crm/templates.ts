@@ -51,3 +51,6 @@ export function preencherTemplate(texto: string, e: DadosEnquiry): string {
 export function assuntoComNumero(assunto: string, numero: string): string {
   return assunto.includes(numero) ? assunto : `${assunto.trim()} [${numero}]`
 }
+
+/** Tamanho de todos os anexos de um email. A Vercel não aceita pedidos com mais de 4,5 MB. */
+export const MAX_ANEXOS = 4 * 1024 * 1024

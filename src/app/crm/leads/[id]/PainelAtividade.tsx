@@ -1,16 +1,16 @@
 'use client'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
-import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ClipboardDocumentListIcon, EnvelopeIcon, PencilSquareIcon, PhoneIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ClipboardDocumentListIcon, EnvelopeIcon, PaperClipIcon, PencilSquareIcon, PhoneIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { preencherTemplate } from '@/lib/crm/templates'
+import { preencherTemplate, MAX_ANEXOS } from '@/lib/crm/templates'
 import { useTextosEnquiry, dataPT, hoje } from '../textos'
 
 export type Atividade = { _id: string; tipo: string; assunto: string; descricao?: string; dataLimite?: string; resultado?: string; concluida: boolean; responsavel?: { nome?: string }; utilizador?: { nome?: string }; createdAt: string }
 export type Historico = { _id: string; acao: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[]; createdAt: string }
 type Email = {
   _id: string; direcao: 'enviado' | 'recebido'; de: string; para: string; cc?: string; assunto: string
-  texto: string; data: string; utilizador?: { nome?: string }
+  texto: string; data: string; utilizador?: { nome?: string }; anexos?: { nome: string; tamanho: number }[]
 }
 type Template = { _id: string; nome: string; assunto: string; corpo: string; idioma: string }
 type Compor = { para: string; cc: string; assunto: string; corpo: string; templateId: string; respondeA: string }
@@ -24,6 +24,7 @@ const TXT = {
     enviar: 'Enviar', a_enviar: 'A enviar...', enviado: 'Enviado', recebido: 'Recebido', responder: 'Responder',
     erro_envio: 'O email não foi enviado. Verifique os endereços e tente de novo.', invalido: 'Verifique o Para, o Assunto e a Mensagem.',
     de: 'De', mais: 'Ver mais', menos: 'Ver menos', por: 'por',
+    anexar: 'Anexar ficheiros', tirar: 'Tirar', anexos_grandes: 'Os anexos têm {n}. No total só podem ter 4 MB: tire algum ou mande um link.',
   },
   en: {
     atualizar: 'Check new emails',
@@ -33,6 +34,7 @@ const TXT = {
     enviar: 'Send', a_enviar: 'Sending...', enviado: 'Sent', recebido: 'Received', responder: 'Reply',
     erro_envio: 'The email was not sent. Check the addresses and try again.', invalido: 'Check To, Subject and Message.',
     de: 'From', mais: 'Show more', menos: 'Show less', por: 'by',
+    anexar: 'Attach files', tirar: 'Remove', anexos_grandes: 'The attachments add up to {n}. The limit is 4 MB in total: remove one or send a link.',
   },
 }
 
@@ -51,6 +53,8 @@ type Item =
 const ICONES = { email: EnvelopeIcon, task: ClipboardDocumentListIcon, call: PhoneIcon, note: PencilSquareIcon }
 const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
 
+const tamanho = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1).replace('.', ',')} MB`)
+
 const enviarJSON = (url: string, method: string, corpo: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => null)
 
@@ -67,6 +71,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
   const [filtro, setFiltro] = useState<'tudo' | Abrir>('tudo')
   const [form, setForm] = useState({ assunto: '', descricao: '', dataLimite: '', responsavelId: '', resultado: 'answered' })
   const [compor, setCompor] = useState<Compor>({ para: '', cc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
+  const [anexos, setAnexos] = useState<File[]>([])
   const [emails, setEmails] = useState<Email[]>([])
   const [configurado, setConfigurado] = useState(true)
   const [erroSinc, setErroSinc] = useState(false)
@@ -107,6 +112,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
     setErro('')
     if (aberto === novo) return setAberto(null)
     setAberto(novo)
+    setAnexos([])
     if (novo === 'email') setCompor({ para: lead.email ?? '', cc: '', assunto: '', corpo: '', templateId: '', respondeA: '' })
     else setForm({ assunto: novo === 'call' ? t.chamada : '', descricao: '', dataLimite: novo === 'task' ? hoje() : '', responsavelId: String(session?.user?.id ?? ''), resultado: 'answered' })
   }
@@ -114,6 +120,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
   const responder = (e: Email) => {
     setErro('')
     setAberto('email')
+    setAnexos([])
     setCompor({ para: e.de.match(/<([^>]+)>/)?.[1] ?? e.de, cc: '', assunto: /^re:/i.test(e.assunto) ? e.assunto : `Re: ${e.assunto}`, corpo: '', templateId: '', respondeA: e._id })
   }
 
@@ -127,7 +134,10 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
     if (!compor.para.trim() || !compor.assunto.trim() || !compor.corpo.trim()) return setErro(te.invalido)
     setAGuardar(true)
     setErro('')
-    const r = await enviarJSON(`/api/crm/enquiries/${id}/emails`, 'POST', compor)
+    const corpo = new FormData()
+    corpo.append('dados', JSON.stringify(compor))
+    anexos.forEach(f => corpo.append('anexos', f))
+    const r = await fetch(`/api/crm/enquiries/${id}/emails`, { method: 'POST', body: corpo }).catch(() => null)
     setAGuardar(false)
     if (!r?.ok) return setErro((await r?.json().catch(() => ({})))?.error === 'email_invalido' ? te.invalido : te.erro_envio)
     setAberto(null)
@@ -167,6 +177,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
 
   const botoes: [Abrir, string][] = [['email', t.novo_email], ['task', t.nova_tarefa], ['call', t.registar_chamada], ['note', t.nova_nota]]
   const filtros: ['tudo' | Abrir, string][] = [['tudo', t.tudo], ['email', `${t.emails} (${emails.length})`], ['task', t.tarefas], ['call', `${t.chamadas} (${chamadas})`], ['note', t.notasTab]]
+  const pesoAnexos = anexos.reduce((s, f) => s + f.size, 0)
   const avisoErro = erro && <p role="alert" className="text-sm text-red-700">{erro}</p>
 
   return (
@@ -195,10 +206,23 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
           </div>
           <input value={compor.assunto} onChange={e => setCompor({ ...compor, assunto: e.target.value })} placeholder={t.assunto} aria-label={t.assunto} maxLength={300} className={campo} />
           <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} rows={10} maxLength={50000} className={campo} />
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-park-500">
+              <PaperClipIcon className="h-4 w-4" />{te.anexar}
+              <input type="file" multiple className="sr-only" onChange={e => { const novos = Array.from(e.target.files ?? []); setAnexos(a => [...a, ...novos]); e.target.value = '' }} />
+            </label>
+            {anexos.map((f, i) => (
+              <span key={i} className="flex items-center gap-1.5 max-w-full px-2.5 py-1 text-xs rounded-full bg-park-100 text-park-900">
+                <span className="truncate">{f.name}</span><span className="shrink-0 text-park-700">{tamanho(f.size)}</span>
+                <button type="button" onClick={() => setAnexos(a => a.filter((_, j) => j !== i))} aria-label={`${te.tirar} ${f.name}`} className="shrink-0 hover:text-red-700"><XMarkIcon className="h-4 w-4" /></button>
+              </span>
+            ))}
+          </div>
+          {pesoAnexos > MAX_ANEXOS && <p role="alert" className="text-sm text-red-700">{te.anexos_grandes.replace('{n}', tamanho(pesoAnexos))}</p>}
           {avisoErro}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setAberto(null)} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md bg-white">{t.cancelar}</button>
-            <button type="submit" disabled={aGuardar || !configurado} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{aGuardar ? te.a_enviar : te.enviar}</button>
+            <button type="submit" disabled={aGuardar || !configurado || pesoAnexos > MAX_ANEXOS} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{aGuardar ? te.a_enviar : te.enviar}</button>
           </div>
         </form>
       )}
@@ -274,6 +298,11 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
         </div>
         <p className="font-medium text-gray-900 mt-1 break-words">{e.assunto}</p>
         <p className="text-sm text-gray-800 whitespace-pre-wrap break-words mt-1">{longo && !abertos[e._id] ? `${texto.slice(0, 400)}…` : texto}</p>
+        {!!e.anexos?.length && (
+          <ul className="flex flex-wrap gap-2 mt-2 text-xs text-gray-600">
+            {e.anexos.map((a, i) => <li key={i} className="flex items-center gap-1 max-w-full"><PaperClipIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{a.nome}</span><span className="shrink-0 text-gray-400">{tamanho(a.tamanho)}</span></li>)}
+          </ul>
+        )}
         <div className="flex gap-3 mt-2">
           {longo && <button onClick={() => setAbertos(a => ({ ...a, [e._id]: !a[e._id] }))} className="text-xs text-park-700 hover:underline">{abertos[e._id] ? te.menos : te.mais}</button>}
           {recebido && configurado && (
