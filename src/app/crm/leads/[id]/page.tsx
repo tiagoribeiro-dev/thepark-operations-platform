@@ -168,7 +168,7 @@ export default function DetalheLead() {
           {aVer && e.booking && (
             <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">{t.ver_booking} {e.booking.numero}</Link>
           )}
-          {aVer && !e.booking && e.fase === 'booked' && (
+          {aVer && !e.booking && (
             <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
           )}
           {aVer && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}

@@ -140,9 +140,10 @@ export async function POST(req: Request) {
     await registarHistorico('booking', String(booking._id), 'criado', autor)
 
     if (enquiry) {
-      await Enquiry.updateOne({ _id: enquiry._id }, { $set: { booking: booking._id, ultimoMovimento: new Date(), ...mudancaDeFase(enquiry, 'booked') }, $unset: { bloqueio: 1 } })
+      const fase = mudancaDeFase(enquiry, 'booked')
+      await Enquiry.updateOne({ _id: enquiry._id }, { $set: { booking: booking._id, motivoPerda: '', motivoPerdaTexto: '', ultimoMovimento: new Date(), ...fase }, $unset: { bloqueio: 1 } })
       await registarHistorico('enquiry', String(enquiry._id), 'alterado', autor, [
-        { campo: 'fase', de: enquiry.fase, para: 'booked' },
+        ...('fase' in fase ? [{ campo: 'fase', de: enquiry.fase, para: 'booked' }] : []),
         { campo: 'booking', de: null, para: booking.numero },
       ])
     }
