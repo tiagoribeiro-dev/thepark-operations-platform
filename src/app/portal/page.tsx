@@ -28,6 +28,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import MinhasTarefas from './MinhasTarefas'
 import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, foraDoHorario, type Quadrado } from '@/lib/permissoes'
 
 type Chave = keyof (typeof translations)['pt']
@@ -190,6 +191,8 @@ export default function PortalPage() {
             <span className="self-start sm:self-auto px-4 py-2 bg-amber-500 text-white font-bold rounded-lg">{t.mh_forgot_portal_btn}</span>
           </Link>
         )}
+
+        <MinhasTarefas />
 
         <div className="bg-white p-4 sm:p-8 rounded-2xl shadow-lg">
           {!isAdmin ? (

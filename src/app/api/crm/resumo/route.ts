@@ -1,24 +1,53 @@
 import { NextResponse } from 'next/server'
 import Cliente from '@/models/crm/Cliente'
+import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
+import Atividade from '@/models/crm/Atividade'
+import EmailMensagem from '@/models/crm/EmailMensagem'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
 
 export const dynamic = 'force-dynamic'
 
-// GET -> números para a página inicial do CRM
-export async function GET() {
-  const { erro } = await exigirQuadrado('crm')
+const DIA = 86_400_000
+const DIAS_PARADA = 3
+const nome = (l: any) => (l ? [l.nome, l.apelido].filter(Boolean).join(' ') : '')
+
+// GET -> tudo o que precisa de atenção na página inicial do CRM. Com ?emails=1 vai antes ao Gmail buscar respostas.
+export async function GET(req: Request) {
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   try {
     await ligarBD()
-    const ha30dias = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-    const [clientes, novos30, b2b, marketing] = await Promise.all([
+    if (new URL(req.url).searchParams.get('emails') === '1') {
+      await sincronizarEmails().catch(e => console.error('Erro ao sincronizar emails:', e?.message ?? e))
+    }
+    const hoje = new Date().toISOString().slice(0, 10)
+    const abertas = { fase: { $nin: FASES_FECHADAS } }
+    const paradas = { ...abertas, ultimoMovimento: { $lt: new Date(Date.now() - DIAS_PARADA * DIA) } }
+    const [clientes, novos30, nAbertas, nNovas, nParadas, listaParadas, followUps, bloqueios, tarefas, emails] = await Promise.all([
       Cliente.countDocuments(),
-      Cliente.countDocuments({ createdAt: { $gte: ha30dias } }),
-      Cliente.countDocuments({ tipo: 'B2B' }),
-      Cliente.countDocuments({ aceitaMarketing: true }),
+      Cliente.countDocuments({ createdAt: { $gte: new Date(Date.now() - 30 * DIA) } }),
+      Enquiry.countDocuments(abertas),
+      Enquiry.countDocuments({ fase: 'new' }),
+      Enquiry.countDocuments(paradas),
+      Enquiry.find(paradas).sort({ ultimoMovimento: 1 }).limit(12).select('nome apelido empresa fase ultimoMovimento responsavel').lean<any[]>(),
+      Enquiry.find({ ...abertas, dataLimite: { $gt: '', $lte: hoje } }).sort({ dataLimite: 1 }).limit(12).select('nome apelido empresa fase dataLimite telefone').lean<any[]>(),
+      Enquiry.find({ fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
+      Atividade.find({ tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
+      EmailMensagem.find({ direcao: 'recebido', lido: false }).sort({ data: -1 }).limit(12).select('entidadeId de assunto texto data').lean<any[]>(),
     ])
-    return NextResponse.json({ clientes, novos30, b2b, marketing })
+    const leads = await Enquiry.find({ _id: { $in: [...tarefas, ...emails].map(x => x.entidadeId) } }).select('nome apelido').lean<any[]>()
+    const porId = new Map(leads.map(l => [String(l._id), nome(l)]))
+    return NextResponse.json({
+      eu: String(sessao.user.id),
+      clientes, novos30, abertas: nAbertas, novas: nNovas, paradas: nParadas,
+      listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: l.responsavel?.nome ?? '' })),
+      followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),
+      bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio })),
+      tarefas: tarefas.map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
+      emails: emails.map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) || x.de, assunto: x.assunto, texto: String(x.texto ?? '').slice(0, 160), data: x.data })),
+    })
   } catch (e) {
     console.error('Erro no resumo CRM:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })
