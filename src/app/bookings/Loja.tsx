@@ -1,16 +1,21 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
-import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, paraCentimos } from './textos'
+import { precoUnitario, repartirDesconto, totais, type Escalao } from '@/lib/crm/precos'
 
-// Escolher produtos e carrinho: usado na Nova reserva e na Venda.
-export type Produto = { _id: string; nome: string; categoria: string; precoCentimos: number; porPessoa: boolean; duracaoMinutos: number; posId?: number; subcategoria?: string }
+// Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
+export type Produto = {
+  _id: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number; porPessoa: boolean; duracaoMinutos: number
+  posId?: number; subcategoria?: string; codigo?: string; escaloes?: Escalao[]; stockMinimo?: number
+}
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
+type Codigo = { codigo: string; emPercentagem: boolean; valor: number; categorias: string[] }
+type Faturacao = { pronta: boolean; modo: string } | null
 
 export const ATIVIDADES = ['experience', 'party', 'teambuilding', 'school', 'room']
 export const BALCAO = ['snacks', 'drinks', 'food', 'ice_cream', 'chocolates', 'gift_card', 'other']
-export const METODOS = ['cash', 'card', 'mbway'] as const
 export const caixa = 'w-full px-4 py-3 text-base border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 
 export function useCarrinho(pessoasInicial = 1) {
@@ -20,7 +25,9 @@ export function useCarrinho(pessoasInicial = 1) {
   const [pessoas, setPessoas] = useState(pessoasInicial)
   const [desconto, setDesconto] = useState('')
   const [emPercentagem, setEmPercentagem] = useState(true)
-  const [faturacao, setFaturacao] = useState<{ pronta: boolean; modo: string } | null>(null)
+  const [fora, setFora] = useState<string[]>([]) // produtos a que o desconto não se aplica
+  const [codigo, setCodigo] = useState<Codigo | null>(null)
+  const [faturacao, setFaturacao] = useState<Faturacao>(null)
 
   const lerStock = () => { fetch('/api/crm/produtos/stock').then(r => (r.ok ? r.json() : {})).then(setStock).catch(() => {}) }
   useEffect(() => {
@@ -35,6 +42,7 @@ export function useCarrinho(pessoasInicial = 1) {
       if (i >= 0) return lista.map((x, j) => (j === i ? { ...x, quantidade: x.quantidade + (p.porPessoa ? 0 : 1) } : x))
       return [...lista, { produto: p, quantidade: p.porPessoa ? pessoas : 1, auto: p.porPessoa }]
     })
+  const trocar = (id: string, p: Produto) => setItens(lista => lista.map(x => (x.produto._id === id ? { ...x, produto: p } : x)))
   const mudarQtd = (id: string, delta: number) =>
     setItens(lista => lista.flatMap(x => (x.produto._id !== id ? [x] : x.quantidade + delta <= 0 ? [] : [{ ...x, quantidade: x.quantidade + delta, auto: false }])))
   const mudarPessoas = (n: number) => {
@@ -42,37 +50,100 @@ export function useCarrinho(pessoasInicial = 1) {
     setPessoas(v)
     setItens(lista => lista.map(x => (x.auto ? { ...x, quantidade: v } : x)))
   }
+  const usarCodigo = (c: Codigo | null) => {
+    setCodigo(c)
+    setEmPercentagem(c ? c.emPercentagem : true)
+    setDesconto(!c ? '' : c.emPercentagem ? String(c.valor).replace('.', ',') : (c.valor / 100).toFixed(2).replace('.', ','))
+  }
+  // O código pode só valer para algumas categorias; nas outras nem se escolhe
+  const podeDesconto = (p: Produto) => !codigo?.categorias.length || codigo.categorias.includes(p.categoria)
+  const temDesconto = (p: Produto) => podeDesconto(p) && !fora.includes(p._id)
+  const mudarDesconto = (p: Produto) => setFora(l => (l.includes(p._id) ? l.filter(x => x !== p._id) : [...l, p._id]))
 
-  const subtotal = itens.reduce((s, x) => s + x.quantidade * x.produto.precoCentimos, 0)
-  const valorDesconto = Number(desconto.replace(',', '.'))
-  const descontoCentimos = !(valorDesconto > 0)
-    ? 0
-    : Math.min(subtotal, emPercentagem ? Math.round((subtotal * Math.min(valorDesconto, 100)) / 100) : paraCentimos(desconto))
-  const total = subtotal - descontoCentimos
-  const limpar = () => { setItens([]); setDesconto(''); lerStock() }
+  const preco = (x: Item) => precoUnitario(x.produto, x.quantidade)
+  const valorDesconto = emPercentagem ? Number(desconto.replace(',', '.')) : paraCentimos(desconto)
+  const descontos = repartirDesconto(itens.map(x => ({ valor: preco(x) * x.quantidade, entra: temDesconto(x.produto) })), valorDesconto, emPercentagem)
+  const conta = totais({ linhas: itens.map((x, i) => ({ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] })) })
+  const paraGravar = itens.map((x, i) => ({ produtoId: x.produto._id, quantidade: x.quantidade, descontoCentimos: descontos[i] }))
+  const limpar = () => { setItens([]); usarCodigo(null); setFora([]); lerStock() }
 
-  return { produtos, stock, itens, pessoas, desconto, setDesconto, emPercentagem, setEmPercentagem, faturacao, juntar, mudarQtd, mudarPessoas, subtotal, descontoCentimos, total, limpar }
+  return {
+    produtos, stock, itens, pessoas, desconto, setDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
+    faturacao, juntar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar,
+  }
 }
-type Carrinho = ReturnType<typeof useCarrinho>
+export type Carrinho = ReturnType<typeof useCarrinho>
 
-export function EscolherProdutos({ carrinho, permitidas }: { carrinho: Carrinho; permitidas: string[] }) {
+/** Cartões de produtos para tocar e juntar */
+export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produto[] }) {
   const t = useTextosBooking()
-  const { produtos, stock, itens, juntar } = carrinho
+  const { stock, itens, juntar, preco } = carrinho
+  return (
+    <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">
+      {lista.map(p => {
+        const no = itens.find(x => x.produto._id === p._id)
+        const ha = p.posId === undefined ? undefined : stock[p.posId]
+        const pouco = ha !== undefined && ha < (p.stockMinimo ?? 10)
+        const menor = p.escaloes?.length ? Math.min(...p.escaloes.map(e => e.precoCentimos)) : 0
+        return (
+          <button
+            key={p._id}
+            type="button"
+            onClick={() => juntar(p)}
+            className={`flex flex-col justify-between min-h-[6.5rem] text-left rounded-2xl border p-3 transition shadow-sm ${
+              no ? 'border-park-500 bg-park-50 ring-2 ring-park-200' : 'border-gray-100 bg-white hover:border-park-300 hover:shadow'
+            }`}
+          >
+            <p className="font-semibold text-gray-900 text-sm leading-snug">{p.nome}</p>
+            <div className="mt-2">
+              <p className="leading-tight">
+                <span className="text-xl font-bold text-park-700">{euros(p.precoCentimos)}</span>
+                <span className="block text-xs text-gray-500">
+                  {p.porPessoa ? t.w_por_pessoa : t.w_por_unidade} · {t.k_iva.replace('{t}', String(p.taxaIva))}
+                  {menor > 0 && menor < p.precoCentimos ? ` · ${t.k_desde.replace('{v}', euros(menor))}` : ''}
+                </span>
+              </p>
+              {ha !== undefined && (
+                <p className={`mt-1 text-xs font-medium ${ha < (no?.quantidade ?? 1) ? 'text-red-600' : pouco ? 'text-amber-700' : 'text-gray-500'}`}>
+                  {ha > 0 ? t.st_stock.replace('{n}', String(ha)) : t.st_sem_stock}{pouco ? ` · ${t.k_comprar}` : ''}
+                </p>
+              )}
+              {no && (
+                <p className="mt-1.5 inline-block rounded-full bg-park-600 text-white text-xs font-semibold px-2 py-0.5">
+                  {no.quantidade} × {euros(preco(no))} = {euros(no.quantidade * preco(no))}
+                </p>
+              )}
+            </div>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Categorias + pesquisa + cartões. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida. */
+export function EscolherProdutos({ carrinho, permitidas, aoCategoria, inicial, so, depois }: {
+  carrinho: Carrinho; permitidas: string[]; aoCategoria?: (c: string) => void; inicial?: string; so?: (p: Produto) => boolean; depois?: (categoria: string) => ReactNode
+}) {
+  const t = useTextosBooking()
+  const { produtos } = carrinho
   const [busca, setBusca] = useState('')
-  const [categoria, setCategoria] = useState(permitidas[0])
+  const [categoria, setCategoria] = useState(inicial || permitidas[0])
   const [subcategoria, setSubcategoria] = useState('') // ex. Vinhos, Cerveja; vazio = todas
+  useEffect(() => { if (inicial) setCategoria(inicial) }, [inicial])
 
   const porCategoria = useMemo(() => {
     // Procura sem ligar a acentos nem maiúsculas, no nome ou na categoria (ex. "festa", "menu", "cafe")
-    const simples = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+    const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
     const palavras = simples(busca).split(/\s+/).filter(Boolean)
     const g: Record<string, Produto[]> = {}
     for (const p of produtos ?? []) {
+      if (so && !so(p)) continue
       const texto = simples(`${p.nome} ${t.categorias[p.categoria] ?? ''} ${p.subcategoria ?? ''}`)
       if (palavras.every(w => texto.includes(w))) (g[p.categoria] ??= []).push(p)
     }
     return permitidas.filter(c => g[c]?.length).map(c => [c, g[c]] as const)
-  }, [produtos, busca, permitidas, t])
+  }, [produtos, busca, permitidas, so, t])
   const categorias = permitidas.filter(c => produtos?.some(p => p.categoria === c))
   // Com pesquisa mostra tudo o que encontrar; sem pesquisa só a categoria escolhida
   const aMostrar = busca.trim()
@@ -80,199 +151,302 @@ export function EscolherProdutos({ carrinho, permitidas }: { carrinho: Carrinho;
     : porCategoria.filter(([c]) => c === categoria).map(([c, l]) => [c, l.filter(p => !subcategoria || p.subcategoria === subcategoria)] as const)
   const subcategorias = Array.from(new Set((produtos ?? []).filter(p => p.categoria === categoria && p.subcategoria).map(p => p.subcategoria!))).sort((a, b) => a.localeCompare(b, 'pt'))
 
-  return (
-    <div className="space-y-5">
-      <div className="space-y-2">
-          {categorias.length > 0 && (
-            <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-2">
-              {categorias.map(c => {
-                const ativa = !busca.trim() && c === categoria
-                return (
-                  <button
-                    key={c}
-                    onClick={() => { setCategoria(c); setSubcategoria(''); setBusca('') }}
-                    aria-pressed={ativa}
-                    className={`font-semibold text-sm sm:text-base rounded-2xl min-h-[4rem] px-2 shadow-sm transition border-2 ${
-                      ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
-                    }`}
-                  >
-                    {t.categorias[c]}
-                  </button>
-                )
-              })}
-            </div>
-          )}
-          {!busca.trim() && subcategorias.length > 1 && (
-            <div className="flex flex-wrap gap-2">
-              {['', ...subcategorias].map(s => (
-                <button
-                  key={s || 'todas'}
-                  onClick={() => setSubcategoria(s)}
-                  aria-pressed={subcategoria === s}
-                  className={`px-4 py-2 text-sm font-semibold rounded-full border ${subcategoria === s ? 'bg-park-800 border-park-800 text-white' : 'bg-white border-park-200 text-park-800 hover:bg-park-50'}`}
-                >
-                  {s || t.p_todas}
-                </button>
-              ))}
-            </div>
-          )}
-          <label className="relative block">
-            <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input
-              type="search"
-              value={busca}
-              onChange={e => setBusca(e.target.value)}
-              placeholder={t.w_procurar}
-              className="w-full pl-12 pr-4 py-3 text-base rounded-2xl border border-gray-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-park-500"
-            />
-          </label>
+  if (produtos === null) {
+    return (
+      <div role="status" aria-label={t.a_carregar} className="space-y-4 animate-pulse">
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">{Array.from({ length: 5 }, (_, i) => <div key={i} className="h-14 rounded-2xl bg-gray-200" />)}</div>
+        <div className="h-12 rounded-2xl bg-gray-100" />
+        <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">{Array.from({ length: 8 }, (_, i) => <div key={i} className="h-28 rounded-2xl bg-gray-100" />)}</div>
       </div>
-        {produtos === null ? (
-          <p className="text-center text-gray-400 py-10">{t.a_carregar}</p>
-        ) : produtos.length === 0 ? (
-          <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
-            {t.w_sem_produtos} <Link href="/bookings/products" className="text-park-700 font-medium hover:underline">{t.p_titulo}</Link>
+    )
+  }
+
+  return (
+    <div className="space-y-4">
+      <div className="space-y-2">
+        {categorias.length > 0 && (
+          <div className="grid grid-cols-3 sm:grid-cols-4 xl:grid-cols-5 gap-2">
+            {categorias.map(c => {
+              const ativa = !busca.trim() && c === categoria
+              return (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => { setCategoria(c); setSubcategoria(''); setBusca(''); aoCategoria?.(c) }}
+                  aria-pressed={ativa}
+                  className={`font-semibold text-sm sm:text-base rounded-2xl min-h-[3.5rem] px-2 shadow-sm transition border-2 ${
+                    ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
+                  }`}
+                >
+                  {t.categorias[c]}
+                </button>
+              )
+            })}
           </div>
-        ) : aMostrar.length === 0 ? (
-          <p className="text-center text-gray-500 py-10">{t.w_nada.replace('{q}', busca)}</p>
-        ) : (
-          aMostrar.map(([cat, lista]) => (
-            <div key={cat}>
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat]}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
-                {lista.map(p => {
-                  const no = itens.find(x => x.produto._id === p._id)
-                  const ha = p.posId === undefined ? undefined : stock[p.posId]
-                  return (
-                    <button
-                      key={p._id}
-                      onClick={() => juntar(p)}
-                      className={`flex flex-col justify-between min-h-[7.5rem] text-left rounded-2xl border p-3 transition shadow-sm ${
-                        no ? 'border-park-500 bg-park-50 ring-2 ring-park-200' : 'border-gray-100 bg-white hover:border-park-300 hover:shadow'
-                      }`}
-                    >
-                      <p className="font-semibold text-gray-900 text-sm leading-snug">{p.nome}</p>
-                      <div className="mt-2">
-                        {p.precoCentimos ? (
-                          <p className="leading-tight">
-                            <span className="text-xl font-bold text-park-700">{euros(p.precoCentimos)}</span>
-                            <span className="block text-xs text-gray-500">{p.porPessoa ? t.w_por_pessoa : t.w_por_unidade}</span>
-                          </p>
-                        ) : (
-                          <p className="text-sm font-medium text-amber-700">{t.w_a_combinar}</p>
-                        )}
-                        {ha !== undefined && (
-                          <p className={`mt-1 text-xs font-medium ${ha < (no?.quantidade ?? 1) ? 'text-red-600' : 'text-gray-500'}`}>
-                            {ha > 0 ? t.st_stock.replace('{n}', String(ha)) : t.st_sem_stock}
-                          </p>
-                        )}
-                        {no && (
-                          <p className="mt-1.5 inline-block rounded-full bg-park-600 text-white text-xs font-semibold px-2 py-0.5">
-                            {no.quantidade} × {euros(p.precoCentimos)} = {euros(no.quantidade * p.precoCentimos)}
-                          </p>
-                        )}
-                      </div>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-          ))
         )}
+        {!busca.trim() && subcategorias.length > 1 && (
+          <div className="flex flex-wrap gap-2">
+            {['', ...subcategorias].map(s => (
+              <button
+                key={s || 'todas'}
+                type="button"
+                onClick={() => setSubcategoria(s)}
+                aria-pressed={subcategoria === s}
+                className={`px-4 py-2 text-sm font-semibold rounded-full border ${subcategoria === s ? 'bg-park-800 border-park-800 text-white' : 'bg-white border-park-200 text-park-800 hover:bg-park-50'}`}
+              >
+                {s || t.p_todas}
+              </button>
+            ))}
+          </div>
+        )}
+        <label className="relative block">
+          <MagnifyingGlassIcon className="h-5 w-5 text-gray-400 absolute left-4 top-1/2 -translate-y-1/2" />
+          <input
+            type="search"
+            value={busca}
+            onChange={e => setBusca(e.target.value)}
+            placeholder={t.w_procurar}
+            aria-label={t.w_procurar}
+            className="w-full pl-12 pr-4 py-2.5 text-base rounded-2xl border border-gray-200 bg-white shadow-sm focus:outline-none focus:ring-2 focus:ring-park-500"
+          />
+        </label>
+      </div>
+      {produtos.length === 0 ? (
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-8 text-center text-gray-500">
+          {t.w_sem_produtos} <Link href="/bookings/products" className="text-park-700 font-medium hover:underline">{t.p_titulo}</Link>
+        </div>
+      ) : aMostrar.length === 0 ? (
+        <p className="text-center text-gray-500 py-10">{t.w_nada.replace('{q}', busca)}</p>
+      ) : (
+        aMostrar.map(([cat, lista]) => (
+          <div key={cat}>
+            {busca.trim() && <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat]}</h2>}
+            <Cartoes carrinho={carrinho} lista={lista} />
+          </div>
+        ))
+      )}
+      {!busca.trim() && depois?.(categoria)}
     </div>
   )
 }
 
 export function ResumoCarrinho({ carrinho }: { carrinho: Carrinho }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, emPercentagem, setEmPercentagem, subtotal, descontoCentimos, total } = carrinho
+  const { itens, mudarQtd, desconto, setDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta } = carrinho
+  const [texto, setTexto] = useState('')
+  const [erro, setErro] = useState('')
+
+  const aplicar = async () => {
+    setErro('')
+    const r = await fetch(`/api/crm/codigos?codigo=${encodeURIComponent(texto.trim())}`).catch(() => null)
+    if (!r?.ok) return setErro(t.k_codigo_mau)
+    usarCodigo(await r.json())
+    setTexto('')
+  }
+
   return (
-    <div>
-          {itens.length === 0 ? (
-            <p className="text-sm text-gray-400">{t.w_vazio}</p>
-          ) : (
-            <ul className="space-y-2">
-              {itens.map(x => (
-                <li key={x.produto._id} className="flex items-center gap-2 text-sm">
-                  <div className="flex items-center gap-1">
-                    <button onClick={() => mudarQtd(x.produto._id, -1)} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><MinusIcon className="h-3 w-3" /></button>
-                    <span className="w-6 text-center font-semibold">{x.quantidade}</span>
-                    <button onClick={() => mudarQtd(x.produto._id, 1)} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><PlusIcon className="h-3 w-3" /></button>
-                  </div>
-                  <span className="flex-1 text-gray-800 truncate">{x.produto.nome}</span>
-                  <span className="text-gray-900 font-medium">{euros(x.quantidade * x.produto.precoCentimos)}</span>
-                  <button onClick={() => mudarQtd(x.produto._id, -x.quantidade)} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="flex items-center justify-between gap-2 border-t border-gray-100 mt-3 pt-3 text-sm">
-            <span className="text-gray-500">{t.desconto}</span>
-            <div className="flex items-center gap-1">
-              <input
-                value={desconto}
-                onChange={e => setDesconto(e.target.value.replace(/[^\d.,]/g, ''))}
-                inputMode="decimal"
-                placeholder="0"
-                aria-label={t.desconto}
-                className="w-20 px-2 py-1 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500"
-              />
-              <div className="flex rounded-lg border border-gray-200 overflow-hidden">
-                {[true, false].map(p => (
-                  <button
-                    key={String(p)}
-                    onClick={() => setEmPercentagem(p)}
-                    className={`px-2.5 py-1 font-semibold ${emPercentagem === p ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}
-                  >
-                    {p ? '%' : '€'}
-                  </button>
-                ))}
+    <div className="space-y-3">
+      {itens.length === 0 ? (
+        <p className="text-sm text-gray-400">{t.w_vazio}</p>
+      ) : (
+        <ul className="space-y-2">
+          {itens.map(x => (
+            <li key={x.produto._id} className="text-sm">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1">
+                  <button type="button" onClick={() => mudarQtd(x.produto._id, -1)} aria-label={`-1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><MinusIcon className="h-3 w-3" /></button>
+                  <span className="w-6 text-center font-semibold">{x.quantidade}</span>
+                  <button type="button" onClick={() => mudarQtd(x.produto._id, 1)} aria-label={`+1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><PlusIcon className="h-3 w-3" /></button>
+                </div>
+                <span className="flex-1 min-w-0 text-gray-800 truncate" title={x.produto.nome}>{x.produto.nome}</span>
+                <span className="text-xs text-gray-400">{x.produto.taxaIva}%</span>
+                <span className="text-gray-900 font-medium">{euros(x.quantidade * preco(x))}</span>
+                <button type="button" onClick={() => mudarQtd(x.produto._id, -x.quantidade)} aria-label={`${t.tirar} ${x.produto.nome}`} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
               </div>
+              {conta.desconto > 0 && (
+                <label className={`ml-[4.75rem] flex items-center gap-1.5 text-xs ${podeDesconto(x.produto) ? 'text-gray-600' : 'text-gray-300'}`}>
+                  <input type="checkbox" checked={temDesconto(x.produto)} disabled={!podeDesconto(x.produto)} onChange={() => mudarDesconto(x.produto)} className="h-3.5 w-3.5 accent-park-600" />
+                  {t.k_desc_em}
+                </label>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="border-t border-gray-100 pt-3 space-y-2 text-sm">
+        {codigo ? (
+          <p className="flex items-center gap-2 rounded-lg bg-park-50 text-park-800 px-3 py-1.5 font-semibold">
+            <TagIcon className="h-4 w-4" /><span className="mr-auto">{codigo.codigo}</span>
+            <button type="button" onClick={() => usarCodigo(null)} aria-label={t.tirar}><XMarkIcon className="h-4 w-4" /></button>
+          </p>
+        ) : (
+          <form onSubmit={e => { e.preventDefault(); if (texto.trim()) aplicar() }} className="flex gap-2">
+            <input value={texto} onChange={e => setTexto(e.target.value.toUpperCase())} maxLength={30} placeholder={t.codigoPromocional} aria-label={t.codigoPromocional} className="flex-1 min-w-0 px-3 py-1.5 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />
+            <button disabled={!texto.trim()} className="px-3 rounded-lg border border-park-200 text-park-800 font-semibold hover:bg-park-50 disabled:opacity-40">{t.k_aplicar}</button>
+          </form>
+        )}
+        {erro && <p role="alert" className="text-red-700">{erro}</p>}
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-gray-500">{t.desconto}</span>
+          <div className="flex items-center gap-1">
+            <input
+              value={desconto}
+              onChange={e => setDesconto(e.target.value.replace(/[^\d.,]/g, ''))}
+              disabled={!!codigo}
+              inputMode="decimal"
+              placeholder="0"
+              aria-label={t.desconto}
+              className="w-20 px-2 py-1 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500 disabled:bg-gray-50"
+            />
+            <div className="flex rounded-lg border border-gray-200 overflow-hidden">
+              {[true, false].map(p => (
+                <button key={String(p)} type="button" disabled={!!codigo} aria-pressed={emPercentagem === p} onClick={() => setEmPercentagem(p)} className={`px-2.5 py-1 font-semibold ${emPercentagem === p ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
+                  {p ? '%' : '€'}
+                </button>
+              ))}
             </div>
           </div>
-          {descontoCentimos > 0 && (
-            <div className="flex justify-between text-sm mt-1">
-              <span className="text-gray-400 line-through">{euros(subtotal)}</span>
-              <span className="text-red-600 font-medium">−{euros(descontoCentimos)}</span>
-            </div>
-          )}
-          <div className="flex items-baseline justify-between mt-2">
-            <span className="text-sm text-gray-500">Total</span>
-            <span className="text-2xl font-bold text-gray-900">{euros(total)}</span>
-          </div>
+        </div>
+      </div>
+      {conta.bruto > 0 && (
+        <dl className="text-xs text-gray-500 space-y-0.5 border-t border-gray-100 pt-2">
+          <div className="flex justify-between"><dt>{t.k_base}</dt><dd>{euros(conta.liquido)}</dd></div>
+          {conta.porTaxa.map(x => <div key={x.taxa} className="flex justify-between"><dt>{t.k_iva.replace('{t}', String(x.taxa))}</dt><dd>{euros(x.iva)}</dd></div>)}
+        </dl>
+      )}
+      {conta.desconto > 0 && (
+        <div className="flex justify-between text-sm">
+          <span className="text-gray-400 line-through">{euros(conta.subtotal)}</span>
+          <span className="text-red-600 font-medium">−{euros(conta.desconto)}</span>
+        </div>
+      )}
+      <div className="flex items-baseline justify-between">
+        <span className="text-sm text-gray-500">Total</span>
+        <span className="text-2xl font-bold text-gray-900">{euros(conta.bruto)}</span>
+      </div>
     </div>
   )
 }
 
-export function Metodos({ valor, aoMudar, comAindaNao = false }: { valor: string; aoMudar: (m: string) => void; comAindaNao?: boolean }) {
+/** Como pagou, troco e fatura. Sem método ('') quer dizer que ainda não pagou. */
+export function usePagamento(faturacao: Faturacao, parcial = false) {
   const t = useTextosBooking()
+  const [metodo, setMetodo] = useState('')
+  const [recebido, setRecebido] = useState('')
+  const [numero, setNumero] = useState('')
+  const [querFatura, setQuerFatura] = useState(true)
+  const podeFaturar = !!faturacao?.pronta && !parcial // um sinal não se fatura daqui
+  // A fatura a sério sai daqui; senão é preciso escrever o número da que se fez no Cloudware
+  const saiJa = podeFaturar && querFatura && faturacao?.modo === 'normal'
+  const precisaNumero = !!metodo && !saiJa
+  const falta = precisaNumero && !numero.trim() ? t.k_falta_fatura : ''
+  const limpar = () => { setMetodo(''); setRecebido(''); setNumero('') }
+  return { faturacao, metodo, setMetodo, recebido, setRecebido, numero, setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
+}
+export type Pagar = ReturnType<typeof usePagamento>
+
+export const METODOS = ['cash', 'card', 'mbway', 'transfer']
+
+/** extras: outras opções além dos métodos, ex. [['', 'Ainda não']] */
+export function Pagamento({ p, valor, extras = [] }: { p: Pagar; valor: number; extras?: [string, string][] }) {
+  const t = useTextosBooking()
+  const real = METODOS.includes(p.metodo)
+  const recebido = paraCentimos(p.recebido)
+  const troco = recebido - valor
   return (
-    <div className={`grid gap-2 ${comAindaNao ? 'grid-cols-2' : 'grid-cols-3'}`}>
-      {[...METODOS, ...(comAindaNao ? [''] : [])].map(m => (
-        <button
-          key={m || 'nao'}
-          onClick={() => aoMudar(m)}
-          aria-pressed={valor === m}
-          className={`min-h-[3.5rem] px-2 rounded-xl border-2 font-semibold ${valor === m ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}
-        >
-          {m ? t.metodos[m] : t.w_ainda_nao}
-        </button>
-      ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2">
+        {[...METODOS.map(m => [m, t.metodos[m]]), ...extras].map(([m, n]) => (
+          <button key={m || 'nao'} type="button" onClick={() => p.setMetodo(m)} aria-pressed={p.metodo === m} className={`min-h-[3.25rem] px-2 rounded-xl border-2 font-semibold ${p.metodo === m ? 'bg-park-600 text-white border-park-600' : 'bg-white border-park-200 text-park-800 hover:border-park-500'}`}>
+            {n}
+          </button>
+        ))}
+      </div>
+      {p.metodo === 'cash' && (
+        <div className="rounded-xl bg-gray-50 p-3 space-y-2">
+          <label className="flex items-center justify-between gap-3 text-sm text-gray-700">
+            {t.k_recebido}
+            <input value={p.recebido} onChange={e => p.setRecebido(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" placeholder={(valor / 100).toFixed(2).replace('.', ',')} className="w-32 px-3 py-2 text-right text-lg font-semibold border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />
+          </label>
+          {Number.isFinite(troco) && (
+            <p className={`flex items-baseline justify-between ${troco < 0 ? 'text-red-700' : 'text-park-800'}`}>
+              <span className="text-sm">{troco < 0 ? t.k_faltam : t.k_troco}</span><span className="text-2xl font-bold">{euros(Math.abs(troco))}</span>
+            </p>
+          )}
+        </div>
+      )}
+      {real && p.podeFaturar && (
+        <label className="flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" checked={p.querFatura} onChange={e => p.setQuerFatura(e.target.checked)} className="h-4 w-4 accent-park-600" />
+          {t.w_faturar}
+        </label>
+      )}
+      {real && p.podeFaturar && p.querFatura && p.faturacao?.modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
+      {real && p.precisaNumero && (
+        <label className="block text-sm text-gray-700">
+          {t.k_fat_numero} *
+          <input value={p.numero} onChange={e => p.setNumero(e.target.value)} maxLength={60} placeholder="FR 01P2026/123" className={`${caixa} mt-1`} />
+        </label>
+      )}
     </div>
   )
 }
 
-/** Visto "Emitir fatura" + NIF. Só aparece quando já dá para faturar. */
-export function OpcaoFatura({ modo, quer, aoQuerer, nif, aoNif }: { modo?: string; quer: boolean; aoQuerer: (v: boolean) => void; nif: string; aoNif: (v: string) => void }) {
+export type Fiscal = { nome: string; nif: string; pais: string; morada: string; codigoPostal: string; cidade: string; email: string }
+export const FISCAL_VAZIO: Fiscal = { nome: '', nif: '', pais: 'PT', morada: '', codigoPostal: '', cidade: '', email: '' }
+const PAISES = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'LU', 'IE', 'AT', 'PL', 'SE', 'DK', 'FI', 'CZ', 'RO', 'GB', 'CH', 'US', 'BR', 'AO']
+
+/** Contribuinte e morada para a fatura (pode ser outra pessoa ou empresa). Sempre opcional. */
+export function DadosFatura({ v, aoMudar, copiar }: { v: Fiscal; aoMudar: (f: Fiscal) => void; copiar?: Partial<Fiscal> }) {
   const t = useTextosBooking()
+  const [aviso, setAviso] = useState('')
+  const [aVer, setAVer] = useState(false)
+  const mudar = (k: keyof Fiscal) => (e: { target: { value: string } }) => { setAviso(''); aoMudar({ ...v, [k]: e.target.value }) }
+  const campo = 'w-full px-3 py-2 text-sm border border-gray-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
+
+  const confirmar = async () => {
+    setAVer(true)
+    const r = await fetch(`/api/crm/vies?${new URLSearchParams({ pais: v.pais, nif: v.nif })}`).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    setAVer(false)
+    if (!r?.ok || !j) return setAviso(t.k_vies_erro)
+    setAviso(j.valido ? `${t.k_vies_ok} ${j.nome}` : t.k_vies_nao)
+    if (j.valido) aoMudar({ ...v, nome: v.nome || j.nome, morada: v.morada || j.morada, codigoPostal: v.codigoPostal || j.codigoPostal, cidade: v.cidade || j.cidade })
+  }
+
   return (
     <div className="space-y-2">
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" checked={quer} onChange={e => aoQuerer(e.target.checked)} className="h-4 w-4 accent-park-600" />
-        {t.w_faturar}
-      </label>
-      {quer && <input value={nif} onChange={e => aoNif(e.target.value)} inputMode="numeric" maxLength={15} placeholder={t.fat_nif} aria-label={t.fat_nif} className={caixa} />}
-      {quer && modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
+      {copiar && <button type="button" onClick={() => aoMudar({ ...v, ...copiar })} className="text-sm font-semibold text-park-700 hover:underline">{t.k_copiar}</button>}
+      <div className="flex gap-2">
+        <select value={v.pais} onChange={mudar('pais')} aria-label={t.k_pais} className={`${campo} !w-20`}>{PAISES.map(p => <option key={p}>{p}</option>)}</select>
+        <input value={v.nif} onChange={mudar('nif')} maxLength={20} placeholder="NIF" aria-label="NIF" className={campo} />
+        <button type="button" onClick={confirmar} disabled={v.nif.trim().length < 5 || aVer} className="shrink-0 px-3 text-sm rounded-lg border border-park-200 text-park-800 font-semibold hover:bg-park-50 disabled:opacity-40">{aVer ? '...' : t.k_vies}</button>
+      </div>
+      {aviso && <p role="status" className="text-xs text-gray-700 bg-gray-50 rounded-lg px-3 py-2">{aviso}</p>}
+      <input value={v.nome} onChange={mudar('nome')} maxLength={200} placeholder={t.empresaNome} aria-label={t.empresaNome} className={campo} />
+      <input value={v.morada} onChange={mudar('morada')} maxLength={300} placeholder={t.empresaMorada} aria-label={t.empresaMorada} className={campo} />
+      <div className="grid grid-cols-2 gap-2">
+        <input value={v.codigoPostal} onChange={mudar('codigoPostal')} maxLength={20} placeholder={t.empresaCP} aria-label={t.empresaCP} className={campo} />
+        <input value={v.cidade} onChange={mudar('cidade')} maxLength={80} placeholder={t.empresaCidade} aria-label={t.empresaCidade} className={campo} />
+      </div>
+      <input type="email" value={v.email} onChange={mudar('email')} maxLength={200} placeholder={t.empresaEmail} aria-label={t.empresaEmail} className={campo} />
+    </div>
+  )
+}
+
+/** Segunda confirmação. O foco começa no "Não", para um Enter sem querer não confirmar. */
+export function Confirmar({ texto, aoSim, aoNao }: { texto: string; aoSim: () => void; aoNao: () => void }) {
+  const t = useTextosBooking()
+  return (
+    <div role="alertdialog" aria-modal="true" aria-label={t.k_confirmar} onKeyDown={e => e.key === 'Escape' && aoNao()} className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+      <div className="w-full max-w-sm bg-white rounded-3xl shadow-xl p-6 text-center space-y-4">
+        <p className="text-xl font-bold text-gray-900">{t.k_confirmar}</p>
+        <p className="text-gray-700">{texto}</p>
+        <div className="grid grid-cols-2 gap-3">
+          <button autoFocus type="button" onClick={aoNao} className="py-3 rounded-2xl bg-park-600 text-white font-bold hover:bg-park-700 focus:ring-4 focus:ring-park-200">{t.nao}</button>
+          <button type="button" onClick={aoSim} className="py-3 rounded-2xl border-2 border-park-200 text-park-800 font-bold hover:bg-park-50">{t.k_sim}</button>
+        </div>
+      </div>
     </div>
   )
 }

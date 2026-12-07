@@ -1,22 +1,30 @@
 'use client'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, CalendarDaysIcon, UserIcon, SparklesIcon, BanknotesIcon } from '@heroicons/react/24/outline'
+import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, UserIcon, SparklesIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
-import { verHora, horasLivres, hhmm, type Ocupacao } from '@/lib/crm/campos'
-import { useCarrinho, EscolherProdutos, ResumoCarrinho, Metodos, OpcaoFatura, ATIVIDADES, BALCAO, caixa, postJSON } from '../Loja'
+import { feriado, fimDeSemana } from '@/lib/crm/feriados'
+import { verHora, horasLivres, type Ocupacao } from '@/lib/crm/campos'
+import Disponibilidade, { HORAS } from '@/app/components/Disponibilidade'
+import {
+  useCarrinho, usePagamento, EscolherProdutos, Cartoes, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, ATIVIDADES, BALCAO, caixa, postJSON, type Fiscal, type Produto,
+} from '../Loja'
 
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
+const CATEGORIA_POR_TIPO: Record<string, string> = { kids_party: 'party', adult_party: 'party', teambuilding: 'teambuilding', school: 'school', room_rental: 'room', experience: 'experience' }
+const FESTA = { semana: 'aniversarios-semana', fds: 'aniversarios-fim-de-semana' }
+const MENUS = ['menu-cake', 'menu-no-cake', 'menu-own']
+const PACKS = ['bebidas', 'bar-aberto']
+const CATERING = ['coffee-break', 'sandochas', 'sandochas-vegan', 'volante', 'volante-vegan']
+const MIN_FESTA = 10
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
-const HORAS = Array.from({ length: 41 }, (_, i) => hhmm(600 + i * 15)) // 10:00 .. 20:00
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const ICONES = [SparklesIcon, CalendarDaysIcon, UserIcon, BanknotesIcon]
-type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string }
+const ICONES = [SparklesIcon, UserIcon, BanknotesIcon]
+type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string; empresa?: Partial<Fiscal> }
 
 const agoraArredondado = () => {
   const d = new Date()
-  const m = Math.ceil(d.getMinutes() / 15) * 15
-  d.setMinutes(m, 0, 0)
+  d.setMinutes(Math.ceil(d.getMinutes() / 15) * 15, 0, 0)
   return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
 }
 
@@ -28,18 +36,21 @@ export default function Pagina() {
   )
 }
 
-// Nova reserva em 4 passos: atividade, dia e hora, cliente, pagamento
+// Nova reserva em 3 passos: atividade e hora (no mesmo ecrã), cliente, pagamento
 function NovaReserva() {
   const t = useTextosBooking()
   const router = useRouter()
   const params = useSearchParams()
   const carrinho = useCarrinho(2)
-  const { itens, pessoas, mudarPessoas, total, descontoCentimos, faturacao } = carrinho
+  const { produtos, itens, pessoas, mudarPessoas, total, trocar } = carrinho
   const [passo, setPasso] = useState(0)
+  const [categoria, setCategoria] = useState('experience')
   const [comExtras, setComExtras] = useState(false)
   const [nome, setNome] = useState('')
   const [telefone, setTelefone] = useState('')
   const [email, setEmail] = useState('')
+  const [fiscal, setFiscal] = useState<Fiscal>(FISCAL_VAZIO)
+  const [notas, setNotas] = useState('')
   const [aniversariante, setAniversariante] = useState('')
   const [idade, setIdade] = useState('')
   // Vindo do Calendário: já com o dia escolhido
@@ -48,14 +59,18 @@ function NovaReserva() {
   const [origem, setOrigem] = useState<string>('walk_in')
   const [sugestoes, setSugestoes] = useState<ClienteCRM[]>([])
   const [doDia, setDoDia] = useState<Ocupacao[] | null>(null)
-  const [metodo, setMetodo] = useState('')
+  const [sinal, setSinal] = useState('') // % que paga agora; vazio = tudo
   const [mensagem, setMensagem] = useState('')
-  const [querFatura, setQuerFatura] = useState(true)
-  const [nif, setNif] = useState('')
+  const [adulto, setAdulto] = useState(false)
+  const [aConfirmar, setAConfirmar] = useState(false)
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
-  // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia e a hora
+  const percentagem = Number(sinal.replace(',', '.'))
+  const agora = sinal && percentagem > 0 && percentagem < 100 ? Math.round((total * percentagem) / 100) : total
+  const pag = usePagamento(carrinho.faturacao, agora !== total)
+
+  // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia, a hora e a atividade
   const lead = params.get('lead') ?? ''
   useEffect(() => {
     if (!lead) return
@@ -65,9 +80,14 @@ function NovaReserva() {
       setNome([e.nome, e.apelido].filter(Boolean).join(' '))
       setEmail(e.email ?? '')
       setTelefone(e.telefone ?? '')
-      if (e.dataPretendida) setData(e.dataPretendida)
-      if (HORAS.includes(e.horaPretendida)) setHora(e.horaPretendida)
-      if (e.pessoas) mudarPessoas(e.pessoas)
+      setFiscal(f => ({ ...f, nome: e.empresa ?? '' }))
+      const dia = e.bloqueio?.data || e.dataPretendida
+      const h = e.bloqueio?.hora || e.horaPretendida
+      if (dia) setData(dia)
+      if (HORAS.includes(h)) setHora(h)
+      if (e.bloqueio?.pessoas || e.pessoas) mudarPessoas(e.bloqueio?.pessoas || e.pessoas)
+      if (CATEGORIA_POR_TIPO[e.tipoEvento]) setCategoria(CATEGORIA_POR_TIPO[e.tipoEvento])
+      setAdulto(e.tipoEvento === 'adult_party')
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead])
@@ -81,6 +101,20 @@ function NovaReserva() {
       .then(j => atual && setDoDia(j.dias[data] ?? []))
     return () => { atual = false }
   }, [data, lead])
+
+  // Festas: o preço certo (semana ou fim de semana e feriados) segue o dia escolhido
+  const codigoFesta = fimDeSemana(data) ? FESTA.fds : FESTA.semana
+  useEffect(() => {
+    const outro = itens.find(x => Object.values(FESTA).includes(x.produto.codigo ?? '') && x.produto.codigo !== codigoFesta)
+    const certo = produtos?.find(p => p.codigo === codigoFesta)
+    if (outro && certo) trocar(outro.produto._id, certo)
+  }, [codigoFesta, itens, produtos, trocar])
+  const visivel = useCallback((p: Produto) => p.categoria !== 'party' || !Object.values(FESTA).includes(p.codigo ?? '') || p.codigo === codigoFesta, [codigoFesta])
+  const comFesta = itens.some(x => x.produto.categoria === 'party')
+  useEffect(() => {
+    if (comFesta && pessoas < MIN_FESTA) mudarPessoas(MIN_FESTA)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [comFesta])
 
   // Procura no CRM enquanto se escreve o nome, email ou telemóvel
   const procura = [email, telefone, nome].map(s => s.trim()).find(s => s.length >= 3) ?? ''
@@ -98,234 +132,260 @@ function NovaReserva() {
     setNome([c.nome, c.apelido].filter(Boolean).join(' '))
     setEmail(c.email ?? '')
     setTelefone(c.telefone ?? '')
+    const e = c.empresa
+    if (e?.nif) setFiscal(f => ({ ...f, nome: e.nome ?? '', nif: e.nif ?? '', morada: e.morada ?? '', codigoPostal: e.codigoPostal ?? '', cidade: e.cidade ?? '', email: e.email ?? '' }))
     setSugestoes([])
   }
 
-  const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
-  const joga = tipo === 'experience' && itens.some(x => x.produto.categoria === 'experience')
-  const campos = joga && doDia ? verHora(doDia, hora, pessoas) : null
+  const tipoBase = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
+  const tipo = tipoBase === 'kids_party' && (adulto || Number(idade) >= 18) ? 'adult_party' : tipoBase
+  const soSala = itens.some(x => x.produto.categoria === 'room') && !itens.some(x => ['experience', 'party', 'teambuilding', 'school'].includes(x.produto.categoria))
+  const campos = !soSala && doDia ? verHora(doDia, hora, pessoas) : null
   const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00') : []
-  const clienteOk = nome.trim() && telefone.trim() && EMAIL.test(email.trim())
+  const emailMau = !!email.trim() && !EMAIL.test(email.trim())
+  const clienteOk = nome.trim() && telefone.trim() && email.trim() && !emailMau
   const horas = Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
-
-  const podeFaturar = !!faturacao?.pronta && !!metodo && total > 0
-  const faturar = podeFaturar && querFatura
+  const paga = !!pag.metodo && total > 0
 
   const criar = async () => {
+    setAConfirmar(false)
     setErro('')
-    if (!clienteOk) return setErro(email.trim() && !EMAIL.test(email.trim()) ? t.w_email_mau : t.w_falta_cliente)
     setACriar(true)
     try {
       const r = await postJSON('/api/crm/bookings', {
-        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, pessoas, descontoCentimos,
-        nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(),
-        ...(tipo === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
+        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, pessoas,
+        nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(), notas: notas.trim(),
+        tipoCliente: fiscal.nif.startsWith('5') ? 'B2B' : 'B2C', empresa: fiscal,
+        codigoPromocional: carrinho.codigo?.codigo ?? '',
+        ...(tipoBase === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
+        itens: carrinho.paraGravar,
+        ...(paga ? { pagamento: { valorCentimos: agora, metodo: pag.metodo, fatura: pag.numero, faturar: pag.saiJa, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error()
+      if (!r.ok) throw new Error(j.error === 'falta_fatura' ? t.k_falta_fatura : t.erro)
       if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
-      for (const x of itens) await postJSON(`/api/crm/bookings/${j._id}/linhas`, { produtoId: x.produto._id, quantidade: x.quantidade, hora })
-      if (metodo && total > 0) await postJSON(`/api/crm/bookings/${j._id}/pagamentos`, { valorCentimos: total, metodo, nota: '' })
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
-      if (faturar) {
+      if (paga && pag.podeFaturar && pag.querFatura) {
         // Se a fatura falhar a reserva já existe: o motivo aparece na página dela, onde se tenta outra vez
-        const f = await postJSON(`/api/crm/bookings/${j._id}/fatura`, { nif, nome: nome.trim() }).catch(() => null)
+        const f = await postJSON(`/api/crm/bookings/${j._id}/fatura`, { nif: fiscal.nif, nome: fiscal.nome.trim() || nome.trim() }).catch(() => null)
         if (!f?.ok) sessionStorage.setItem(`fatura-${j._id}`, (await f?.json().catch(() => null))?.error ?? t.erro)
       }
       router.push(`/bookings/${j._id}`)
-    } catch {
-      setErro(t.erro)
+    } catch (e: any) {
+      setErro(e?.message || t.erro)
       setACriar(false)
     }
   }
 
   // Cada passo só deixa avançar quando está completo
   const falta = (p: number) =>
-    p === 0 ? (itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? '' : t.n_escolha)
-    : p === 1 ? (data && hora ? '' : t.data_hora)
-    : p === 2 ? (clienteOk ? '' : email.trim() && !EMAIL.test(email.trim()) ? t.w_email_mau : t.w_falta_cliente)
-    : ''
+    p === 0
+      ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : comFesta && pessoas < MIN_FESTA ? t.k_min_festa : data && hora ? '' : t.data_hora
+      : p === 1 ? (clienteOk ? '' : emailMau ? t.w_email_mau : t.w_falta_cliente)
+      : paga ? pag.falta : ''
+  // Vai para o passo p se os anteriores estiverem completos (p = 3: acabar)
   const irPara = (p: number) => {
     for (let i = 0; i < p; i++) {
       const e = falta(i)
       if (e) { setPasso(i); setErro(e); return }
     }
     setErro('')
+    if (p === 3) return setAConfirmar(true)
     setPasso(p)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
+
   const hoje = hojeISO()
-  const amanha = somarDias(hoje, 1)
-  // Sem nenhum campo livre a essa hora (só interessa nas experiências VR)
-  const cheia = (h: string) => joga && !!doDia && verHora(doDia, h, pessoas).rondas === 0
-  const daHora = (hh: string) => HORAS.filter(x => x.startsWith(hh))
-  const estilo = (escolhida: boolean, ocupada: boolean) =>
-    escolhida ? 'bg-park-600 border-park-600 text-white' : ocupada ? 'bg-gray-100 border-gray-100 text-gray-400 line-through' : 'border-park-200 text-park-800 hover:border-park-500'
+  const porCodigo = (codigos: string[]) => codigos.flatMap(c => produtos?.filter(p => p.codigo === c) ?? [])
+  const bloco = (titulo: string, lista: Produto[]) => lista.length > 0 && (
+    <div>
+      <h3 className="font-bold text-gray-900 mb-2">{titulo}</h3>
+      <Cartoes carrinho={carrinho} lista={lista} />
+    </div>
+  )
+  // O que se oferece a seguir a cada atividade
+  const aSeguir = (c: string) => (
+    <div className="space-y-5">
+      {c === 'party' && (
+        <p className="text-sm text-gray-600">
+          {fimDeSemana(data) ? t.k_preco_fds : t.k_preco_semana}{feriado(data) ? ` · ${t.k_feriado.replace('{n}', feriado(data))}` : ''} · {t.k_min_festa}
+        </p>
+      )}
+      {c === 'party' && bloco(t.k_menus, porCodigo(MENUS))}
+      {c === 'teambuilding' && bloco(t.k_bebidas, porCodigo(PACKS))}
+      {c === 'teambuilding' && bloco(t.k_catering, porCodigo(CATERING))}
+      <div className="border-t border-gray-100 pt-4 space-y-4">
+        <button type="button" onClick={() => setComExtras(!comExtras)} aria-expanded={comExtras} className="flex items-center gap-2 font-semibold text-park-700 hover:text-park-900">
+          {comExtras ? <MinusIcon className="h-5 w-5" /> : <PlusIcon className="h-5 w-5" />}
+          {t.k_snacks}
+        </button>
+        {comExtras && <EscolherProdutos carrinho={carrinho} permitidas={BALCAO} />}
+      </div>
+    </div>
+  )
+  const cartao = 'bg-white rounded-3xl shadow-sm border border-gray-100 p-4 sm:p-6'
+  const redondo = 'h-11 w-11 rounded-full border-2 border-park-200 text-park-700 flex items-center justify-center hover:bg-park-50'
 
   return (
-    <div className="max-w-6xl mx-auto space-y-5">
-      <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">{t.nova}</h1>
-
-      <ol className="grid grid-cols-4 gap-2 sm:gap-3">
-        {t.n_passos.map((n, i) => {
-          const Icone = i < passo ? CheckIcon : ICONES[i]
-          return (
-            <li key={n}>
-              <button
-                onClick={() => irPara(i)}
-                aria-current={i === passo ? 'step' : undefined}
-                className={`w-full h-full flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 py-3 px-1 rounded-2xl font-semibold text-xs sm:text-base border-2 transition ${
-                  i === passo ? 'bg-park-600 border-park-600 text-white shadow-md' : i < passo ? 'bg-park-100 border-park-200 text-park-800' : 'bg-white border-gray-100 text-gray-500'
-                }`}
-              >
-                <Icone className="h-5 w-5 shrink-0" />
-                {n}
-              </button>
-            </li>
-          )
-        })}
-      </ol>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <section className="lg:col-span-2 bg-white rounded-3xl shadow-sm border border-gray-100 p-5 sm:p-7 space-y-6 self-start">
-          {passo === 0 && (
-            <>
-              <h2 className="text-xl font-bold text-gray-900">{t.w_o_que}</h2>
-              <EscolherProdutos carrinho={carrinho} permitidas={ATIVIDADES} />
-              <div className="border-t border-gray-100 pt-5 space-y-5">
-                <button onClick={() => setComExtras(!comExtras)} aria-expanded={comExtras} className="flex items-center gap-2 font-semibold text-park-700 hover:text-park-900">
-                  {comExtras ? <MinusIcon className="h-5 w-5" /> : <PlusIcon className="h-5 w-5" />}
-                  {t.n_extras}
+    <div className="space-y-4">
+      <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+        <h1 className="text-2xl font-bold text-gray-900 shrink-0">{t.nova}</h1>
+        <ol className="grid grid-cols-3 gap-2 flex-1 lg:max-w-3xl lg:ml-auto">
+          {t.n_passos.map((n, i) => {
+            const Icone = i < passo ? CheckIcon : ICONES[i]
+            return (
+              <li key={n}>
+                <button
+                  onClick={() => irPara(i)}
+                  aria-current={i === passo ? 'step' : undefined}
+                  className={`w-full h-full flex items-center justify-center gap-2 py-2.5 px-1 rounded-2xl font-semibold text-xs sm:text-base border-2 transition ${
+                    i === passo ? 'bg-park-600 border-park-600 text-white shadow-md' : i < passo ? 'bg-park-100 border-park-200 text-park-800' : 'bg-white border-gray-100 text-gray-500'
+                  }`}
+                >
+                  <Icone className="h-5 w-5 shrink-0" />
+                  {n}
                 </button>
-                {comExtras && <EscolherProdutos carrinho={carrinho} permitidas={BALCAO} />}
-              </div>
-            </>
-          )}
+              </li>
+            )
+          })}
+        </ol>
+      </div>
 
-          {passo === 1 && (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="text-xl font-bold text-gray-900">{t.n_quantas}</h2>
-                <div className="flex items-center gap-3">
-                  <button onClick={() => mudarPessoas(pessoas - 1)} aria-label="-1" className="h-12 w-12 rounded-full border-2 border-park-200 text-park-700 flex items-center justify-center hover:bg-park-50"><MinusIcon className="h-5 w-5" /></button>
-                  <input value={pessoas} onChange={e => mudarPessoas(Number(e.target.value) || 1)} inputMode="numeric" aria-label={t.n_quantas} className="w-16 text-center text-3xl font-bold focus:outline-none" />
-                  <button onClick={() => mudarPessoas(pessoas + 1)} aria-label="+1" className="h-12 w-12 rounded-full border-2 border-park-200 text-park-700 flex items-center justify-center hover:bg-park-50"><PlusIcon className="h-5 w-5" /></button>
+      <div className={`grid grid-cols-1 gap-4 items-start ${passo === 0 ? 'lg:grid-cols-[minmax(0,1fr)_24rem] 2xl:grid-cols-[minmax(0,1fr)_27rem_21rem]' : 'max-w-5xl mx-auto lg:grid-cols-[minmax(0,1fr)_22rem]'}`}>
+        {passo === 0 && (
+          <>
+            <section className={`${cartao} lg:row-span-2 2xl:row-span-1`}>
+              <EscolherProdutos carrinho={carrinho} permitidas={ATIVIDADES} inicial={categoria} so={visivel} depois={aSeguir} />
+            </section>
+            <section className={`${cartao} space-y-4`}>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="font-bold text-gray-900">{t.n_quantas}</h2>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => mudarPessoas(pessoas - 1)} aria-label="-1" className={redondo}><MinusIcon className="h-5 w-5" /></button>
+                  <input value={pessoas} onChange={e => mudarPessoas(Number(e.target.value) || 1)} inputMode="numeric" aria-label={t.n_quantas} className="w-14 text-center text-2xl font-bold focus:outline-none" />
+                  <button onClick={() => mudarPessoas(pessoas + 1)} aria-label="+1" className={redondo}><PlusIcon className="h-5 w-5" /></button>
                 </div>
               </div>
-              <h2 className="text-xl font-bold text-gray-900 border-t border-gray-100 pt-5">{t.n_quando}</h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {[[hoje, t.hoje], [amanha, t.n_amanha]].map(([d, n]) => (
-                  <button key={d} onClick={() => setData(d)} aria-pressed={data === d} className={`py-3 rounded-xl border-2 font-semibold ${data === d ? 'bg-park-600 border-park-600 text-white' : 'border-park-200 text-park-800 hover:border-park-500'}`}>
-                    {n}
+              {soSala ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <input type="date" value={data} min={hoje} onChange={e => e.target.value && setData(e.target.value)} aria-label={t.data} className={caixa} />
+                  <select value={hora} onChange={e => setHora(e.target.value)} aria-label={t.hora} className={caixa}>{HORAS.map(h => <option key={h}>{h}</option>)}</select>
+                </div>
+              ) : (
+                <>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[[hoje, t.hoje], [somarDias(hoje, 1), t.n_amanha]].map(([d, n]) => (
+                      <button key={d} onClick={() => setData(d)} aria-pressed={data === d} className={`py-2 rounded-xl border-2 font-semibold ${data === d ? 'bg-park-600 border-park-600 text-white' : 'border-park-200 text-park-800 hover:border-park-500'}`}>{n}</button>
+                    ))}
+                  </div>
+                  <Disponibilidade data={data} aoData={setData} hora={hora} aoHora={setHora} pessoas={pessoas} lead={lead} />
+                </>
+              )}
+              {campos && campos.rondas !== 1 && (
+                <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
+                  <p className="font-medium">{campos.rondas ? t.c_rondas.replace('{l}', String(campos.livres)).replace('{r}', String(campos.rondas)) : t.c_cheio.replace('{h}', hora)}</p>
+                  {livres.length > 0 && (
+                    <p className="mt-1 flex flex-wrap items-center gap-1">
+                      <span>{t.c_sugestoes}</span>
+                      {livres.map(h => <button key={h} onClick={() => setHora(h)} className="px-2 py-0.5 rounded-full bg-white border border-current/20 font-semibold hover:bg-gray-50">{h}</button>)}
+                    </p>
+                  )}
+                  {!campos.rondas && <p className="text-xs mt-1">{t.c_mesmo_assim}</p>}
+                </div>
+              )}
+            </section>
+          </>
+        )}
+
+        {passo === 1 && (
+          <section className={`${cartao} space-y-4`}>
+            <h2 className="text-xl font-bold text-gray-900">{t.n_cliente}</h2>
+            <input value={nome} onChange={e => setNome(e.target.value)} placeholder={`${t.w_nome_ph} *`} aria-label={t.w_nome_ph} maxLength={160} className={caixa} />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <input type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder={`${t.telefoneCliente} *`} aria-label={t.telefoneCliente} maxLength={30} className={caixa} />
+              <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email *" aria-label="Email" maxLength={200} className={caixa} />
+            </div>
+            {outros.length > 0 && (
+              <div className="rounded-xl border border-park-100 bg-park-50/60 p-2">
+                <p className="text-xs text-gray-500 mb-1">{t.w_existe}</p>
+                {outros.map(c => (
+                  <button key={c._id} onClick={() => escolherCliente(c)} className="block w-full text-left px-2 py-1.5 rounded-lg hover:bg-white text-sm">
+                    <span className="font-medium text-gray-900">{[c.nome, c.apelido].filter(Boolean).join(' ')}</span>
+                    <span className="text-gray-500 text-xs"> · {[c.telefone, c.email].filter(Boolean).join(' · ')}</span>
                   </button>
                 ))}
-                <input type="date" value={data} onChange={e => setData(e.target.value)} aria-label={t.data} className={`${caixa} col-span-2 sm:col-span-1`} />
               </div>
-              <div className="sm:columns-2 gap-x-8">
-                {Array.from(new Set(HORAS.map(h => h.slice(0, 2)))).map(hh => (
-                  <div key={hh} className="flex items-center gap-2 pb-2 break-inside-avoid">
-                    <span className={`w-10 shrink-0 text-lg font-bold ${hora.startsWith(hh) ? 'text-park-700' : 'text-gray-700'}`}>{hh}h</span>
-                    <div className="grid grid-cols-4 gap-1.5 flex-1">
-                      {daHora(hh).map(h => (
-                        <button key={h} onClick={() => setHora(h)} aria-label={h} aria-pressed={hora === h} className={`py-2 rounded-lg border-2 font-semibold ${estilo(hora === h, cheia(h))}`}>
-                          {h.slice(3)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                ))}
+            )}
+            {tipoBase === 'kids_party' && (
+              <div className="grid grid-cols-3 gap-4">
+                <input value={aniversariante} onChange={e => setAniversariante(e.target.value)} placeholder={t.aniversariante} aria-label={t.aniversariante} maxLength={100} className={`${caixa} col-span-2`} />
+                <input value={idade} onChange={e => setIdade(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={3} placeholder={t.idade} aria-label={t.idade} className={caixa} />
               </div>
-          {campos && (
-            <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas === 1 ? 'bg-green-50 text-green-800' : campos.rondas ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
-              <p className="font-medium">
-                {campos.rondas === 1
-                  ? t.c_ok.replace('{p}', String(pessoas)).replace('{c}', String(campos.precisa))
-                  : campos.rondas
-                    ? t.c_rondas.replace('{l}', String(campos.livres)).replace('{r}', String(campos.rondas))
-                    : t.c_cheio.replace('{h}', hora)}
-              </p>
-              {livres.length > 0 && (
-                <p className="mt-1 flex flex-wrap items-center gap-1">
-                  <span>{t.c_sugestoes}</span>
-                  {livres.map(h => (
-                    <button key={h} onClick={() => setHora(h)} className="px-2 py-0.5 rounded-full bg-white border border-current/20 font-semibold hover:bg-gray-50">{h}</button>
+            )}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {!lead && (
+                <select value={origem} onChange={e => setOrigem(e.target.value)} aria-label={t.w_origem} className={caixa}>
+                  {ORIGENS.map(o => <option key={o} value={o}>{t.w_origem} {t.origens[o]}</option>)}
+                </select>
+              )}
+              <input value={notas} onChange={e => setNotas(e.target.value)} maxLength={5000} placeholder={t.notas} aria-label={t.notas} className={caixa} />
+            </div>
+            <textarea value={mensagem} onChange={e => setMensagem(e.target.value)} rows={2} maxLength={2000} placeholder={t.w_mensagem_ph} aria-label={t.w_mensagem_ph} className={caixa} />
+            <details className="rounded-2xl border border-gray-200 p-4">
+              <summary className="font-semibold text-gray-800 cursor-pointer">{t.k_dados_fatura}</summary>
+              <div className="mt-3"><DadosFatura v={fiscal} aoMudar={setFiscal} copiar={{ nome: nome.trim(), email: email.trim() }} /></div>
+            </details>
+          </section>
+        )}
+
+        {passo === 2 && (
+          <section className={`${cartao} space-y-5`}>
+            <h2 className="text-xl font-bold text-gray-900">{t.n_pagamento}</h2>
+            <Pagamento p={pag} valor={agora} extras={[['', t.w_ainda_nao]]} />
+            {paga && (
+              <div className="space-y-2">
+                <p className="text-sm font-semibold text-gray-700">{t.k_quanto}</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  {['', '10', '20', '30', '50'].map(x => (
+                    <button key={x || 'tudo'} onClick={() => setSinal(x)} aria-pressed={sinal === x} className={`px-4 py-2 rounded-xl border-2 font-semibold ${sinal === x ? 'bg-park-600 text-white border-park-600' : 'border-park-200 text-park-800 hover:border-park-500'}`}>{x ? `${x}%` : t.k_tudo}</button>
                   ))}
-                </p>
-              )}
-              {!campos.rondas && <p className="text-xs mt-1">{t.c_mesmo_assim}</p>}
-            </div>
-          )}
-            </>
-          )}
-
-          {passo === 2 && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold text-gray-900">{t.n_cliente}</h2>
-              <input value={nome} onChange={e => setNome(e.target.value)} placeholder={`${t.w_nome_ph} *`} aria-label={t.w_nome_ph} maxLength={160} className={caixa} />
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder={`${t.telefoneCliente} *`} aria-label={t.telefoneCliente} maxLength={30} className={caixa} />
-                <input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="Email *" aria-label="Email" maxLength={200} className={caixa} />
-              </div>
-          {outros.length > 0 && (
-            <div className="rounded-xl border border-park-100 bg-park-50/60 p-2">
-              <p className="text-xs text-gray-500 mb-1">{t.w_existe}</p>
-              {outros.map(c => (
-                <button key={c._id} onClick={() => escolherCliente(c)} className="block w-full text-left px-2 py-1.5 rounded-lg hover:bg-white text-sm">
-                  <span className="font-medium text-gray-900">{[c.nome, c.apelido].filter(Boolean).join(' ')}</span>
-                  <span className="text-gray-500 text-xs"> · {[c.telefone, c.email].filter(Boolean).join(' · ')}</span>
-                </button>
-              ))}
-            </div>
-          )}
-              {tipo === 'kids_party' && (
-                <div className="grid grid-cols-3 gap-4">
-                  <input value={aniversariante} onChange={e => setAniversariante(e.target.value)} placeholder={t.aniversariante} aria-label={t.aniversariante} maxLength={100} className={`${caixa} col-span-2`} />
-                  <input value={idade} onChange={e => setIdade(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={3} placeholder={t.idade} aria-label={t.idade} className={caixa} />
+                  <label className="flex items-center gap-1 text-sm text-gray-600">
+                    <input value={sinal} onChange={e => setSinal(e.target.value.replace(/[^\d.,]/g, ''))} inputMode="decimal" maxLength={5} aria-label={`${t.k_sinal} %`} className="w-20 px-3 py-2 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />%
+                  </label>
+                  <span className="ml-auto text-xl font-bold text-gray-900">{euros(agora)}</span>
                 </div>
-              )}
-              <select value={origem} onChange={e => setOrigem(e.target.value)} aria-label={t.w_origem} className={caixa}>
-                {ORIGENS.map(o => <option key={o} value={o}>{t.w_origem} {t.origens[o]}</option>)}
-              </select>
-              <textarea value={mensagem} onChange={e => setMensagem(e.target.value)} rows={3} maxLength={2000} placeholder={t.w_mensagem_ph} aria-label={t.w_mensagem_ph} className={caixa} />
-            </div>
-          )}
+              </div>
+            )}
+          </section>
+        )}
 
-          {passo === 3 && (
-            <div className="space-y-5">
-              <h2 className="text-xl font-bold text-gray-900">{t.n_pagamento}</h2>
-              <Metodos valor={metodo} aoMudar={setMetodo} comAindaNao />
-              {podeFaturar && <OpcaoFatura modo={faturacao?.modo} quer={querFatura} aoQuerer={setQuerFatura} nif={nif} aoNif={setNif} />}
-            </div>
-          )}
-
-        </section>
-
-        <aside className="lg:sticky lg:top-4 self-start bg-white rounded-3xl shadow-md border border-gray-100 p-5 space-y-4">
+        <aside className="lg:sticky lg:top-4 bg-white rounded-3xl shadow-md border border-gray-100 p-5 space-y-4">
           <p className="font-bold text-gray-900">{t.w_carrinho}</p>
-          {passo > 0 && (
-            <ul className="text-sm text-gray-700 space-y-1 border-b border-gray-100 pb-3">
-              <li>{t.pessoas_n.replace('{n}', String(pessoas))}</li>
-              <li>{dataPT(data)} · {hora}</li>
-              {nome.trim() && <li className="font-medium">{nome}</li>}
-            </ul>
-          )}
+          <ul className="text-sm text-gray-700 space-y-0.5 border-b border-gray-100 pb-3">
+            <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}</b></li>
+            {nome.trim() && <li className="font-medium">{nome}</li>}
+          </ul>
           <ResumoCarrinho carrinho={carrinho} />
           {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
           <div className="flex gap-2">
             {passo > 0 && (
               <button onClick={() => { setErro(''); setPasso(passo - 1) }} aria-label={t.n_voltar} className="px-4 rounded-2xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50"><ArrowLeftIcon className="h-5 w-5" /></button>
             )}
-            <button
-              onClick={() => (passo < 3 ? irPara(passo + 1) : falta(0) || falta(1) || falta(2) ? irPara(3) : criar())}
-              disabled={aCriar}
-              className="flex-1 py-4 text-base font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700 disabled:opacity-40 shadow"
-            >
-              {passo < 3 ? t.n_continuar : aCriar ? t.w_a_criar : faturar ? t.w_criar_faturar : t.w_criar}
+            <button onClick={() => irPara(passo + 1)} disabled={aCriar} className="flex-1 py-4 text-base font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700 disabled:opacity-40 shadow">
+              {passo < 2 ? t.n_continuar : aCriar ? t.w_a_criar : t.w_criar}
             </button>
           </div>
         </aside>
       </div>
+
+      {aConfirmar && (
+        <Confirmar
+          texto={`${nome} · ${dataPT(data)} ${hora}. ${paga ? t.k_conf_pago.replace('{v}', euros(agora)).replace('{m}', t.metodos[pag.metodo]) : total > 0 ? t.k_conf_sem.replace('{v}', euros(total)) : ''}`}
+          aoNao={() => setAConfirmar(false)}
+          aoSim={criar}
+        />
+      )}
     </div>
   )
 }

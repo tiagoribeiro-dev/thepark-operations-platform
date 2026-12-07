@@ -7,7 +7,7 @@ export type ValoresBooking = {
   descricao: string; nomeCliente: string; emailCliente: string; telefoneCliente: string; tipoCliente: string
   codigoPromocional: string; descontoCentimos: number; notas: string; motivoCancelamento: string
   festa: { aniversariante: string; idade?: number; horaChegada: string; comida: string; dietas: string; extras: string }
-  empresa: { nome: string; email: string; morada: string; cidade: string; codigoPostal: string; nif: string; po: string }
+  empresa: { nome: string; email: string; morada: string; cidade: string; codigoPostal: string; nif: string; po: string; pais?: string }
 }
 
 export const bookingVazia = (): ValoresBooking => ({

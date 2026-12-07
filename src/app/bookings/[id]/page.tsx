@@ -3,13 +3,15 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {
-  ArrowLeftIcon, TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
+  TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
   CakeIcon, BriefcaseIcon, AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon,
   ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useLanguage } from '@/context/LanguageContext'
+import { Confirmar } from '../Loja'
 import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
+import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
 import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
@@ -18,8 +20,8 @@ const ICONE: Record<string, typeof CakeIcon> = {
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }
 
-type LinhaB = { _id: string; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; hora?: string }
-type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; utilizador?: { nome?: string } }
+type LinhaB = { _id: string; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number; hora?: string; utilizador?: { nome?: string } }
+type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; fatura?: string; utilizador?: { nome?: string } }
 type Mensagem = { _id: string; texto: string; tipo: 'equipa' | 'cliente' | 'sistema'; importante: boolean; data: string; utilizador?: { id?: string; nome?: string } }
 type Encomenda = {
   id?: number; numero?: string; estado?: string; metodoPagamento?: string; totalCentimos?: number
@@ -33,7 +35,7 @@ type Booking = ValoresBooking & {
 }
 type Fatura = { estado: string; modo: string; numero?: string; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
-type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number }
+type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
 type Produto = { _id: string; nome: string; precoCentimos: number; porPessoa: boolean }
 
@@ -114,9 +116,7 @@ export default function PaginaBooking() {
         <div className={`h-2 ${cor.faixa}`} />
         <div className="p-5 sm:p-6">
           <div className="flex flex-wrap items-start gap-4">
-            <Link href={`/bookings/calendar?dia=${b.data}`} className="p-2 -ml-2 rounded-full text-gray-400 hover:text-park-700 hover:bg-park-50" title={t.nav_diario}>
-              <ArrowLeftIcon className="h-5 w-5" />
-            </Link>
+            <Voltar className="p-2 -ml-2 rounded-full text-gray-400 hover:text-park-700 hover:bg-park-50" />
             <span className={`h-14 w-14 rounded-2xl flex items-center justify-center shrink-0 ${cor.fundo} ${cor.texto}`}>
               <Icone className="h-7 w-7" />
             </span>
@@ -204,7 +204,7 @@ export default function PaginaBooking() {
               </Secao>
             )}
 
-            {(b.tipoCliente === 'B2B' || b.empresa?.nome) && (
+            {(b.tipoCliente === 'B2B' || b.empresa?.nome || b.empresa?.nif) && (
               <Secao titulo={t.sec_empresa}>
                 <Grelha>
                   <Item rotulo={t.empresaNome} valor={b.empresa?.nome} />
@@ -224,7 +224,7 @@ export default function PaginaBooking() {
                 <Linha rotulo={t.subtotal} valor={euros(tot.subtotal)} />
                 {tot.desconto > 0 && <Linha rotulo={t.desconto} valor={`− ${euros(tot.desconto)}`} />}
                 <Linha rotulo={t.liquido} valor={euros(tot.liquido)} />
-                <Linha rotulo={t.iva} valor={euros(tot.iva)} />
+                {tot.porTaxa.map(x => <Linha key={x.taxa} rotulo={t.k_iva.replace('{t}', String(x.taxa))} valor={euros(x.iva)} />)}
                 <Linha rotulo={t.bruto} valor={euros(tot.bruto)} forte />
                 <Linha rotulo={t.pago} valor={euros(tot.pago)} />
                 <Linha rotulo={t.emFalta} valor={euros(tot.emFalta)} forte vermelho={tot.emFalta > 0} />
@@ -401,11 +401,14 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
           <tbody className="divide-y divide-gray-100">
             {b.linhas.map(l => (
               <tr key={l._id}>
-                <td className="py-1.5 text-gray-900">{l.nome} <span className="text-xs text-gray-400">({l.taxaIva}%)</span></td>
+                <td className="py-1.5 text-gray-900">{l.nome} <span className="text-xs text-gray-400">({l.taxaIva}%){l.utilizador?.nome ? ` · ${l.utilizador.nome}` : ''}</span></td>
                 <td className="py-1.5 text-gray-600">{l.hora}</td>
                 <td className="py-1.5 text-right">{l.quantidade}</td>
                 <td className="py-1.5 text-right">{euros(l.precoCentimos)}</td>
-                <td className="py-1.5 text-right font-medium">{euros(l.quantidade * l.precoCentimos)}</td>
+                <td className="py-1.5 text-right font-medium">
+                  {euros(l.quantidade * l.precoCentimos - (l.descontoCentimos ?? 0))}
+                  {!!l.descontoCentimos && <span className="block text-xs font-normal text-red-600">−{euros(l.descontoCentimos)}</span>}
+                </td>
                 <td className="py-1.5 text-right">
                   <button onClick={() => tirar(l._id)} className="text-xs text-gray-400 hover:text-red-600">{t.tirar}</button>
                 </td>
@@ -440,20 +443,30 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
   const [valor, setValor] = useState('')
   const [metodo, setMetodo] = useState('card')
   const [nota, setNota] = useState('')
+  const [fatura, setFatura] = useState('')
+  const [aConfirmar, setAConfirmar] = useState(false)
   const [reembolso, setReembolso] = useState(false)
   const [erro, setErro] = useState('')
 
+  const c = paraCentimos(valor)
+  // Para ficar pago é preciso o nº da fatura (os do site e os vouchers já a têm)
+  const precisaFatura = !reembolso && !['stripe', 'voucher'].includes(metodo)
+  const pedir = () => {
+    const falta = !Number.isFinite(c) || c <= 0 ? t.erro : precisaFatura && !fatura.trim() ? t.k_falta_fatura : ''
+    setErro(falta)
+    if (!falta) setAConfirmar(true)
+  }
+
   const registar = async () => {
-    const c = paraCentimos(valor)
-    if (!Number.isFinite(c) || c <= 0) return setErro(t.erro)
-    setErro('')
+    setAConfirmar(false)
     const r = await fetch(`/api/crm/bookings/${id}/pagamentos`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ valorCentimos: reembolso ? -c : c, metodo, nota }),
+      body: JSON.stringify({ valorCentimos: reembolso ? -c : c, metodo, nota, fatura }),
     })
     if (!r.ok) return setErro(t.erro)
     setValor('')
     setNota('')
+    setFatura('')
     setReembolso(false)
     await aoMudar()
   }
@@ -479,7 +492,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
               <span className={`font-medium w-24 text-right ${p.valorCentimos < 0 ? 'text-red-700' : 'text-gray-900'}`}>{euros(p.valorCentimos)}</span>
               <span className="text-gray-700">{t.metodos[p.metodo] ?? p.metodo}</span>
               <span className="text-xs text-gray-500 mr-auto">
-                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{p.nota ? ` · ${p.nota}` : ''}
+                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{p.fatura ? ` · ${t.fatura} ${p.fatura}` : ''}{p.nota ? ` · ${p.nota}` : ''}
               </span>
               <button onClick={() => anular(p._id)} className="text-xs text-gray-400 hover:text-red-600">{t.anular}</button>
             </li>
@@ -491,13 +504,15 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         <select value={metodo} onChange={e => setMetodo(e.target.value)} className={`${caixa}`} title={t.metodo}>
           {Object.entries(t.metodos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
+        {precisaFatura && <input value={fatura} onChange={e => setFatura(e.target.value)} maxLength={60} placeholder={`${t.k_fat_numero} *`} aria-label={t.k_fat_numero} className={`${caixa} w-40`} />}
         <input value={nota} onChange={e => setNota(e.target.value)} maxLength={300} placeholder={t.nota} className={`${caixa} flex-1 min-w-[120px]`} />
-        <button onClick={registar} disabled={!valor} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.registar}</button>
+        <button onClick={pedir} disabled={!valor} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.registar}</button>
       </div>
       <label className="mt-2 flex items-center gap-2 text-xs text-gray-600">
         <input type="checkbox" checked={reembolso} onChange={e => setReembolso(e.target.checked)} className="h-4 w-4 accent-park-600" />
         {t.reembolso}
       </label>
+      {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${euros(c)} (${t.metodos[metodo]})`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )

@@ -7,8 +7,8 @@ import { CAMPOS, camposOcupados, hhmm, verHora } from '@/lib/crm/campos'
 type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean }
 
 const TXT = {
-  pt: { livres: '{n} campos livres', livre1: '1 campo livre', cheio: 'Cheio', cabe: 'Cabe o grupo todo', partes: 'Só cabe por partes', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', ocupam: 'Já marcado neste dia', pessoas: '{n} pessoas' },
-  en: { livres: '{n} arenas free', livre1: '1 arena free', cheio: 'Full', cabe: 'Whole group fits', partes: 'Fits in turns', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', ocupam: 'Already booked that day', pessoas: '{n} people' },
+  pt: { livres: '{n} campos livres', livre1: '1 campo livre', cheio: 'Cheio', passou: 'Já passou', cabe: 'Cabe o grupo todo', partes: 'Só cabe por partes', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', ocupam: 'Já marcado neste dia', pessoas: '{n} pessoas' },
+  en: { livres: '{n} arenas free', livre1: '1 arena free', cheio: 'Full', passou: 'Past', cabe: 'Whole group fits', partes: 'Fits in turns', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', ocupam: 'Already booked that day', pessoas: '{n} people' },
 }
 
 // Horário de marcação: 10:00 às 20:00, de 15 em 15 minutos
@@ -106,7 +106,7 @@ export default function Disponibilidade({ data, aoData, hora = '', aoHora, pesso
                     })}
                   </div>
                   <span className={`w-24 shrink-0 text-right text-xs ${livres === 0 ? 'text-gray-400' : livres === CAMPOS ? 'text-park-700' : 'text-amber-700'}`}>
-                    {livres === 0 ? t.cheio : livres === 1 ? t.livre1 : t.livres.replace('{n}', String(livres))}
+                    {horas.every(h => passou(data, h)) ? t.passou : livres === 0 ? t.cheio : livres === 1 ? t.livre1 : t.livres.replace('{n}', String(livres))}
                   </span>
                 </div>
               )
