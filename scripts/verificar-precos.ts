@@ -2,7 +2,7 @@
 import assert from 'node:assert'
 import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, outroMes, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
@@ -41,10 +41,16 @@ const reserva = {
   linhas: [{ quantidade: 10, precoCentimos: 2460, taxaIva: 23, nome: 'Festa' }, { quantidade: 2, precoCentimos: 1230, taxaIva: 23, nome: 'Fino', produto: 'fino', utilizador: { id: 'b' } }],
   pagamentos: [{ valorCentimos: 13530, data: '2026-12-05T10:00:00Z' }, { valorCentimos: 13530, data: '2027-01-05T10:00:00Z' }],
 }
-const vendas = (eu: string, mes: string) => vendasPagas(eu, [reserva], mes, p => p === 'fino').map(x => [x.tipo, x.base])
+const pagas = vendasPagas([reserva], p => p === 'fino')
+const vendas = (eu: string, mes: string) => pagas.filter(x => x.pessoa === eu && x.mes === mes).map(x => [x.tipo, x.base])
 assert.deepStrictEqual(vendas('a', '2026-12'), [['kids_party', 10000]])
 assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
 assert.deepStrictEqual(vendas('b', '2026-11'), [])
+// As percentagens só valem no mês em que foram postas
+const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': [{ de: 0, percentagem: 5 }] })
+assert.deepStrictEqual([ano2026.length, ano2026[11]], [12, { mes: '2026-12', base: 10000, percentagem: 5, valor: 500 }])
+assert.equal(anoDeComissoes('2027', pagas.filter(x => x.pessoa === 'a'), { '2026-12': ec })[0].valor, 0)
+assert.deepStrictEqual([outroMes('2026-12', 1), outroMes('2027-01', -1)], ['2027-01', '2026-12'])
 
 // Pagar com vários métodos: o que não se escreve é o resto
 assert.deepStrictEqual(repartirPagamento([null], 5000), [5000])

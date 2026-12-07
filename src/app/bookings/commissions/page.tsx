@@ -3,67 +3,96 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
-import { BanknotesIcon, ChevronDownIcon, ReceiptPercentIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
-import { useTextosBooking, euros, hojeISO, paraCentimos } from '../textos'
+import { useLanguage } from '@/context/LanguageContext'
+import { outroMes } from '@/lib/crm/comissoes'
+import { BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ReceiptPercentIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
+import { useTextosBooking, euros, hojeISO } from '../textos'
 import { ICONE } from '../Diario'
 import Caixa from '../Caixa'
+import Equipa from './Equipa'
 
-type Escalao = { de: string; percentagem: string }
-type Pessoa = { id: string; name: string }
 type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number }
-type Minha = { base: number; valor: number; percentagem: number; itens: Venda[] }
+type Mes = { mes: string; base: number; valor: number; percentagem: number }
+type Minha = Mes & { itens: Venda[]; ano: Mes[] }
 
 const TIPOS = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other', 'bar']
+const perc = (n: number) => `${String(n).replace('.', ',')}%`
 
-// Cada um vê a percentagem e o que já ganhou este mês (nunca o dos outros); o admin define as percentagens de todos.
+// Cada um vê o que ganhou no mês e no ano (nunca o dos outros); o admin vê a equipa toda e põe as percentagens de cada mês.
 export default function Comissoes() {
   const t = useTextosBooking()
+  const local = useLanguage().language === 'en' ? 'en-GB' : 'pt-PT'
   const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
-  const [mes, setMes] = useState(() => hojeISO().slice(0, 7))
-  const [minha, setMinha] = useState<Minha | null>(null)
-  const [equipa, setEquipa] = useState<Pessoa[]>([])
-  const [valores, setValores] = useState<Record<string, { de: number; percentagem: number }[]> | null>(null)
+  const atual = hojeISO().slice(0, 7)
+  const [mes, setMes] = useState(atual)
+  const [lida, setLida] = useState<Minha | null>(null)
+  const [versao, setVersao] = useState(0) // muda quando se grava uma percentagem
+  const minha = lida?.mes === mes ? lida : null
 
   useEffect(() => {
-    let atual = true
-    setMinha(null)
-    fetch(`/api/crm/comissao?mes=${mes}`).then(r => (r.ok ? r.json() : null)).then(j => atual && setMinha(j)).catch(() => {})
-    return () => { atual = false }
-  }, [mes])
-  useEffect(() => {
-    if (!admin) return
-    fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa)
-    fetch('/api/crm/comissao?todas=1').then(r => (r.ok ? r.json() : {})).then(setValores)
-  }, [admin])
+    let vale = true
+    fetch(`/api/crm/comissao?mes=${mes}`).then(r => (r.ok ? r.json() : null)).then(j => vale && setLida(j)).catch(() => {})
+    return () => { vale = false }
+  }, [mes, versao])
+
+  const ano = mes.slice(0, 4)
+  const nomeMes = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString(local, { month: 'long' })
+  const seta = 'p-2 rounded-full hover:bg-park-50 text-park-700 disabled:opacity-30'
 
   return (
     <div className="max-w-5xl mx-auto space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">{t.k_comissoes}</h1>
-        <input type="month" value={mes} max={hojeISO().slice(0, 7)} onChange={e => e.target.value && setMes(e.target.value)} aria-label={t.k_mes} className="px-3 py-1.5 border border-gray-200 rounded-full bg-white focus:outline-none focus:ring-2 focus:ring-park-500" />
-      </div>
-      {!minha ? <p className="py-10 text-center text-gray-400">{t.a_carregar}</p> : <>
-        <div className="grid sm:grid-cols-3 gap-3 sm:gap-4">
-          <Caixa nome={t.k_percentagem} valor={`${String(minha.percentagem).replace('.', ',')}%`} icone={ReceiptPercentIcon} />
-          <Caixa nome={t.k_comissao} valor={euros(minha.valor)} icone={BanknotesIcon} />
-          <Caixa nome={t.k_comissao_base} valor={euros(minha.base)} icone={ShoppingBagIcon} />
+        <div className="flex items-center bg-white border border-gray-200 rounded-full p-1">
+          <button onClick={() => setMes(outroMes(mes, -1))} aria-label={t.k_mes_antes} className={seta}><ChevronLeftIcon className="h-5 w-5" /></button>
+          <b aria-live="polite" className="w-44 text-center text-gray-900 capitalize">{nomeMes(mes)} {ano}</b>
+          {/* O admin pode deixar já prontas as percentagens do mês que vem */}
+          <button onClick={() => setMes(outroMes(mes, 1))} disabled={mes >= (admin ? outroMes(atual, 1) : atual)} aria-label={t.k_mes_depois} className={seta}><ChevronRightIcon className="h-5 w-5" /></button>
         </div>
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 divide-y divide-gray-100">
-          {TIPOS.map(tipo => ({ tipo, vendas: minha.itens.filter(x => x.tipo === tipo) }))
-            .filter(g => g.tipo !== 'other' || g.vendas.length > 0)
-            .map(g => <Tipo key={`${mes}-${g.tipo}`} {...g} percentagem={minha.percentagem} />)}
+      </div>
+
+      {admin && <Equipa key={mes} mes={mes} nomeMes={nomeMes} aoMudar={() => setVersao(v => v + 1)} />}
+
+      {admin && <h2 className="pt-4 text-xl font-bold text-gray-900">{t.k_com_minhas}</h2>}
+      {!minha ? <p className="py-10 text-center text-gray-400">{t.a_carregar}</p> : <>
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Caixa nome={t.k_com_perc_de.replace('{m}', nomeMes(mes))} valor={perc(minha.percentagem)} icone={ReceiptPercentIcon} />
+          <Caixa nome={t.k_com_vendi_em.replace('{m}', nomeMes(mes))} valor={euros(minha.base)} icone={ShoppingBagIcon} />
+          <Caixa nome={t.k_com_ganhei_em.replace('{m}', nomeMes(mes))} valor={euros(minha.valor)} icone={BanknotesIcon} />
+          <Caixa nome={t.k_com_ganhei_ano.replace('{a}', ano)} valor={euros(minha.ano.reduce((s, m) => s + m.valor, 0))} icone={CalendarDaysIcon} />
+        </div>
+        <div className="grid lg:grid-cols-5 gap-4 items-start">
+          <section className="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100">
+            <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_vendas_de.replace('{m}', nomeMes(mes))}</h2>
+            <div className="divide-y divide-gray-100">
+              {TIPOS.map(tipo => ({ tipo, vendas: minha.itens.filter(x => x.tipo === tipo) }))
+                .filter(g => g.tipo !== 'other' || g.vendas.length > 0)
+                .map(g => <Tipo key={`${mes}-${g.tipo}`} {...g} percentagem={minha.percentagem} />)}
+            </div>
+          </section>
+          <section className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+            <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_meses.replace('{a}', ano)}</h2>
+            <table className="w-full text-sm">
+              <thead className="text-xs text-gray-500">
+                <tr><th className="px-4 py-2 text-left font-medium">{t.k_mes}</th><th className="px-2 py-2 text-right font-medium">{t.k_com_vendi}</th><th className="px-2 py-2 text-right font-medium">%</th><th className="px-4 py-2 text-right font-medium">{t.k_com_ganhei}</th></tr>
+              </thead>
+              <tbody className="divide-y divide-gray-100 tabular-nums">
+                {minha.ano.filter(m => m.mes <= atual).map(m => (
+                  <tr key={m.mes} className={m.mes === mes ? 'bg-park-50' : ''}>
+                    <td className="px-4 py-1.5"><button onClick={() => setMes(m.mes)} className="capitalize text-park-700 font-medium hover:underline">{nomeMes(m.mes)}</button></td>
+                    <td className="px-2 py-1.5 text-right text-gray-600">{euros(m.base)}</td>
+                    <td className="px-2 py-1.5 text-right text-gray-600">{m.percentagem ? perc(m.percentagem) : '—'}</td>
+                    <td className="px-4 py-1.5 text-right font-semibold text-gray-900">{euros(m.valor)}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="border-t-2 border-gray-200 font-bold text-gray-900 tabular-nums">
+                <tr><td className="px-4 py-2">{t.k_com_total}</td><td className="px-2 py-2 text-right">{euros(minha.ano.reduce((s, m) => s + m.base, 0))}</td><td /><td className="px-4 py-2 text-right text-park-700">{euros(minha.ano.reduce((s, m) => s + m.valor, 0))}</td></tr>
+              </tfoot>
+            </table>
+          </section>
         </div>
       </>}
-      {admin && <details className="group bg-white rounded-2xl shadow-sm border border-gray-100">
-      <summary className="flex items-center gap-2 p-4 font-semibold text-gray-900 cursor-pointer list-none">
-        <ReceiptPercentIcon className="h-5 w-5 text-park-600" /><span className="mr-auto">{t.k_percentagens}</span>
-        <ChevronDownIcon className="h-5 w-5 text-gray-400 group-open:rotate-180" />
-      </summary>
-      <p className="px-4 pb-3 text-sm text-gray-500">{t.k_comissoes_desc}</p>
-      <div className="border-t border-gray-100 divide-y divide-gray-100">
-        {!valores ? <p className="p-6 text-center text-gray-400">{t.a_carregar}</p> : equipa.map(p => <LinhaPessoa key={p.id} pessoa={p} inicial={valores[p.id] ?? []} />)}
-      </div>
-      </details>}
     </div>
   )
 }
@@ -112,42 +141,5 @@ function Tipo({ tipo, vendas, percentagem }: { tipo: string; vendas: Venda[]; pe
         ))}
       </ul>
     </details>
-  )
-}
-
-function LinhaPessoa({ pessoa, inicial }: { pessoa: Pessoa; inicial: { de: number; percentagem: number }[] }) {
-  const t = useTextosBooking()
-  const [lista, setLista] = useState<Escalao[]>(() => inicial.map(e => ({ de: String(e.de / 100).replace('.', ','), percentagem: String(e.percentagem).replace('.', ',') })))
-  const [estado, setEstado] = useState<'' | 'mudou' | 'ok' | 'erro'>('')
-  const mudar = (l: Escalao[]) => { setLista(l); setEstado('mudou') }
-  const guardar = async () => {
-    const escaloes = lista.map(e => ({ de: paraCentimos(e.de || '0'), percentagem: Number(e.percentagem.replace(',', '.')) }))
-    const r = await fetch('/api/crm/comissao', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: pessoa.id, escaloes }) }).catch(() => null)
-    setEstado(r?.ok ? 'ok' : 'erro')
-  }
-  const campo = 'w-24 px-2 py-1 text-sm text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
-  return (
-    <div className="p-4 flex flex-wrap gap-x-6 gap-y-2 items-start">
-      <p className="w-40 font-semibold text-gray-900 pt-1">{pessoa.name}</p>
-      <div className="flex-1 min-w-[18rem] space-y-2 text-sm text-gray-600">
-        {lista.map((e, i) => {
-          const por = (n: Partial<Escalao>) => mudar(lista.map((x, j) => (j === i ? { ...x, ...n } : x)))
-          const so = (v: string) => v.replace(/[^\d.,]/g, '')
-          return (
-            <div key={i} className="flex items-center gap-2">
-              {t.k_a_partir}
-              <input value={e.de} onChange={ev => por({ de: so(ev.target.value) })} inputMode="decimal" placeholder="0" aria-label={t.k_a_partir} className={campo} /> €
-              <input value={e.percentagem} onChange={ev => por({ percentagem: so(ev.target.value) })} inputMode="decimal" aria-label="%" className={campo} /> %
-              <button onClick={() => mudar(lista.filter((_, j) => j !== i))} className="text-xs text-gray-400 hover:text-red-600">{t.tirar}</button>
-            </div>
-          )
-        })}
-        <button onClick={() => mudar([...lista, { de: lista.length ? '' : '0', percentagem: '' }])} className="text-park-700 font-medium hover:underline">+ {t.k_mais_comissao}</button>
-      </div>
-      <div className="w-28 text-right">
-        {estado === 'mudou' || estado === 'erro' ? <button onClick={guardar} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-lg hover:bg-park-700">{t.guardar}</button> : null}
-        <p role="status" className={`text-xs mt-1 ${estado === 'erro' ? 'text-red-700' : 'text-park-700'}`}>{estado === 'ok' ? t.k_guardado : estado === 'erro' ? t.erro : ''}</p>
-      </div>
-    </div>
   )
 }
