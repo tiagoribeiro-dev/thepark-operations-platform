@@ -36,7 +36,7 @@ export async function POST() {
   const i = await proximoTalao()
   if (!i) return NextResponse.json({})
   try {
-    return NextResponse.json({ numero: i.numero, html: await talao(i.doc, i.modo) })
+    return NextResponse.json({ numero: i.numero, html: i.html ?? (await talao(i.doc, i.modo)) })
   } catch (e) {
     console.error('Erro ao ir buscar o talão:', e)
     await devolverAFila(i._id)

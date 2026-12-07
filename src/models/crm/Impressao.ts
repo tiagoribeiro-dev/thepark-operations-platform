@@ -5,6 +5,7 @@ const ImpressaoSchema = new Schema(
   {
     doc: { type: Number, required: true }, // id da fatura no Cloudware
     numero: String,
+    html: String, // o talão, se já veio com a fatura (poupa uma ida ao Cloudware)
     modo: { type: String, required: true },
     impressa: { type: Boolean, default: false },
     criadaEm: { type: Date, default: Date.now, expires: 24 * 60 * 60 },

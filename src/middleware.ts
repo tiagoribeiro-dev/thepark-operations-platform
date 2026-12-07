@@ -17,7 +17,7 @@ export async function middleware(req: NextRequest) {
   // /api/integracoes: chamadas do site WordPress, protegidas por chave secreta (não por sessão)
   const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin') ||
     pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/') ||
-    pathname === '/api/entrar' || pathname === '/impressora' || pathname === '/api/impressora'
+    pathname === '/api/entrar' || pathname === '/impressora'
 
   // --- REGRAS ---
 
@@ -54,7 +54,8 @@ export async function middleware(req: NextRequest) {
 // Configuração
 export const config = { 
   matcher: [
+    // api/impressora é pedida de 5 em 5 segundos e tem a sua própria chave
     // Imagens da pasta public (ex. o logótipo no ecrã de login) não precisam de sessão
-    '/((?!api/auth|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)',
+    '/((?!api/auth|api/impressora|_next/static|_next/image|favicon.ico|.*\\.(?:png|jpg|jpeg|gif|svg|webp|ico)$).*)',
   ] 
 }
