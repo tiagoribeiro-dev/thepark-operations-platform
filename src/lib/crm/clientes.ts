@@ -14,12 +14,26 @@ export type DadosCliente = {
   email?: string
   telefone: string
   dataNascimento: string
+  nif: string
+  morada: string
+  codigoPostal: string
   cidade: string
+  funcao: string
   idioma: string
   aceitaMarketing: boolean
   notas: string
-  empresa?: { nome: string; nif: string; email: string; morada: string; cidade: string; codigoPostal: string }
+  empresa?: DadosEmpresa
 }
+export type DadosEmpresa = { nome: string; nif: string; email: string; morada: string; cidade: string; codigoPostal: string }
+
+export const lerEmpresa = (e: any): DadosEmpresa => ({
+  nome: txt(e?.nome, 200),
+  nif: txt(e?.nif, 30),
+  email: txt(e?.email, 200).toLowerCase(),
+  morada: txt(e?.morada, 300),
+  cidade: txt(e?.cidade, 80),
+  codigoPostal: txt(e?.codigoPostal, 20),
+})
 
 /** Devolve { dados } ou { erro } (código curto para o browser traduzir). */
 export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined } | { erro: string; dados?: undefined } {
@@ -31,7 +45,11 @@ export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined 
     apelido: txt(b.apelido, 80),
     telefone: txt(b.telefone, 30),
     dataNascimento: DATA.test(b.dataNascimento) ? b.dataNascimento : '',
+    nif: txt(b.nif, 30),
+    morada: txt(b.morada, 300),
+    codigoPostal: txt(b.codigoPostal, 20),
     cidade: txt(b.cidade, 80),
+    funcao: txt(b.funcao, 100),
     idioma: IDIOMAS.includes(b.idioma) ? b.idioma : 'pt',
     aceitaMarketing: b.aceitaMarketing === true,
     notas: txt(b.notas, 5000),
@@ -41,17 +59,8 @@ export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined 
     dados.email = email
   }
   if (!dados.nome || (!dados.email && !dados.telefone)) return { erro: 'obrigatorio' }
-  if (dados.tipo === 'B2B') {
-    const e = b.empresa ?? {}
-    dados.empresa = {
-      nome: txt(e.nome, 200),
-      nif: txt(e.nif, 30),
-      email: txt(e.email, 200).toLowerCase(),
-      morada: txt(e.morada, 300),
-      cidade: txt(e.cidade, 80),
-      codigoPostal: txt(e.codigoPostal, 20),
-    }
-  }
+  const empresa = lerEmpresa(b.empresa)
+  if (empresa.nome) dados.empresa = empresa
   return { dados }
 }
 

@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import Enquiry, { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY } from '@/models/crm/Enquiry'
+import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
@@ -46,7 +47,8 @@ export async function GET(req: Request) {
         .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : { createdAt: -1 })
         .skip((pagina - 1) * POR_PAGINA)
         .limit(POR_PAGINA)
-        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio')
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente')
+        .populate('cliente', 'empresaId')
         .lean(),
       Enquiry.countDocuments(filtro),
     ])

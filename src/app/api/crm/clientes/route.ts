@@ -3,6 +3,7 @@ import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { validarCliente, escaparRegex } from '@/lib/crm/clientes'
+import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -37,7 +38,7 @@ export async function GET(req: Request) {
         .sort({ createdAt: -1 })
         .skip((pagina - 1) * POR_PAGINA)
         .limit(POR_PAGINA)
-        .select('tipo nome apelido email telefone cidade origem empresa.nome createdAt')
+        .select('tipo nome apelido email telefone nif morada codigoPostal cidade funcao origem empresa empresaId createdAt')
         .lean(),
       Cliente.countDocuments(filtro),
     ])
@@ -48,19 +49,24 @@ export async function GET(req: Request) {
   }
 }
 
-// POST /api/crm/clientes -> novo cliente
+// POST /api/crm/clientes -> novo cliente; com { lead } fica logo ligado a essa lead
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
 
-  const v = validarCliente(await req.json().catch(() => null))
+  const corpo = await req.json().catch(() => null)
+  const v = validarCliente(corpo)
   if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
   if (!v.dados.apelido) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
 
   try {
     await ligarBD()
-    const cliente = await Cliente.create({ ...v.dados, origem: 'manual', criadoPor: quem(sessao) })
-    await registarHistorico('cliente', String(cliente._id), 'criado', quem(sessao))
+    if (v.dados.email && (await Cliente.exists({ email: v.dados.email }))) return NextResponse.json({ error: 'email_existe' }, { status: 409 })
+    const autor = quem(sessao)
+    const dados = await comEmpresa(v.dados, autor)
+    const cliente = await Cliente.create({ ...dados, origem: 'manual', criadoPor: autor })
+    await registarHistorico('cliente', String(cliente._id), 'criado', autor)
+    await passarParaLeads(String(cliente._id), dados, autor, corpo.lead)
     return NextResponse.json({ _id: String(cliente._id) }, { status: 201 })
   } catch (e: any) {
     if (e?.code === 11000) return NextResponse.json({ error: 'email_existe' }, { status: 409 })

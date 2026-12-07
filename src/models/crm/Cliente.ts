@@ -27,9 +27,15 @@ const ClienteSchema = new Schema(
     email: { type: String, trim: true, lowercase: true, maxlength: 200 },
     telefone: { type: String, trim: true, maxlength: 30, default: '' },
     dataNascimento: { type: String, default: '' }, // AAAA-MM-DD
+    nif: { type: String, trim: true, maxlength: 30, default: '' },
+    morada: { type: String, trim: true, maxlength: 300, default: '' },
+    codigoPostal: { type: String, trim: true, maxlength: 20, default: '' },
     cidade: { type: String, trim: true, maxlength: 80, default: '' },
+    funcao: { type: String, trim: true, maxlength: 100, default: '' }, // o que faz na empresa
     idioma: { type: String, enum: ['pt', 'en', 'es', 'fr', 'nl'], default: 'pt' },
     aceitaMarketing: { type: Boolean, default: false },
+    // Onde trabalha: a empresa e uma cópia dos dados dela (as contas antigas só têm a cópia)
+    empresaId: { type: Schema.Types.ObjectId, ref: 'Empresa' },
     empresa: { type: EmpresaSchema, default: undefined },
     origem: { type: String, enum: ORIGENS_CLIENTE, default: 'manual' },
     notas: { type: String, maxlength: 5000, default: '' },
@@ -47,6 +53,7 @@ ClienteSchema.index({ createdAt: -1 })
 ClienteSchema.index({ nome: 1, apelido: 1 })
 ClienteSchema.index({ telefone: 1 })
 ClienteSchema.index({ 'empresa.nome': 1 })
+ClienteSchema.index({ empresaId: 1 })
 
 export type ClienteDoc = InferSchemaType<typeof ClienteSchema> & { _id: unknown }
 

@@ -20,7 +20,7 @@ const MIN_FESTA = 10
 const ORIGENS = ['walk_in', 'phone', 'email', 'other'] as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ICONES = [SparklesIcon, UserIcon, BanknotesIcon]
-type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string; empresa?: Partial<Fiscal> }
+type ClienteCRM = { _id: string; nome: string; apelido?: string; email?: string; telefone?: string; tipo?: string; empresa?: Partial<Fiscal>; nif?: string; morada?: string; codigoPostal?: string; cidade?: string }
 
 const agoraArredondado = () => {
   const d = new Date()
@@ -72,6 +72,12 @@ function NovaReserva() {
   const agora = sinal && percentagem > 0 && percentagem < 100 ? Math.round((total * percentagem) / 100) : total
   const pag = usePagamento(carrinho.faturacao, agora !== total)
 
+  // Conta empresarial: a fatura vai para a empresa; pessoal: para a própria pessoa (se já tiver NIF)
+  const faturarA = (c: ClienteCRM) => {
+    const a = c.tipo === 'B2B' ? c.empresa : { ...c, nome: [c.nome, c.apelido].filter(Boolean).join(' ') }
+    if (a?.nif) setFiscal(f => ({ ...f, nome: a.nome ?? '', nif: a.nif ?? '', morada: a.morada ?? '', codigoPostal: a.codigoPostal ?? '', cidade: a.cidade ?? '', email: a.email ?? '' }))
+  }
+
   // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia, a hora e a atividade
   const lead = params.get('lead') ?? ''
   useEffect(() => {
@@ -82,7 +88,8 @@ function NovaReserva() {
       setNome([e.nome, e.apelido].filter(Boolean).join(' '))
       setEmail(e.email ?? '')
       setTelefone(e.telefone ?? '')
-      setFiscal(f => ({ ...f, nome: e.empresa ?? '' }))
+      if (e.tipoCliente === 'B2B') setFiscal(f => ({ ...f, nome: e.empresa ?? '' }))
+      if (e.cliente) faturarA(e.cliente)
       const dia = e.bloqueio?.data || e.dataPretendida
       const h = e.bloqueio?.hora || e.horaPretendida
       if (dia) setData(dia)
@@ -134,8 +141,7 @@ function NovaReserva() {
     setNome([c.nome, c.apelido].filter(Boolean).join(' '))
     setEmail(c.email ?? '')
     setTelefone(c.telefone ?? '')
-    const e = c.empresa
-    if (e?.nif) setFiscal(f => ({ ...f, nome: e.nome ?? '', nif: e.nif ?? '', morada: e.morada ?? '', codigoPostal: e.codigoPostal ?? '', cidade: e.cidade ?? '', email: e.email ?? '' }))
+    faturarA(c)
     setSugestoes([])
   }
 

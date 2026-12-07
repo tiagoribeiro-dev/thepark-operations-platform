@@ -8,6 +8,7 @@ import Atividade from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
+import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 import { getEmployeeById } from '@/lib/employeeService'
 
@@ -23,7 +24,7 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const enquiry = await Enquiry.findById(params.id).populate('cliente', 'nome apelido').populate('booking', 'numero estado').lean()
+    const enquiry = await Enquiry.findById(params.id).populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
     if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [atividades, historico] = await Promise.all([
       Atividade.find({ entidade: 'enquiry', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
@@ -75,11 +76,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
     // Os dados da pessoa mudam também na conta dela
     if (antes.cliente && d.email === antes.email) {
       const daConta: Record<string, unknown> = {}
-      for (const [k, conta] of [['nome', 'nome'], ['apelido', 'apelido'], ['telefone', 'telefone'], ['idioma', 'idioma'], ['dataNascimento', 'dataNascimento'], ['tipoCliente', 'tipo'], ['empresa', 'empresa.nome']] as const) {
+      for (const [k, conta] of [['nome', 'nome'], ['apelido', 'apelido'], ['telefone', 'telefone'], ['idioma', 'idioma'], ['dataNascimento', 'dataNascimento'], ['tipoCliente', 'tipo']] as const) {
         if (d[k] && d[k] !== (antes[k] ?? '')) daConta[conta] = d[k]
       }
-      if (Object.keys(daConta).length) {
-        await Cliente.updateOne({ _id: antes.cliente }, { $set: daConta })
+      const empresa = d.empresa && d.empresa !== antes.empresa ? await ligarEmpresa({ nome: d.empresa }, autor) : null
+      if (empresa || Object.keys(daConta).length) {
+        await Cliente.updateOne({ _id: antes.cliente }, { $set: { ...daConta, ...empresa } })
+        if (empresa) daConta['empresa.nome'] = empresa.empresa.nome
         await registarHistorico('cliente', String(antes.cliente), 'alterado', autor, Object.entries(daConta).map(([campo, para]) => ({ campo, de: null, para })))
       }
     }

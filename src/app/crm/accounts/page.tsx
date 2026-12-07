@@ -18,7 +18,9 @@ type Linha = {
   telefone?: string
   cidade?: string
   origem: string
+  funcao?: string
   empresa?: { nome?: string }
+  empresaId?: string
   createdAt: string
 }
 type Resposta = { clientes: Linha[]; total: number; pagina: number; paginas: number }
@@ -148,9 +150,11 @@ function ListaClientes() {
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
               <th className="px-4 py-2">{t.crm_col_name}</th>
+              <th className="px-4 py-2">{t.crm_col_last}</th>
+              <th className="px-4 py-2">{t.crm_col_type}</th>
+              <th className="px-4 py-2">{t.crm_company}</th>
               <th className="px-4 py-2">{t.crm_email}</th>
               <th className="px-4 py-2">{t.crm_phone}</th>
-              <th className="px-4 py-2">{t.crm_col_type}</th>
               <th className="px-4 py-2">{t.crm_city}</th>
               <th className="px-4 py-2">{t.crm_col_source}</th>
               <th className="px-4 py-2">{t.crm_col_created}</th>
@@ -158,25 +162,27 @@ function ListaClientes() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">{t.crm_loading}</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t.crm_loading}</td></tr>
             ) : !dados?.clientes.length ? (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-gray-400">{q || tipo ? t.crm_no_results : t.crm_empty}</td></tr>
+              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">{q || tipo ? t.crm_no_results : t.crm_empty}</td></tr>
             ) : (
               dados.clientes.map(c => (
                 <tr key={c._id} className="hover:bg-gray-50">
                   <td className="px-4 py-2">
-                    <Link href={`/crm/accounts/${c._id}`} className="text-park-700 hover:underline font-medium">
-                      {[c.nome, c.apelido].filter(Boolean).join(' ')}
-                    </Link>
-                    {c.empresa?.nome && <span className="block text-xs text-gray-500">{c.empresa.nome}</span>}
+                    <Link href={`/crm/accounts/${c._id}`} className="text-park-700 hover:underline font-medium">{c.nome}</Link>
+                  </td>
+                  <td className="px-4 py-2 font-medium text-gray-900">{c.apelido}</td>
+                  <td className="px-4 py-2">
+                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.tipo === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
+                      {c.tipo === 'B2B' ? t.crm_type_b2b : t.crm_type_b2c}
+                    </span>
+                  </td>
+                  <td className="px-4 py-2 text-gray-700">
+                    {c.empresaId ? <Link href={`/crm/empresas/${c.empresaId}`} className="text-park-700 hover:underline">{c.empresa?.nome}</Link> : c.empresa?.nome || '—'}
+                    {c.funcao && <span className="block text-xs text-gray-500">{c.funcao}</span>}
                   </td>
                   <td className="px-4 py-2 text-gray-700">{c.email}</td>
                   <td className="px-4 py-2 text-gray-700">{c.telefone}</td>
-                  <td className="px-4 py-2">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${c.tipo === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
-                      {c.tipo}
-                    </span>
-                  </td>
                   <td className="px-4 py-2 text-gray-700">{c.cidade}</td>
                   <td className="px-4 py-2 text-gray-700">{nomeOrigem(t, c.origem)}</td>
                   <td className="px-4 py-2 text-gray-500">{new Date(c.createdAt).toLocaleDateString('pt-PT')}</td>

@@ -7,6 +7,7 @@ import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarCliente } from '@/lib/crm/clientes'
+import { comEmpresa } from '@/lib/crm/empresas'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { validarBooking, sincronizarReserva } from '@/lib/crm/bookings'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -132,13 +133,13 @@ async function importarAccount(l: Linha, autor: Autor): Promise<'criado' | 'exis
   const v = validarCliente({
     nome: n.nome, apelido: n.apelido, email: s(l.email), telefone: s(l.telefone), dataNascimento: s(l.dataNascimento),
     cidade: s(l.cidade), idioma: idioma(l.idioma), aceitaMarketing: l.aceitaMarketing === true, notas: s(l.notas),
-    tipo: tipoCliente(l.tipo, empresa), empresa: { nome: empresa, nif: s(l.nif) },
+    tipo: tipoCliente(l.tipo, empresa), ...(empresa ? { empresa: { nome: empresa, nif: s(l.nif) } } : { nif: s(l.nif) }),
   })
   if (!v.dados) return v.erro
   const d = v.dados
   const existe = d.email ? await Cliente.exists({ email: d.email }) : await Cliente.exists({ nome: d.nome, apelido: d.apelido, telefone: d.telefone })
   if (existe) return 'existia'
-  await Cliente.create({ ...d, origem: 'importacao', criadoPor: autor })
+  await Cliente.create({ ...(await comEmpresa(d, autor)), origem: 'importacao', criadoPor: autor })
   return 'criado'
 }
 

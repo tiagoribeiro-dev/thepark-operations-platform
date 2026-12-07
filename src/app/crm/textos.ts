@@ -9,5 +9,7 @@ export const nomeOrigem = (t: T, origem: string) =>
 export const mensagemErro = (t: T, codigo: unknown) =>
   codigo === 'email_existe' ? t.crm_email_exists
     : codigo === 'obrigatorio' ? t.crm_required
+    : codigo === 'empresa_existe' ? t.crm_company_exists
+    : codigo === 'nome_empresa' ? t.crm_required_company
     : codigo === 'nao_encontrado' ? t.crm_not_found
     : t.crm_error

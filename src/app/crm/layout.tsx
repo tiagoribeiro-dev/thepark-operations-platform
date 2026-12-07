@@ -14,6 +14,7 @@ type Chave = keyof (typeof translations)['pt']
 const SEPARADORES: { href: string; titulo: Chave }[] = [
   { href: '/crm', titulo: 'crm_nav_home' },
   { href: '/crm/accounts', titulo: 'crm_nav_clients' },
+  { href: '/crm/empresas', titulo: 'crm_nav_companies' },
   { href: '/crm/leads', titulo: 'crm_nav_enquiries' },
   { href: '/crm/checkin', titulo: 'crm_nav_checkin' },
   { href: '/crm/dashboards', titulo: 'crm_nav_dashboards' },

@@ -2,6 +2,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTextosEnquiry } from './textos'
 import SeletorHora from '@/app/components/SeletorHora'
+import { NomeEmpresa } from '@/app/crm/empresas/CamposEmpresa'
 
 export type ValoresEnquiry = {
   nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B'
@@ -77,16 +78,16 @@ export default function FormEnquiry({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={`${t.nome} *`}>{texto('nome', { maxLength: 80 })}</Campo>
           <Campo label={`${t.apelido} *`}>{texto('apelido', { maxLength: 80 })}</Campo>
-          <Campo label={t.email}>{texto('email', { type: 'email', maxLength: 200 })}</Campo>
-          <Campo label={t.telefone}>{texto('telefone', { type: 'tel', maxLength: 30 })}</Campo>
-          <Campo label={t.dataNascimento}>{texto('dataNascimento', { type: 'date' })}</Campo>
           <Campo label={t.tipoCliente}>
             <select value={v.tipoCliente} onChange={e => mudar('tipoCliente', e.target.value as 'B2C' | 'B2B')} className={campo}>
               <option value="B2C">{t.particular}</option>
               <option value="B2B">{t.empresarial}</option>
             </select>
           </Campo>
-          <Campo label={t.empresa}>{texto('empresa', { maxLength: 200 })}</Campo>
+          <Campo label={t.empresa}><NomeEmpresa valor={v.empresa} aoMudar={nome => mudar('empresa', nome)} /></Campo>
+          <Campo label={t.email}>{texto('email', { type: 'email', maxLength: 200 })}</Campo>
+          <Campo label={t.telefone}>{texto('telefone', { type: 'tel', maxLength: 30 })}</Campo>
+          <Campo label={t.dataNascimento}>{texto('dataNascimento', { type: 'date' })}</Campo>
           <Campo label={t.idioma}>
             <select value={v.idioma} onChange={e => mudar('idioma', e.target.value)} className={campo}>
               <option value="pt">Português</option>

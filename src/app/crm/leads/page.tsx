@@ -8,7 +8,7 @@ import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, d
 type Linha = {
   _id: string; numero: string; titulo: string; fase: string; nome: string; apelido?: string
   dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
-  email?: string; telefone?: string; empresa?: string; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string }
+  email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string }
 }
 type Resposta = { enquiries: Linha[]; total: number; pagina: number; paginas: number }
 
@@ -107,6 +107,7 @@ function ListaEnquiries() {
               <th className="px-3 py-2">{t.col_numero}</th>
               <th className="px-3 py-2">{t.col_nome}</th>
               <th className="px-3 py-2">{t.col_apelido}</th>
+              <th className="px-3 py-2">{t.tipoCliente}</th>
               <th className="px-3 py-2">{t.empresa}</th>
               <th className="px-3 py-2">{t.col_contacto}</th>
               <th className="px-3 py-2">{t.col_fase}</th>
@@ -121,9 +122,9 @@ function ListaEnquiries() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !dados?.enquiries.length ? (
-              <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map(e => (
                 <tr key={e._id} className="hover:bg-gray-50">
@@ -132,7 +133,8 @@ function ListaEnquiries() {
                   </td>
                   <td className="px-3 py-2 font-medium text-gray-900"><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
                   <td className="px-3 py-2 font-medium text-gray-900">{e.apelido}</td>
-                  <td className="px-3 py-2 text-gray-700">{e.empresa || '—'}</td>
+                  <td className="px-3 py-2"><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? t.empresarial : t.particular}</span></td>
+                  <td className="px-3 py-2 text-gray-700">{e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
                   <td className="px-3 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} className="block">{x}</span>)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}

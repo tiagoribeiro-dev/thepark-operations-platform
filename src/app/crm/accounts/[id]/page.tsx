@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
+import { BuildingOffice2Icon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import { normalizarRole } from '@/lib/permissoes'
@@ -18,8 +19,9 @@ const rotuloCampo = (t: T, campo: string) =>
   ({
     tipo: t.crm_type, nome: t.crm_first_name, apelido: t.crm_last_name, email: t.crm_email, telefone: t.crm_phone,
     dataNascimento: t.crm_dob, cidade: t.crm_city, idioma: t.crm_language, aceitaMarketing: t.crm_marketing, notas: t.crm_notes,
-    'empresa.nome': t.crm_company_name, 'empresa.nif': t.crm_vat, 'empresa.email': t.crm_company_email,
-    'empresa.morada': t.crm_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
+    nif: t.crm_vat, morada: t.crm_address, codigoPostal: t.crm_postcode, funcao: t.crm_role,
+    'empresa.nome': t.crm_company_name, 'empresa.nif': t.crm_company_vat, 'empresa.email': t.crm_company_email,
+    'empresa.morada': t.crm_company_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
   } as Record<string, string>)[campo] ?? campo
 
 const mostrar = (t: T, v: unknown) => (v === true ? t.crm_yes : v === false ? t.crm_no : v == null || v === '' ? '—' : String(v))
@@ -90,21 +92,24 @@ export default function DetalheCliente() {
 
   const nomeCompleto = [cliente.nome, cliente.apelido].filter(Boolean).join(' ')
   const detalhes: [string, unknown][] = [
+    [t.crm_type, cliente.tipo === 'B2B' ? t.crm_type_b2b : t.crm_type_b2c],
     [t.crm_email, cliente.email],
     [t.crm_phone, cliente.telefone],
+    [t.crm_vat, cliente.nif],
+    [t.crm_address, [cliente.morada, cliente.codigoPostal, cliente.cidade].filter(Boolean).join(', ')],
     [t.crm_dob, cliente.dataNascimento],
-    [t.crm_city, cliente.cidade],
     [t.crm_language, cliente.idioma],
     [t.crm_marketing, cliente.aceitaMarketing],
     [t.crm_col_source, nomeOrigem(t, cliente.origem)],
     [t.crm_col_created, new Date(cliente.createdAt).toLocaleString('pt-PT')],
   ]
-  if (cliente.tipo === 'B2B') {
+  const empresa = cliente.empresa
+  if (empresa?.nome) {
     detalhes.push(
-      [t.crm_company_name, cliente.empresa?.nome],
-      [t.crm_vat, cliente.empresa?.nif],
-      [t.crm_company_email, cliente.empresa?.email],
-      [t.crm_address, [cliente.empresa?.morada, cliente.empresa?.codigoPostal, cliente.empresa?.cidade].filter(Boolean).join(', ')],
+      [t.crm_role, cliente.funcao],
+      [t.crm_company_vat, empresa.nif],
+      [t.crm_company_email, empresa.email],
+      [t.crm_company_address, [empresa.morada, empresa.codigoPostal, empresa.cidade].filter(Boolean).join(', ')],
     )
   }
 
@@ -117,9 +122,16 @@ export default function DetalheCliente() {
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
             {nomeCompleto}
             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${cliente.tipo === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>
-              {cliente.tipo}
+              {cliente.tipo === 'B2B' ? t.crm_type_b2b : t.crm_type_b2c}
             </span>
           </h1>
+          {empresa?.nome && (
+            <p className="mt-0.5 flex items-center gap-1 text-sm text-gray-700">
+              <BuildingOffice2Icon className="h-4 w-4" />
+              {cliente.empresaId ? <Link href={`/crm/empresas/${cliente.empresaId}`} className="font-semibold text-park-700 hover:underline">{empresa.nome}</Link> : <b>{empresa.nome}</b>}
+              {cliente.funcao && ` · ${cliente.funcao}`}
+            </p>
+          )}
         </div>
         {!aEditar && (
           <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">

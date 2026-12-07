@@ -1,8 +1,11 @@
 'use client'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useState, type FormEvent } from 'react'
+import { BuildingOffice2Icon, UserIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
+import type { DadosEmpresa } from '@/lib/crm/clientes'
 import { mensagemErro } from '@/app/crm/textos'
+import CamposEmpresa, { Campo, EMPRESA_VAZIA, NomeEmpresa, campo, paraEmpresa, type EmpresaCRM } from '@/app/crm/empresas/CamposEmpresa'
 
 export type ValoresCliente = {
   tipo: 'B2C' | 'B2B'
@@ -11,17 +14,20 @@ export type ValoresCliente = {
   email: string
   telefone: string
   dataNascimento: string
+  nif: string
+  morada: string
+  codigoPostal: string
   cidade: string
+  funcao: string
   idioma: string
   aceitaMarketing: boolean
   notas: string
-  empresa: { nome: string; nif: string; email: string; morada: string; cidade: string; codigoPostal: string }
+  empresa: DadosEmpresa
 }
 
 export const CLIENTE_VAZIO: ValoresCliente = {
-  tipo: 'B2C', nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', cidade: '',
-  idioma: 'pt', aceitaMarketing: false, notas: '',
-  empresa: { nome: '', nif: '', email: '', morada: '', cidade: '', codigoPostal: '' },
+  tipo: 'B2C', nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', nif: '', morada: '', codigoPostal: '', cidade: '',
+  funcao: '', idioma: 'pt', aceitaMarketing: false, notas: '', empresa: EMPRESA_VAZIA,
 }
 
 /** Converte o que vem da API para os valores do formulário (campos em falta ficam vazios). */
@@ -29,20 +35,11 @@ export function paraValores(c: any): ValoresCliente {
   return {
     ...CLIENTE_VAZIO,
     ...Object.fromEntries(Object.keys(CLIENTE_VAZIO).filter(k => k !== 'empresa' && c?.[k] != null).map(k => [k, c[k]])),
-    empresa: { ...CLIENTE_VAZIO.empresa, ...(c?.empresa ?? {}) },
+    empresa: paraEmpresa(c?.empresa),
   } as ValoresCliente
 }
 
-const campo = 'w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500'
-
-function Campo({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="block text-xs font-medium text-gray-600 mb-1">{label}</span>
-      {children}
-    </label>
-  )
-}
+type CampoTexto = 'nome' | 'apelido' | 'email' | 'telefone' | 'dataNascimento' | 'nif' | 'morada' | 'codigoPostal' | 'cidade' | 'funcao'
 
 export default function FormCliente({
   inicial,
@@ -56,16 +53,26 @@ export default function FormCliente({
   const { language } = useLanguage()
   const t = translations[language]
   const [v, setV] = useState<ValoresCliente>(inicial)
+  const [existe, setExiste] = useState(false) // a empresa escolhida já existe
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')
 
   const mudar = <K extends keyof ValoresCliente>(k: K, valor: ValoresCliente[K]) => setV(a => ({ ...a, [k]: valor }))
-  const mudarEmpresa = (k: keyof ValoresCliente['empresa'], valor: string) => setV(a => ({ ...a, empresa: { ...a.empresa, [k]: valor } }))
+  const texto = (k: CampoTexto, maxLength: number, type = 'text') => (
+    <input type={type} value={v[k]} onChange={e => mudar(k, e.target.value)} maxLength={maxLength} className={campo} />
+  )
+  // Escolher uma empresa que já existe preenche os dados dela; trocar de empresa não leva os da anterior
+  const mudarEmpresa = (nome: string, outra?: EmpresaCRM) => {
+    const trocou = existe || !nome.trim() || (!!inicial.empresa.nome && v.empresa.nome === inicial.empresa.nome)
+    mudar('empresa', outra ? paraEmpresa(outra) : trocou ? { ...EMPRESA_VAZIA, nome } : { ...v.empresa, nome })
+    setExiste(!!outra)
+  }
 
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
     setErro('')
     if (!v.nome.trim() || !v.apelido.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.crm_required)
+    if (v.tipo === 'B2B' && !v.empresa.nome.trim()) return setErro(t.crm_required_company)
     setAGuardar(true)
     const r = await aoGuardar(v)
     setAGuardar(false)
@@ -74,79 +81,61 @@ export default function FormCliente({
 
   return (
     <form onSubmit={submeter} className="space-y-5">
-      {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <Campo label={t.crm_type}>
-          <select value={v.tipo} onChange={e => mudar('tipo', e.target.value as 'B2C' | 'B2B')} className={campo}>
-            <option value="B2C">{t.crm_type_b2c}</option>
-            <option value="B2B">{t.crm_type_b2b}</option>
-          </select>
-        </Campo>
-        <Campo label={t.crm_language}>
-          <select value={v.idioma} onChange={e => mudar('idioma', e.target.value)} className={campo}>
-            <option value="pt">Português</option>
-            <option value="en">English</option>
-            <option value="es">Español</option>
-            <option value="fr">Français</option>
-            <option value="nl">Nederlands</option>
-          </select>
-        </Campo>
-        <Campo label={`${t.crm_first_name} *`}>
-          <input value={v.nome} onChange={e => mudar('nome', e.target.value)} maxLength={80} className={campo} />
-        </Campo>
-        <Campo label={`${t.crm_last_name} *`}>
-          <input value={v.apelido} onChange={e => mudar('apelido', e.target.value)} maxLength={80} className={campo} />
-        </Campo>
-        <Campo label={t.crm_email}>
-          <input type="email" value={v.email} onChange={e => mudar('email', e.target.value)} maxLength={200} className={campo} />
-        </Campo>
-        <Campo label={t.crm_phone}>
-          <input value={v.telefone} onChange={e => mudar('telefone', e.target.value)} maxLength={30} className={campo} />
-        </Campo>
-        <Campo label={t.crm_dob}>
-          <input type="date" value={v.dataNascimento} onChange={e => mudar('dataNascimento', e.target.value)} className={campo} />
-        </Campo>
-        <Campo label={t.crm_city}>
-          <input value={v.cidade} onChange={e => mudar('cidade', e.target.value)} maxLength={80} className={campo} />
-        </Campo>
+      <div role="radiogroup" aria-label={t.crm_type} className="grid grid-cols-2 gap-2 max-w-md">
+        {([['B2C', t.crm_type_b2c, UserIcon], ['B2B', t.crm_type_b2b, BuildingOffice2Icon]] as const).map(([tipo, nome, Icone]) => (
+          <button
+            key={tipo} type="button" role="radio" aria-checked={v.tipo === tipo} onClick={() => mudar('tipo', tipo)}
+            className={`flex items-center justify-center gap-2 py-2.5 rounded-lg border-2 font-semibold ${v.tipo === tipo ? 'border-park-600 bg-park-600 text-white' : 'border-gray-200 text-gray-700 hover:border-park-400'}`}
+          >
+            <Icone className="h-5 w-5" />{nome}
+          </button>
+        ))}
       </div>
+
+      <fieldset>
+        <legend className="font-semibold text-gray-800 mb-2">{t.crm_person}</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <Campo label={`${t.crm_first_name} *`}>{texto('nome', 80)}</Campo>
+          <Campo label={`${t.crm_last_name} *`}>{texto('apelido', 80)}</Campo>
+          <Campo label={t.crm_email}>{texto('email', 200, 'email')}</Campo>
+          <Campo label={t.crm_phone}>{texto('telefone', 30, 'tel')}</Campo>
+          <Campo label={t.crm_vat}>{texto('nif', 30)}</Campo>
+          <Campo label={t.crm_address}>{texto('morada', 300)}</Campo>
+          <Campo label={t.crm_postcode}>{texto('codigoPostal', 20)}</Campo>
+          <Campo label={t.crm_city}>{texto('cidade', 80)}</Campo>
+          <Campo label={t.crm_dob}>{texto('dataNascimento', 10, 'date')}</Campo>
+          <Campo label={t.crm_language}>
+            <select value={v.idioma} onChange={e => mudar('idioma', e.target.value)} className={campo}>
+              <option value="pt">Português</option>
+              <option value="en">English</option>
+              <option value="es">Español</option>
+              <option value="fr">Français</option>
+              <option value="nl">Nederlands</option>
+            </select>
+          </Campo>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="font-semibold text-gray-800 mb-2">{t.crm_company}</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
+          <Campo label={v.tipo === 'B2B' ? `${t.crm_works_at} *` : t.crm_works_at}><NomeEmpresa valor={v.empresa.nome} aoMudar={mudarEmpresa} /></Campo>
+          <Campo label={t.crm_role}>{texto('funcao', 100)}</Campo>
+          {v.empresa.nome.trim() && <CamposEmpresa v={v.empresa} aoMudar={e => mudar('empresa', e)} />}
+        </div>
+        {existe && <p className="mt-2 text-xs text-park-800">{t.crm_company_known}</p>}
+      </fieldset>
 
       <label className="flex items-center gap-2 text-sm text-gray-700">
         <input type="checkbox" checked={v.aceitaMarketing} onChange={e => mudar('aceitaMarketing', e.target.checked)} className="h-4 w-4 accent-park-600" />
         {t.crm_marketing}
       </label>
 
-      {v.tipo === 'B2B' && (
-        <fieldset className="border border-gray-200 rounded-md p-4">
-          <legend className="text-sm font-semibold text-gray-700 px-1">{t.crm_company}</legend>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Campo label={t.crm_company_name}>
-              <input value={v.empresa.nome} onChange={e => mudarEmpresa('nome', e.target.value)} maxLength={200} className={campo} />
-            </Campo>
-            <Campo label={t.crm_vat}>
-              <input value={v.empresa.nif} onChange={e => mudarEmpresa('nif', e.target.value)} maxLength={30} className={campo} />
-            </Campo>
-            <Campo label={t.crm_company_email}>
-              <input type="email" value={v.empresa.email} onChange={e => mudarEmpresa('email', e.target.value)} maxLength={200} className={campo} />
-            </Campo>
-            <Campo label={t.crm_address}>
-              <input value={v.empresa.morada} onChange={e => mudarEmpresa('morada', e.target.value)} maxLength={300} className={campo} />
-            </Campo>
-            <Campo label={t.crm_city}>
-              <input value={v.empresa.cidade} onChange={e => mudarEmpresa('cidade', e.target.value)} maxLength={80} className={campo} />
-            </Campo>
-            <Campo label={t.crm_postcode}>
-              <input value={v.empresa.codigoPostal} onChange={e => mudarEmpresa('codigoPostal', e.target.value)} maxLength={20} className={campo} />
-            </Campo>
-          </div>
-        </fieldset>
-      )}
-
       <Campo label={t.crm_notes}>
-        <textarea value={v.notas} onChange={e => mudar('notas', e.target.value)} maxLength={5000} rows={4} className={campo} />
+        <textarea value={v.notas} onChange={e => mudar('notas', e.target.value)} maxLength={5000} rows={3} className={campo} />
       </Campo>
 
+      {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={aoCancelar} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
           {t.crm_cancel}

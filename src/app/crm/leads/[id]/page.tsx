@@ -3,8 +3,9 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserPlusIcon } from '@heroicons/react/24/outline'
 import { normalizarRole } from '@/lib/permissoes'
+import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
 import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
 import PainelAtividade, { type Atividade, type Historico } from './PainelAtividade'
 import PainelPreReserva from './PainelPreReserva'
@@ -25,7 +26,8 @@ const mostrar = (t: TextosEnquiry, campo: string, v: unknown) => {
   return String(v)
 }
 
-const CAMPOS_CLIENTE = ['nome', 'apelido', 'email', 'telefone', 'tipoCliente', 'empresa', 'dataNascimento', 'idioma', 'origem', 'dataPrimeiroContacto', 'dataLimite'] as const
+const CAMPOS_PESSOA = ['nome', 'apelido', 'tipoCliente'] as const
+const CAMPOS_CLIENTE = ['email', 'telefone', 'dataNascimento', 'idioma', 'origem', 'dataPrimeiroContacto', 'dataLimite'] as const
 const CAMPOS_PACOTE = ['tipoEvento', 'pessoas', 'dataPretendida', 'horaPretendida', 'pacote', 'formulaBar', 'catering', 'formulaCatering', 'nachos', 'boloProprio', 'salaReunioes', 'duracaoSala', 'montagemSala', 'voucher', 'giftcard'] as const
 
 export default function DetalheLead() {
@@ -41,6 +43,7 @@ export default function DetalheLead() {
   const [funcionarios, setFuncionarios] = useState<Funcionario[]>([])
   const [estado, setEstado] = useState<'a_carregar' | 'ok' | 'erro'>('a_carregar')
   const [aEditar, setAEditar] = useState(false)
+  const [conta, setConta] = useState<ValoresCliente | null>(null) // a conta da pessoa, enquanto se preenche
   const [faseEscolhida, setFaseEscolhida] = useState('')
   const [motivo, setMotivo] = useState({ motivoPerda: '', motivoPerdaTexto: '' })
   const [aviso, setAviso] = useState('')
@@ -85,6 +88,30 @@ export default function DetalheLead() {
     return r
   }
 
+  // Criar conta: os dados da pessoa e a empresa onde trabalha. Começa com o que já se sabe dela.
+  const abrirConta = async () => {
+    setAviso('')
+    let c: any = { ...enquiry, empresa: undefined, notas: '' }
+    if (enquiry.cliente) {
+      const r = await fetch(`/api/crm/clientes/${enquiry.cliente._id}`).catch(() => null)
+      if (!r?.ok) return setAviso(t.erro)
+      c = (await r.json()).cliente
+    }
+    const v = paraValoresConta(c)
+    setConta({ ...v, tipo: c.tipo === 'B2B' || enquiry.tipoCliente === 'B2B' ? 'B2B' : 'B2C', empresa: v.empresa.nome ? v.empresa : { ...v.empresa, nome: enquiry.empresa ?? '' } })
+  }
+  const guardarConta = async (v: ValoresCliente) => {
+    const r = await fetch(`/api/crm/clientes${enquiry.cliente ? `/${enquiry.cliente._id}` : ''}`, {
+      method: enquiry.cliente ? 'PATCH' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...v, lead: id }),
+    }).catch(() => null)
+    if (!r?.ok) return { erro: (await r?.json().catch(() => null))?.error ?? 'erro' }
+    setConta(null)
+    await carregar()
+    return {}
+  }
+
   const apagar = async () => {
     if (!confirm(t.apagar_confirmar)) return
     const r = await fetch(`/api/crm/enquiries/${id}`, { method: 'DELETE' })
@@ -102,6 +129,8 @@ export default function DetalheLead() {
     )
 
   const e = enquiry
+  const aVer = !aEditar && !conta // nenhum formulário aberto
+  const empresa = e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa
   const indiceAtual = ORDEM_FASES.indexOf(e.fase)
   const aberta = !FASES_FECHADAS.includes(e.fase)
   const mexida = e.ultimoMovimento ?? e.updatedAt
@@ -120,7 +149,7 @@ export default function DetalheLead() {
             <h1 className="text-xl font-bold text-gray-900 break-words">{[e.nome, e.apelido].filter(Boolean).join(' ')}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm mr-auto">
-            {e.empresa && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800"><BuildingOffice2Icon className="h-4 w-4" />{e.empresa}</span>}
+            {e.empresa && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800"><BuildingOffice2Icon className="h-4 w-4" />{empresa}{e.cliente?.funcao && ` · ${e.cliente.funcao}`}</span>}
             {e.telefone && <a href={`tel:${e.telefone}`} className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200"><PhoneIcon className="h-4 w-4" />{e.telefone}</a>}
             {e.email && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700"><EnvelopeIcon className="h-4 w-4" />{e.email}</span>}
             {aberta && (
@@ -131,14 +160,19 @@ export default function DetalheLead() {
             )}
             {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
           </div>
-          {!aEditar && e.booking && (
+          {aVer && (
+            <button onClick={abrirConta} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 rounded-md hover:bg-park-50">
+              <UserPlusIcon className="h-4 w-4" />{e.cliente?.empresaId || e.cliente?.nif ? t.editar_conta : t.criar_conta}
+            </button>
+          )}
+          {aVer && e.booking && (
             <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">{t.ver_booking} {e.booking.numero}</Link>
           )}
-          {!aEditar && !e.booking && e.fase === 'booked' && (
+          {aVer && !e.booking && e.fase === 'booked' && (
             <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
           )}
-          {!aEditar && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
-          {isAdmin && !aEditar && <button onClick={apagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
+          {aVer && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
+          {isAdmin && aVer && <button onClick={apagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
         </div>
 
         {/* Fases */}
@@ -208,7 +242,11 @@ export default function DetalheLead() {
 
       {aviso && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{aviso}</p>}
 
-      {aEditar ? (
+      {conta ? (
+        <section className="bg-white rounded-lg border border-gray-200 p-5">
+          <FormCliente inicial={conta} aoGuardar={guardarConta} aoCancelar={() => setConta(null)} />
+        </section>
+      ) : aEditar ? (
         <section className="bg-white rounded-lg border border-gray-200 p-5">
           <FormEnquiry inicial={paraValores(e)} aoGuardar={guardarEdicao} aoCancelar={() => setAEditar(false)} />
         </section>
@@ -219,6 +257,9 @@ export default function DetalheLead() {
             <div>
               <h2 className="font-semibold text-gray-800 mb-2">{t.sec_cliente}</h2>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2">
+                {CAMPOS_PESSOA.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
+                <Dado rotulo={t.empresa} valor={empresa || '—'} />
+                {(['funcao', 'nif'] as const).map(k => (e.cliente?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.cliente[k]} /> : null))}
                 {CAMPOS_CLIENTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
                 <Dado rotulo={t.cliente} valor={e.cliente ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : '—'} />
                 <Dado rotulo={t.criadaPor} valor={`${e.criadoPor?.nome || '—'} · ${new Date(e.createdAt).toLocaleDateString('pt-PT')}`} />

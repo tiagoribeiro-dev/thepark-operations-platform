@@ -8,6 +8,7 @@ import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarCliente } from '@/lib/crm/clientes'
+import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -50,30 +51,32 @@ export async function GET(_req: Request, { params }: Ctx) {
   }
 }
 
-// PATCH -> editar (substitui os campos editáveis)
+// PATCH -> editar (substitui os campos editáveis); com { lead } essa lead fica com os mesmos dados
 export async function PATCH(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
-  const v = validarCliente(await req.json().catch(() => null))
+  const corpo = await req.json().catch(() => null)
+  const v = validarCliente(corpo)
   if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
-  const dados = v.dados
-
   try {
     await ligarBD()
     const antes: any = await Cliente.findById(params.id).lean()
     if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
-    const novo: Record<string, unknown> = { ...dados }
+    const autor = quem(sessao)
+    const { empresaId, ...dados }: typeof v.dados & { empresaId?: unknown } = await comEmpresa(v.dados, autor)
+    const novo: Record<string, unknown> = { ...dados, empresaId }
     const unset: Record<string, 1> = {}
     if (!dados.email) { delete novo.email; unset.email = 1 }
-    if (!dados.empresa) { delete novo.empresa; unset.empresa = 1 }
+    if (!dados.empresa) { delete novo.empresa; delete novo.empresaId; unset.empresa = unset.empresaId = 1 }
     await Cliente.updateOne({ _id: params.id }, { $set: novo, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { runValidators: true })
 
     const campos = Object.keys(dados).concat('email', 'empresa')
     const pick = (o: any) => Object.fromEntries(campos.map(k => [k, o?.[k]]))
-    await registarHistorico('cliente', params.id, 'alterado', quem(sessao), diferencas(pick(antes), pick(dados)))
+    await registarHistorico('cliente', params.id, 'alterado', autor, diferencas(pick(antes), pick(dados)))
+    await passarParaLeads(params.id, dados, autor, corpo.lead)
     return NextResponse.json({ ok: true })
   } catch (e: any) {
     if (e?.code === 11000) return NextResponse.json({ error: 'email_existe' }, { status: 409 })
