@@ -23,6 +23,12 @@ function enderecos(v: unknown): string[] | null {
   return lista.length <= 10 && lista.every(e => EMAIL.test(e)) ? lista : null
 }
 
+/** Esta lead e as outras do mesmo cliente: a conversa é toda a mesma. */
+async function leadsDoCliente(id: string): Promise<string[]> {
+  const lead: any = await Enquiry.findById(id).select('cliente').lean()
+  return lead?.cliente ? (await Enquiry.find({ cliente: lead.cliente }).select('_id').lean()).map((l: any) => String(l._id)) : [id]
+}
+
 // GET -> conversa de emails desta Enquiry (vai antes à caixa de correio buscar respostas novas)
 export async function GET(req: Request, { params }: Ctx) {
   const { erro } = await exigirQuadrado('crm')
@@ -40,10 +46,7 @@ export async function GET(req: Request, { params }: Ctx) {
         erroSincronizar = true
       })
     }
-    // Toda a conversa com este cliente, mesmo a de outras leads dele
-    const lead: any = await Enquiry.findById(params.id).select('cliente').lean()
-    const leads = lead?.cliente ? (await Enquiry.find({ cliente: lead.cliente }).select('_id').lean()).map((l: any) => String(l._id)) : [params.id]
-    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: { $in: leads } })
+    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: { $in: await leadsDoCliente(params.id) } })
       .sort({ data: 1 })
       .select('-html')
       .lean()
@@ -83,7 +86,7 @@ export async function POST(req: Request, { params }: Ctx) {
     let inReplyTo = ''
     let references: string[] = []
     if (typeof b.respondeA === 'string' && mongoose.Types.ObjectId.isValid(b.respondeA)) {
-      const original: any = await EmailMensagem.findOne({ _id: b.respondeA, entidadeId: params.id }).select('messageId').lean()
+      const original: any = await EmailMensagem.findOne({ _id: b.respondeA, entidadeId: { $in: await leadsDoCliente(params.id) } }).select('messageId').lean()
       if (original?.messageId) {
         inReplyTo = original.messageId
         references = [original.messageId]
