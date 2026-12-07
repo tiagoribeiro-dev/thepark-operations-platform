@@ -5,7 +5,7 @@ import Cliente from '@/models/crm/Cliente'
 import Empresa from '@/models/crm/Empresa'
 import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
-import { eAdmin, exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
 import { lerEmpresa } from '@/lib/crm/clientes'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { copiarParaPessoas, mesmoNome } from '@/lib/crm/empresas'
@@ -18,7 +18,7 @@ const naoExiste = () => NextResponse.json({ error: 'nao_encontrado' }, { status:
 
 // GET -> a empresa, quem lá trabalha e as leads e reservas dessas pessoas
 export async function GET(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return naoExiste()
   try {
@@ -40,7 +40,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 // PATCH -> muda os dados da empresa (e nas contas de quem lá trabalha)
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return naoExiste()
   const dados = lerEmpresa(await req.json().catch(() => null))
@@ -61,7 +61,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE -> só admin; as pessoas ficam, deixam é de estar ligadas a ela
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
   if (!mongoose.Types.ObjectId.isValid(params.id)) return naoExiste()

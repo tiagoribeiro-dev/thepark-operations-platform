@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import Anthropic from '@anthropic-ai/sdk'
 import Relatorio from '@/models/crm/Relatorio'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { fazerRelatorio, iaLigada } from '@/lib/crm/relatorios'
@@ -13,7 +13,7 @@ export const maxDuration = 300
 
 // GET -> { ligada, relatorios } (os da própria pessoa); GET ?id= -> um deles, inteiro
 export async function GET(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const id = new URL(req.url).searchParams.get('id')
   const meus = { 'autor.id': quem(sessao).id }
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
 
 // POST { pedido, lingua } -> a IA faz o relatório (demora) e fica guardado
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const pedido = String(b?.pedido ?? '').trim()

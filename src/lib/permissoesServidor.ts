@@ -2,7 +2,7 @@
 import { getServerSession, type Session } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
-import { podeVer, normalizarRole, type Quadrado } from '@/lib/permissoes'
+import { eGestor, podeVer, normalizarRole, type Quadrado } from '@/lib/permissoes'
 
 type Resultado = { sessao: Session; erro?: undefined } | { sessao?: undefined; erro: NextResponse }
 
@@ -15,6 +15,13 @@ export async function exigirQuadrado(quadrado: Quadrado | Quadrado[]): Promise<R
     return { erro: NextResponse.json({ error: 'Sem permissão para esta área.', code: 'forbidden' }, { status: 403 }) }
   }
   return { sessao }
+}
+
+/** O CRM que não é dos funcionários (contas, empresas, dashboards...): só admins e managers. */
+export async function exigirGestorCrm(): Promise<Resultado> {
+  const r = await exigirQuadrado('crm')
+  if (r.erro || eGestor(r.sessao.user.role)) return r
+  return { erro: NextResponse.json({ error: 'Sem permissão para esta área.', code: 'forbidden' }, { status: 403 }) }
 }
 
 /** Exige sessão (qualquer role). */

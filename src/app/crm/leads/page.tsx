@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+import { useSession } from 'next-auth/react'
+import { eGestor } from '@/lib/permissoes'
 import AvisoLeads from './AvisoLeads'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
@@ -27,6 +29,7 @@ function ListaEnquiries() {
   const t = useTextosEnquiry()
   const router = useRouter()
   const params = useSearchParams()
+  const gestor = eGestor(useSession().data?.user?.role)
   const q = params.get('q') ?? ''
   const fase = params.get('fase') ?? ''
   const origem = params.get('origem') ?? ''
@@ -140,7 +143,7 @@ function ListaEnquiries() {
                   <td className="px-3 py-2 font-medium text-gray-900"><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
                   <td className="px-3 py-2 font-medium text-gray-900">{e.apelido}</td>
                   <td className="px-3 py-2"><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? 'B2B' : 'B2C'}</span></td>
-                  <td className="px-3 py-2 text-gray-700">{e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
+                  <td className="px-3 py-2 text-gray-700">{gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
                   <td className="px-3 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} className="block">{x}</span>)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}

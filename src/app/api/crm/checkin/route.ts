@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import Reservation from '@/models/Reservation'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm } from '@/lib/permissoesServidor'
 import { diaLisboa, somarDias, dozeMeses } from '@/lib/crm/estatisticas'
 
 export const dynamic = 'force-dynamic'
@@ -33,7 +33,7 @@ const mais = (m: Map<string, number>, k: string) => { if (k) m.set(k, (m.get(k) 
 // GET ?dias=30 (0 = sempre)&q=&pagina=&vista=pessoas&ordem=visitas -> os grupos que vieram (quem marcou e as pessoas que trouxe)
 // ou, com vista=pessoas, quem fez check-in sem pessoas repetidas (uma por email); e os números
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirGestorCrm()
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const dias = Math.max(0, Math.min(3650, parseInt(p.get('dias') ?? '0') || 0))

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import Cliente from '@/models/crm/Cliente'
 import Empresa from '@/models/crm/Empresa'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm } from '@/lib/permissoesServidor'
 import { lerEmpresa } from '@/lib/crm/clientes'
 import { ligarEmpresa, mesmoNome } from '@/lib/crm/empresas'
 import { quem } from '@/lib/crm/historico'
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 // GET -> todas as empresas, por ordem alfabética, com quantas pessoas tem cada uma
 export async function GET() {
-  const { erro } = await exigirQuadrado('crm')
+  const { erro } = await exigirGestorCrm()
   if (erro) return erro
   try {
     await ligarBD()
@@ -29,7 +29,7 @@ export async function GET() {
 
 // POST -> nova empresa
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const dados = lerEmpresa(await req.json().catch(() => null))
   if (!dados.nome) return NextResponse.json({ error: 'nome_empresa' }, { status: 400 })

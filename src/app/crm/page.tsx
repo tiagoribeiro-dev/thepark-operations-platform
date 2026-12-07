@@ -4,7 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps 
 import { useSession } from 'next-auth/react'
 import { ArrowUpTrayIcon, BellAlertIcon, CheckCircleIcon, ClipboardDocumentListIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { normalizarRole } from '@/lib/permissoes'
+import { eGestor, normalizarRole } from '@/lib/permissoes'
 import { useTextosEnquiry, corFase, corParada, dataPT, haQuanto, hoje } from './leads/textos'
 
 type Lead = { _id: string; nome: string; empresa?: string; fase: string }
@@ -35,6 +35,7 @@ export default function CrmInicio() {
   const tt = TXT[language === 'en' ? 'en' : 'pt']
   const t = useTextosEnquiry()
   const { data: session } = useSession()
+  const gestor = eGestor(session?.user?.role)
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
   const [r, setR] = useState<Resumo | null>(null)
   const [erro, setErro] = useState(false)
@@ -52,7 +53,7 @@ export default function CrmInicio() {
     { titulo: tt.abertas, valor: r?.abertas, href: '/crm/leads' },
     { titulo: tt.novas, valor: r?.novas, href: '/crm/leads?fase=new', alerta: !!r?.novas },
     { titulo: tt.paradas, valor: r?.paradas, href: '/crm/leads?vista=paradas', alerta: !!r?.paradas },
-    { titulo: tt.contas, valor: r?.clientes, href: '/crm/accounts', nota: r ? tt.contas30.replace('{n}', String(r.novos30)) : '' },
+    ...(gestor ? [{ titulo: tt.contas, valor: r?.clientes, href: '/crm/accounts', nota: r ? tt.contas30.replace('{n}', String(r.novos30)) : '' }] : []),
   ]
   const tarefas = (r?.tarefas ?? []).filter(x => !soMinhas || x.quemId === r?.eu)
   const aceites = (r?.bloqueios ?? []).filter(l => l.aceiteEm)
@@ -78,7 +79,7 @@ export default function CrmInicio() {
       </div>
       {erro && !r && <p role="alert" className="text-sm text-red-700">{tt.erro}</p>}
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div className={`grid gap-3 ${gestor ? 'grid-cols-2 lg:grid-cols-4' : 'grid-cols-3'}`}>
         {cartoes.map(c => (
           <Link key={c.titulo} href={c.href} className={`bg-white rounded-lg border p-4 hover:border-park-400 ${c.alerta ? 'border-amber-300' : 'border-gray-200'}`}>
             <p className="text-sm text-gray-500">{c.titulo}</p>
@@ -148,7 +149,7 @@ export default function CrmInicio() {
             })}
           </Painel>
 
-          <Painel icone={ClipboardDocumentListIcon} titulo={tt.p_tarefas} n={tarefas.length} vazio={tt.nada} extra={
+          <Painel icone={ClipboardDocumentListIcon} titulo={tt.p_tarefas} n={tarefas.length} vazio={tt.nada} extra={gestor &&
             <div className="flex rounded-full border border-gray-200 overflow-hidden text-xs">
               {[[false, tt.todas], [true, tt.minhas]].map(([v, n]) => (
                 <button key={String(v)} onClick={() => setSoMinhas(v as boolean)} aria-pressed={soMinhas === v} className={`px-2.5 py-1 ${soMinhas === v ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>{n}</button>

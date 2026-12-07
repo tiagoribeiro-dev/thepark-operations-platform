@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { dadosLeads, dadosReservas, lerFiltros } from '@/lib/crm/dadosDashboards'
 
@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 // GET ?que=leads|reservas&de=AAAA-MM-DD&ate=AAAA-MM-DD&tipoCliente=&origem=&responsavel=&tipo=
 // As reservas têm a faturação: só para admins.
 export async function GET(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const f = lerFiltros(nome => p.get(nome))

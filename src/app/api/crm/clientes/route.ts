@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, exigirQuadrado } from '@/lib/permissoesServidor'
 import { validarCliente, escaparRegex } from '@/lib/crm/clientes'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, quem } from '@/lib/crm/historico'
@@ -12,8 +12,8 @@ const POR_PAGINA = 25
 
 // GET /api/crm/clientes?q=&tipo=B2C|B2B&pagina=1
 export async function GET(req: Request) {
-  // bookings também: o New Booking procura clientes que já existem
-  const { erro } = await exigirQuadrado(['crm', 'bookings'])
+  // Admins e managers no CRM; e quem faz reservas, porque a Nova reserva procura clientes que já existem
+  const { erro } = (await exigirQuadrado('bookings')).erro ? await exigirGestorCrm() : { erro: undefined }
   if (erro) return erro
 
   const p = new URL(req.url).searchParams
@@ -51,7 +51,7 @@ export async function GET(req: Request) {
 
 // POST /api/crm/clientes -> novo cliente; com { lead } fica logo ligado a essa lead
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
 
   const corpo = await req.json().catch(() => null)

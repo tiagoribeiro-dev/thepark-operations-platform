@@ -3,7 +3,7 @@ import Cliente from '@/models/crm/Cliente'
 import Enquiry from '@/models/crm/Enquiry'
 import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 
@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic'
 
 // GET ?q= -> contas, leads e reservas que batem certo com todas as palavras (nome, email, telefone, empresa, NIF ou número)
 export async function GET(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const q = (new URL(req.url).searchParams.get('q') ?? '').trim().slice(0, 100)
   if (q.length < 2) return NextResponse.json({ contas: [], leads: [], reservas: [] })

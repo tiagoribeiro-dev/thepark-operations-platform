@@ -3,6 +3,8 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { crmSoGestores, eGestor } from '@/lib/permissoes'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -28,6 +30,7 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { language } = useLanguage()
   const t = translations[language]
+  const gestor = eGestor(useSession().data?.user?.role)
 
   // Quantas leads novas chegaram a esta pessoa (volta a ver de minuto a minuto)
   const [novas, setNovas] = useState(0)
@@ -51,12 +54,12 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
             <Image src="/the-park-logo.png" alt="The Park" width={32} height={32} className="h-8 w-8 rounded-full" />
           </Link>
           <span className="font-bold text-gray-800 shrink-0 hidden sm:inline">CRM</span>
-          <Pesquisa />
+          {gestor ? <Pesquisa /> : <span className="flex-1" />}
           <LanguageSwitcher />
         </div>
         {/* Separadores */}
         <nav className="flex gap-1 px-4 overflow-x-auto border-t-4 border-park-600">
-          {SEPARADORES.map(s => (
+          {SEPARADORES.filter(s => gestor || !crmSoGestores(s.href)).map(s => (
             <Link
               key={s.href}
               href={s.href}

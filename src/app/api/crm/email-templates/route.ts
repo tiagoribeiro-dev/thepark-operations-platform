@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import EmailTemplate from '@/models/crm/EmailTemplate'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { validarTemplate } from '@/lib/crm/validarTemplate'
 
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   const t = validarTemplate(await req.json().catch(() => null))
   if (!t) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })

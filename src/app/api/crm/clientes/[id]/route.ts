@@ -6,7 +6,7 @@ import Booking from '@/models/crm/Booking'
 import Historico from '@/models/crm/Historico'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
 import { validarCliente } from '@/lib/crm/clientes'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
@@ -19,7 +19,7 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> cliente + histórico + visitas (check-ins com o mesmo email)
 export async function GET(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
@@ -54,7 +54,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 
 // PATCH -> editar (substitui os campos editáveis); com { lead } essa lead fica com os mesmos dados
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
@@ -88,7 +88,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE -> só admin
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })

@@ -8,7 +8,9 @@ import {
   ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, ArrowTopRightOnSquareIcon, MinusIcon, PlusIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
+import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
+import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, Partes, postJSON, valorDasPartes, type Parte } from '../Loja'
 import JuntarProdutos from './JuntarProdutos'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
@@ -48,6 +50,8 @@ export default function PaginaBooking() {
   const { id } = useParams<{ id: string }>()
   const router = useRouter()
   const t = useTextosBooking()
+  const eu = useSession().data?.user
+  const contas = eGestor(eu?.role) && podeVer(eu?.role, eu?.permissions, 'crm')
   const { language } = useLanguage()
   const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const [b, setB] = useState<Booking | null>(null)
@@ -191,7 +195,7 @@ export default function PaginaBooking() {
             <Secao titulo={t.sec_detalhes}>
               <Grelha>
                 <Item rotulo={t.nomeCliente} valor={b.nomeCliente} />
-                <Item rotulo={t.cliente} valor={b.cliente ? <Link href={`/crm/accounts/${b.cliente._id}`} className="text-park-700 hover:underline">{[b.cliente.nome, b.cliente.apelido].filter(Boolean).join(' ')}</Link> : ''} />
+                <Item rotulo={t.cliente} valor={b.cliente && contas ? <Link href={`/crm/accounts/${b.cliente._id}`} className="text-park-700 hover:underline">{[b.cliente.nome, b.cliente.apelido].filter(Boolean).join(' ')}</Link> : ''} />
                 <Item rotulo={t.emailCliente} valor={b.emailCliente} />
                 <Item rotulo={t.telefoneCliente} valor={b.telefoneCliente} />
                 <Item rotulo={t.tipoCliente} valor={b.tipoCliente} />

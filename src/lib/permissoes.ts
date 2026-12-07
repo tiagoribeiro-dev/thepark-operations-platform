@@ -18,6 +18,9 @@ export function foraDoHorario(role: unknown) {
 /** Admins e managers veem e distribuem todas as leads; os funcionários só veem as suas. */
 export const eGestor = (role: unknown) => normalizarRole(role) !== 'host'
 
+/** No CRM os funcionários só têm o Início e as Leads: as outras páginas são para admins e managers. */
+export const crmSoGestores = (pathname: string) => /^\/crm\/(?!leads(\/|$))/.test(pathname)
+
 // Todos os quadrados do portal
 export type Quadrado =
   | 'reservas'

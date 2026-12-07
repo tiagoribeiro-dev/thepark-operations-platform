@@ -27,24 +27,26 @@ export async function GET(req: Request) {
     const hoje = new Date().toISOString().slice(0, 10)
     const minhas = await leadsVisiveis(sessao)
     const abertas = { ...minhas, fase: { $nin: FASES_FECHADAS } }
-    const delas = eGestor(sessao.user.role) ? {} : { entidadeId: { $in: (await Enquiry.distinct('_id', minhas)).map(String) } }
+    const gestor = eGestor(sessao.user.role)
+    const eu = String(sessao.user.id)
+    const delas = gestor ? {} : { entidadeId: { $in: (await Enquiry.distinct('_id', minhas)).map(String) } }
     const paradas = { ...abertas, ultimoMovimento: { $lt: new Date(Date.now() - DIAS_PARADA * DIA) } }
     const [clientes, novos30, nAbertas, nNovas, nParadas, listaParadas, followUps, bloqueios, tarefas, emails] = await Promise.all([
-      Cliente.countDocuments(),
-      Cliente.countDocuments({ createdAt: { $gte: new Date(Date.now() - 30 * DIA) } }),
+      gestor ? Cliente.countDocuments() : 0,
+      gestor ? Cliente.countDocuments({ createdAt: { $gte: new Date(Date.now() - 30 * DIA) } }) : 0,
       Enquiry.countDocuments(abertas),
       Enquiry.countDocuments({ ...minhas, fase: 'new' }),
       Enquiry.countDocuments(paradas),
       Enquiry.find(paradas).sort({ ultimoMovimento: 1 }).limit(12).select('nome apelido empresa fase ultimoMovimento responsavel').lean<any[]>(),
       Enquiry.find({ ...abertas, dataLimite: { $gt: '', $lte: hoje } }).sort({ dataLimite: 1 }).limit(12).select('nome apelido empresa fase dataLimite telefone').lean<any[]>(),
       Enquiry.find({ ...minhas, fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.aceiteEm': -1, 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
-      Atividade.find({ ...delas, tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
+      Atividade.find({ ...(gestor ? {} : { $or: [{ 'responsavel.id': eu }, { responsavel: null, 'utilizador.id': eu }] }), tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
       EmailMensagem.find({ ...delas, direcao: 'recebido', lido: false }).sort({ data: -1 }).limit(12).select('entidadeId de assunto texto data').lean<any[]>(),
     ])
     const leads = await Enquiry.find({ _id: { $in: [...tarefas, ...emails].map(x => x.entidadeId) } }).select('nome apelido').lean<any[]>()
     const porId = new Map(leads.map(l => [String(l._id), nome(l)]))
     return NextResponse.json({
-      eu: String(sessao.user.id),
+      eu,
       clientes, novos30, abertas: nAbertas, novas: nNovas, paradas: nParadas,
       listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: l.responsavel?.nome ?? '' })),
       followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),

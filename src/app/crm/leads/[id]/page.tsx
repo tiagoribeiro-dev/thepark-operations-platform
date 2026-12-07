@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserIcon, UserPlusIcon } from '@heroicons/react/24/outline'
-import { eGestor, normalizarRole } from '@/lib/permissoes'
+import { eGestor, normalizarRole, podeVer } from '@/lib/permissoes'
 import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
 import { MUDOU } from '../AvisoLeads'
 import EnviarLead, { type Funcionario } from '../EnviarLead'
@@ -37,6 +37,7 @@ export default function DetalheLead() {
   const { data: session } = useSession()
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
   const gestor = eGestor(session?.user?.role)
+  const reservas = podeVer(session?.user?.role, session?.user?.permissions, 'bookings')
 
   const [enquiry, setEnquiry] = useState<any>(null)
   const [atividades, setAtividades] = useState<Atividade[]>([])
@@ -135,7 +136,7 @@ export default function DetalheLead() {
 
   const e = enquiry
   const aVer = !aEditar && !conta // nenhum formulário aberto
-  const empresa = e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa
+  const empresa = gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa
   const indiceAtual = ORDEM_FASES.indexOf(e.fase)
   const aberta = !FASES_FECHADAS.includes(e.fase)
   const mexida = e.ultimoMovimento ?? e.updatedAt
@@ -168,15 +169,15 @@ export default function DetalheLead() {
             {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
           </div>
           {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} />}
-          {aVer && (
+          {aVer && gestor && (
             <button onClick={abrirConta} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 rounded-md hover:bg-park-50">
               <UserPlusIcon className="h-4 w-4" />{e.cliente?.empresaId || e.cliente?.nif ? t.editar_conta : t.criar_conta}
             </button>
           )}
-          {aVer && e.booking && (
+          {aVer && reservas && e.booking && (
             <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">{t.ver_booking} {e.booking.numero}</Link>
           )}
-          {aVer && !e.booking && (
+          {aVer && reservas && !e.booking && (
             <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
           )}
           {aVer && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
@@ -274,7 +275,7 @@ export default function DetalheLead() {
                 <Dado rotulo={t.empresa} valor={empresa || '—'} />
                 {(['funcao', 'nif'] as const).map(k => (e.cliente?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.cliente[k]} /> : null))}
                 {CAMPOS_CLIENTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
-                <Dado rotulo={t.cliente} valor={e.cliente ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : '—'} />
+                <Dado rotulo={t.cliente} valor={e.cliente && gestor ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : e.cliente ? [e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ') : '—'} />
                 <Dado rotulo={t.criadaPor} valor={`${e.criadoPor?.nome || '—'} · ${new Date(e.createdAt).toLocaleDateString('pt-PT')}`} />
                 <Dado rotulo={t.responsavel} valor={e.enviada?.todos ? t.todos_func : e.responsavel?.nome || '—'} />
                 {(['formulario', 'pagina', 'campanha'] as const).map(k => (e.proveniencia?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.proveniencia[k]} /> : null))}

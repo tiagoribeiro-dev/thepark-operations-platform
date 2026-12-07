@@ -1,7 +1,7 @@
 // middleware.ts
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
-import { podeVer, quadradoDaPagina } from "@/lib/permissoes"
+import { crmSoGestores, eGestor, podeVer, quadradoDaPagina } from "@/lib/permissoes"
 
 export async function middleware(req: NextRequest) {
   // 1. Obter o token
@@ -36,6 +36,9 @@ export async function middleware(req: NextRequest) {
   if (quadrado && !podeVer(token?.role, token?.permissions, quadrado)) {
       return NextResponse.redirect(new URL('/portal?error=NaoAutorizado', req.url))
   }
+
+  // D: No CRM os funcionários só têm o Início e as Leads
+  if (crmSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/crm', req.url))
 
   return NextResponse.next()
 }
