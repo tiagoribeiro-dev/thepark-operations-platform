@@ -1,6 +1,6 @@
 // Verificação das contas dos campos: npx tsx scripts/verificar-campos.ts
 import assert from 'node:assert'
-import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados } from '../src/lib/crm/campos'
+import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos } from '../src/lib/crm/campos'
 assert.deepStrictEqual(camposDoGrupo(8), { precisa: 2, campos: 2, rondas: 1 })
 assert.deepStrictEqual(camposDoGrupo(33), { precisa: 6, campos: 3, rondas: 2 })
 const r = [{ hora: '15:00', pessoas: 12 }] // 2 campos 15:00-15:45
@@ -32,4 +32,12 @@ assert.deepStrictEqual(ver(longa)[0], [0, 900, 1020, false])
 assert.strictEqual(verHora(longa, '14:00', 2).rondas, 1)
 assert.strictEqual(verHora(longa, '14:00', 2, 75).rondas, 0) // até às 15:15 já apanha a outra
 assert(campoLivre(dia, 0, 1050, 60) && !campoLivre(dia, 0, 1050, 75))
+// Campos escolhidos à mão: ficam onde se marcou e os outros arrumam-se à volta
+assert.deepStrictEqual(lerCampos([3, 1, 1, 4, 'x']), [1, 3])
+assert.deepStrictEqual(lerCampos(undefined), [])
+assert.deepStrictEqual(ver([{ hora: '14:30', pessoas: 6 }, { hora: '15:00', pessoas: 6, campos: [1] } as any]), [[0, 900, 945, false], [1, 870, 915, false]])
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [1, 2, 3] } as any]).map(x => x[0]), [0, 1, 2])
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 12, campos: [2] } as any]), [[1, 900, 990, false]]) // 12 num só campo: 2 rondas
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [2] }, { hora: '15:30', pessoas: 2, campos: [2] }] as any).map(x => x[3]), [false, true])
+assert.strictEqual(camposOcupados([{ hora: '15:00', pessoas: 2, campos: [2, 3] }], '15:00'), 2)
 console.log('ok')

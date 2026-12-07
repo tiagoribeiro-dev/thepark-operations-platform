@@ -4,11 +4,11 @@ import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { CAMPOS, SESSAO_MIN, arrumar, campoLivre, camposDoGrupo, hhmm, minutos, verHora } from '@/lib/crm/campos'
 
-type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number }
+type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[] }
 
 const TXT = {
-  pt: { campo: 'Campo', livre: 'Livre', das: 'Das', as: 'às', arrastar: 'Arraste para mudar a hora', esticar: 'Arraste para mudar a hora de fim', passou: 'O dia já acabou.', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', pessoas: '{n} pessoas' },
-  en: { campo: 'Arena', livre: 'Free', das: 'From', as: 'to', arrastar: 'Drag to change the time', esticar: 'Drag to change the end time', passou: 'The day is over.', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', pessoas: '{n} people' },
+  pt: { campo: 'Campo', campos: 'Campos', livre: 'Livre', das: 'Das', as: 'às', arrastar: 'Arraste para mudar a hora', esticar: 'Arraste para mudar a hora de fim', passou: 'O dia já acabou.', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', pessoas: '{n} pessoas' },
+  en: { campo: 'Arena', campos: 'Arenas', livre: 'Free', das: 'From', as: 'to', arrastar: 'Drag to change the time', esticar: 'Drag to change the end time', passou: 'The day is over.', ocupado: 'Busy', dia: 'Pick another day', aCarregar: 'Loading...', erro: 'Could not load availability.', pre: 'hold', pessoas: '{n} people' },
 }
 const caixaHora = 'px-2 py-1.5 border border-gray-300 rounded-lg font-semibold text-gray-900'
 const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
@@ -27,16 +27,16 @@ const somar = (data: string, dias: number) => {
 }
 
 /** Os 3 campos ao longo do dia, com o que está livre e quem lá está, e os dias à volta para saltar. Sem aoHora é só para ver.
- *  Carrega-se numa hora e arrasta-se o bloco; duracao (minutos) é 0 enquanto ninguém a muda: 45 min por ronda. */
-export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, aoHora, pessoas = 1, lead = '', comDias = true }: {
-  data: string; aoData?: (d: string) => void; hora?: string; duracao?: number; aoHora?: (h: string, duracao: number) => void; pessoas?: number; lead?: string; comDias?: boolean
+ *  Carrega-se numa hora e arrasta-se, para baixo (mais tempo) e para o lado (mais campos).
+ *  duracao (minutos) é 0 enquanto ninguém a muda: 45 min por ronda. campos são os escolhidos, de 1 a 3. */
+export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, campos = [], aoHora, pessoas = 1, lead = '', comDias = true }: {
+  data: string; aoData?: (d: string) => void; hora?: string; duracao?: number; campos?: number[]; aoHora?: (h: string, duracao: number, campos: number[]) => void; pessoas?: number; lead?: string; comDias?: boolean
 }) {
   const { language } = useLanguage()
   const t = TXT[language === 'en' ? 'en' : 'pt']
   const local = language === 'en' ? 'en-GB' : 'pt-PT'
   const [dias, setDias] = useState<Record<string, Ocupado[]> | null>(null)
   const [erro, setErro] = useState(false)
-  const [campo, setCampo] = useState(0) // onde se carregou: é por aí que o grupo começa a ocupar campos
   const colunas = useRef<(HTMLDivElement | null)[]>([])
   const arrastou = useRef(false)
   const de = comDias ? somar(data, -3) : data
@@ -60,18 +60,33 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
   // O quadro vai das 10h às 21h, ou mais se houver reservas fora disso; hoje só mostra o que falta do dia
   const blocos = arrumar(ocupados)
   const primeira = data === hojeStr ? agora.getHours() : Math.max(8, Math.min(10, ...blocos.map(b => Math.floor(b.ini / 60))))
-  const escolha = aoHora && hora && !passou(data, hora) ? verHora(ocupados, hora, pessoas, duracao || undefined) : null
+  const marcada = !!aoHora && !!hora && !passou(data, hora)
+  const escolhidos = marcada ? campos.map(c => c - 1) : []
+  const grupo = camposDoGrupo(pessoas)
   const inicio = hora ? minutos(hora) : 0
-  const fim = inicio + (duracao || SESSAO_MIN * (escolha?.rondas || camposDoGrupo(pessoas).rondas))
-  const ultima = Math.min(24, Math.max(21, ...blocos.map(b => Math.ceil(b.ate / 60)), escolha ? Math.ceil(fim / 60) : 0))
+  const dura = (nCampos: number) => duracao || SESSAO_MIN * Math.ceil(grupo.precisa / nCampos)
+  const fim = inicio + dura(escolhidos.length || grupo.campos)
+  const ultima = Math.min(24, Math.max(21, ...blocos.map(b => Math.ceil(b.ate / 60)), marcada ? Math.ceil(fim / 60) : 0))
   const linhas = Array.from({ length: Math.max(0, ultima - Math.max(8, primeira)) }, (_, i) => Math.max(8, primeira) + i)
   const lugar = (ini: number, ate: number) => ({ top: ((ini - linhas[0] * 60) / 60) * PX, height: ((ate - ini) / 60) * PX - 4 })
-  // O grupo na hora escolhida: em que campos fica
+  // Os campos livres para o grupo, a começar no que está mais perto
   const camposPara = (ini: number, durante: number, perto: number) =>
-    CADA_CAMPO.filter(c => campoLivre(blocos, c, ini, durante)).sort((a, b) => Math.abs(a - perto) - Math.abs(b - perto)).slice(0, camposDoGrupo(pessoas).precisa)
-  const escolhidos = escolha?.rondas ? camposPara(inicio, duracao || SESSAO_MIN, campo) : []
+    CADA_CAMPO.filter(c => campoLivre(blocos, c, ini, durante)).sort((a, b) => Math.abs(a - perto) - Math.abs(b - perto)).slice(0, grupo.campos)
+  const livres = (cs: number[], ini: number, durante: number) => cs.length > 0 && cs.every(c => campoLivre(blocos, c, ini, durante))
+  const marcar = (ini: number, dura: number, cs: number[]) => aoHora!(hhmm(ini), dura, cs.map(c => c + 1).sort())
+  // Mudou o dia, a hora ou o tamanho do grupo: se os campos escolhidos já não servem, escolhe outros
+  const grupoAntes = useRef(grupo.campos)
+  useEffect(() => {
+    if (!dias || !marcada) return
+    const mudou = grupoAntes.current !== grupo.campos
+    grupoAntes.current = grupo.campos
+    if (livres(escolhidos, inicio, duracao || SESSAO_MIN) && (!mudou || escolhidos.length === grupo.campos)) return
+    const novos = camposPara(inicio, duracao || SESSAO_MIN, escolhidos[0] ?? 0)
+    if (novos.length || escolhidos.length) marcar(inicio, duracao, novos)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dias, data, hora, grupo.campos, campos.length])
   // O mais tarde que pode acabar sem passar por cima de outra reserva
-  const ateLivre = (campos: number[], ini: number) => Math.min(FECHO, ...blocos.filter(b => campos.includes(b.campo) && b.ini >= ini + SESSAO_MIN).map(b => b.ini))
+  const ateLivre = (cs: number[], ini: number) => Math.min(FECHO, ...blocos.filter(b => cs.includes(b.campo) && b.ini >= ini + SESSAO_MIN).map(b => b.ini))
 
   // Segue o rato (ou o dedo) até se largar: dá o minuto do dia e o campo por baixo dele, e quantos minutos já andou
   const seguir = (e: Ponteiro, aoMexer: (p: { minuto: number; campo: number; andou: number }) => void) => {
@@ -97,18 +112,20 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
     window.addEventListener('pointercancel', largar)
   }
   const quarto = (m: number) => Math.round(m / 15) * 15
-  const esticar = (campos: number[], ini: number, ate: number) => aoHora!(hhmm(ini), Math.max(SESSAO_MIN, Math.min(quarto(ate), ateLivre(campos, ini)) - ini))
-  // A partir de uma hora livre: puxa-se para baixo até à hora a que acaba
+  const esticar = (cs: number[], ini: number, ate: number) => marcar(ini, Math.max(SESSAO_MIN, Math.min(quarto(ate), ateLivre(cs, ini)) - ini), cs)
+  // A partir de uma hora livre: puxa-se para baixo até à hora a que acaba e para o lado para apanhar mais campos
   const puxar = (e: Ponteiro, c: number, ini: number) => {
     if (e.pointerType === 'touch') return // no telemóvel arrastar o quadro faz scroll
-    const campos = camposPara(ini, SESSAO_MIN, c)
-    seguir(e, p => { setCampo(c); esticar(campos, ini, p.minuto) })
+    seguir(e, p => esticar(
+      p.campo === c ? camposPara(ini, SESSAO_MIN, c) : CADA_CAMPO.filter(x => x >= Math.min(c, p.campo) && x <= Math.max(c, p.campo) && campoLivre(blocos, x, ini)),
+      ini, p.minuto,
+    ))
   }
-  const mover = (e: Ponteiro) => seguir(e, p => {
+  const mover = (e: Ponteiro, c: number) => seguir(e, p => {
     const ini = Math.max(minutos(HORAS[0]), Math.min(minutos(HORAS[HORAS.length - 1]), inicio + quarto(p.andou)))
-    if (passou(data, hhmm(ini)) || camposPara(ini, fim - inicio, p.campo).length < escolhidos.length) return
-    setCampo(p.campo)
-    aoHora!(hhmm(ini), duracao)
+    const aoLado = escolhidos.map(x => x + p.campo - c)
+    const novos = aoLado.every(x => CADA_CAMPO.includes(x)) ? aoLado : escolhidos
+    if (!passou(data, hhmm(ini)) && livres(novos, ini, fim - inicio)) marcar(ini, duracao, novos)
   })
 
   return (
@@ -160,12 +177,12 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
                   const classe = 'block w-full rounded-lg border border-park-300 bg-park-50'
                   const estilo = { height: PX - 4, marginBottom: 4 }
                   return aoHora
-                    ? <button key={h} type="button" onPointerDown={e => puxar(e, c, minutos(q))} onClick={() => { if (!arrastou.current) { setCampo(c); aoHora(q, 0) } }}
+                    ? <button key={h} type="button" onPointerDown={e => puxar(e, c, minutos(q))} onClick={() => { if (!arrastou.current) marcar(minutos(q), 0, camposPara(minutos(q), SESSAO_MIN, c)) }}
                         aria-label={`${t.campo} ${c + 1}, ${q}: ${t.livre}`} style={estilo} className={`${classe} select-none hover:bg-park-100 hover:border-park-600`} />
                     : <div key={h} style={estilo} className={classe} />
                 })}
                 {escolhidos.includes(c) && (
-                  <div onPointerDown={mover} title={t.arrastar} style={lugar(inicio, fim)} className="absolute inset-x-0 rounded-lg bg-park-600 text-white text-xs font-bold flex items-center justify-center shadow select-none touch-none cursor-grab active:cursor-grabbing">
+                  <div onPointerDown={e => mover(e, c)} title={t.arrastar} style={lugar(inicio, fim)} className="absolute inset-x-0 rounded-lg bg-park-600 text-white text-xs font-bold flex items-center justify-center shadow select-none touch-none cursor-grab active:cursor-grabbing">
                     {hora}–{hhmm(fim)}
                     <span onPointerDown={e => seguir(e, p => esticar(escolhidos, inicio, fim + p.andou))} title={t.esticar} className="absolute inset-x-0 bottom-0 h-3 flex items-end justify-center pb-1 cursor-ns-resize touch-none">
                       <span className="h-1 w-8 rounded-full bg-white/70" />
@@ -189,17 +206,30 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
           {aoHora && hora && (
             <div className="flex flex-wrap items-center gap-2 text-sm text-gray-600">
               <label className="flex items-center gap-2">{t.das}
-                <select value={hora} onChange={e => aoHora(e.target.value, duracao)} className={caixaHora}>
+                <select value={hora} onChange={e => aoHora(e.target.value, duracao, campos)} className={caixaHora}>
                   {HORAS.includes(hora) ? null : <option>{hora}</option>}
                   {HORAS.filter(h => h === hora || !passou(data, h)).map(h => <option key={h} value={h}>{h}{rondas(data, h) ? '' : ` · ${t.ocupado}`}</option>)}
                 </select>
               </label>
               <label className="flex items-center gap-2">{t.as}
-                <select value={fim} onChange={e => aoHora(hora, Number(e.target.value) - inicio)} className={caixaHora}>
+                <select value={fim} onChange={e => aoHora(hora, Number(e.target.value) - inicio, campos)} className={caixaHora}>
                   {Array.from({ length: Math.max(1, (Math.max(FECHO, fim) - inicio - SESSAO_MIN) / 15 + 1) }, (_, i) => inicio + SESSAO_MIN + i * 15)
                     .map(m => <option key={m} value={m} disabled={m !== fim && m > ateLivre(escolhidos, inicio)}>{hhmm(m)}</option>)}
                 </select>
               </label>
+              <div role="group" aria-label={t.campos} className="flex items-center gap-1 ml-auto">
+                <span className="mr-1">{t.campos}</span>
+                {CADA_CAMPO.map(c => {
+                  const sim = escolhidos.includes(c)
+                  const novos = sim ? escolhidos.filter(x => x !== c) : [...escolhidos, c]
+                  const pode = sim ? livres(novos, inicio, dura(novos.length)) : campoLivre(blocos, c, inicio, dura(novos.length))
+                  return (
+                    <button key={c} type="button" aria-pressed={sim} disabled={!pode && !sim} title={pode || sim ? '' : t.ocupado}
+                      onClick={() => { if (pode) marcar(inicio, duracao, novos) }}
+                      className={`h-9 w-9 rounded-lg border font-bold ${sim ? 'bg-park-600 border-park-600 text-white' : pode ? 'border-park-300 text-park-800 hover:border-park-600' : 'border-gray-100 bg-gray-100 text-gray-400 line-through'}`}>{c + 1}</button>
+                  )
+                })}
+              </div>
             </div>
           )}
         </>

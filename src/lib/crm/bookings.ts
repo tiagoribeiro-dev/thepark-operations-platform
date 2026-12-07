@@ -2,6 +2,7 @@
 // (a coleção que o check-in e o Criar Horários já usam).
 import mongoose from 'mongoose'
 import Reservation from '@/models/Reservation'
+import { lerCampos } from './campos'
 import { ESTADOS_BOOKING, TIPOS_BOOKING, ORIGENS_BOOKING } from '@/models/crm/Booking'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -32,6 +33,7 @@ export function validarBooking(b: any) {
     hora: formato(HORA, b.hora),
     horas: Number.isFinite(horas) && horas >= 0 ? Math.min(24, Math.round(horas * 4) / 4) : 1,
     horasMarcadas: b.horasMarcadas === true,
+    campos: lerCampos(b.campos),
     pessoas: inteiro(b.pessoas, 0, 10000),
     descricao: txt(b.descricao, 500),
     nomeCliente: txt(b.nomeCliente, 160),

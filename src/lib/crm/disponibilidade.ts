@@ -3,7 +3,7 @@ import Booking from '@/models/crm/Booking'
 import Enquiry from '@/models/crm/Enquiry'
 import Reservation from '@/models/Reservation'
 
-export type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number }
+export type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[] }
 
 // Alugueres de sala e vendas ao balcão não usam os campos
 const JOGAM = ['experience', 'kids_party', 'adult_party', 'teambuilding', 'school']
@@ -21,14 +21,14 @@ export async function ocupacao(de: string, ate: string, semLead = ''): Promise<R
   const datas = { $gte: de, $lte: ate }
   const [bookings, leads, antigas] = await Promise.all([
     Booking.find({ data: datas, tipo: { $in: JOGAM }, estado: { $nin: ['cancelled', 'no_show'] }, ...(semLead ? { enquiry: { $ne: semLead } } : {}) })
-      .select('data hora horas horasMarcadas pessoas nomeCliente').lean<any[]>(),
+      .select('data hora horas horasMarcadas campos pessoas nomeCliente').lean<any[]>(),
     Enquiry.find({ 'bloqueio.data': datas, ...preReservaAtiva(), ...(semLead ? { _id: { $ne: semLead } } : {}) }).select('bloqueio nome apelido').lean<any[]>(),
     Reservation.find({ date: datas, bookingId: { $exists: false } }).select('date startTime people customerName').lean<any[]>(),
   ])
   const dias: Record<string, Ocupado[]> = {}
   const juntar = (data: string, o: Ocupado) => { if (HORA.test(o.hora) && o.pessoas > 0) (dias[data] ??= []).push(o) }
-  for (const b of bookings) juntar(b.data, { hora: b.hora, pessoas: b.pessoas, nome: b.nomeCliente, minutos: b.horasMarcadas ? b.horas * 60 : undefined })
-  for (const l of leads) juntar(l.bloqueio.data, { hora: l.bloqueio.hora, pessoas: l.bloqueio.pessoas, minutos: l.bloqueio.minutos, nome: [l.nome, l.apelido].filter(Boolean).join(' '), preReserva: true })
+  for (const b of bookings) juntar(b.data, { hora: b.hora, pessoas: b.pessoas, nome: b.nomeCliente, minutos: b.horasMarcadas ? b.horas * 60 : undefined, campos: b.campos })
+  for (const l of leads) juntar(l.bloqueio.data, { hora: l.bloqueio.hora, pessoas: l.bloqueio.pessoas, minutos: l.bloqueio.minutos, campos: l.bloqueio.campos, nome: [l.nome, l.apelido].filter(Boolean).join(' '), preReserva: true })
   for (const r of antigas) juntar(r.date, { hora: r.startTime ?? '', pessoas: r.people ?? 0, nome: r.customerName ?? '' })
   return dias
 }

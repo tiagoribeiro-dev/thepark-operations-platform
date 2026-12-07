@@ -4,7 +4,7 @@ import { useTextosBooking, paraCentimos, hojeISO, type TextosBooking } from './t
 import SeletorHora from '@/app/components/SeletorHora'
 
 export type ValoresBooking = {
-  estado: string; tipo: string; origem: string; data: string; hora: string; horas: number; pessoas: number
+  estado: string; tipo: string; origem: string; data: string; hora: string; horas: number; campos: number[]; pessoas: number
   descricao: string; nomeCliente: string; emailCliente: string; telefoneCliente: string; tipoCliente: string
   codigoPromocional: string; descontoCentimos: number; notas: string; motivoCancelamento: string
   festa: { aniversariante: string; idade?: number; horaChegada: string; comida: string; dietas: string; extras: string }
@@ -12,7 +12,7 @@ export type ValoresBooking = {
 }
 
 export const bookingVazia = (): ValoresBooking => ({
-  estado: 'booked', tipo: 'experience', origem: 'phone', data: hojeISO(), hora: '', horas: 1, pessoas: 1,
+  estado: 'booked', tipo: 'experience', origem: 'phone', data: hojeISO(), hora: '', horas: 1, campos: [], pessoas: 1,
   descricao: '', nomeCliente: '', emailCliente: '', telefoneCliente: '', tipoCliente: 'B2C',
   codigoPromocional: '', descontoCentimos: 0, notas: '', motivoCancelamento: '',
   festa: { aniversariante: '', horaChegada: '', comida: '', dietas: '', extras: '' },
@@ -87,10 +87,10 @@ export default function FormBooking({
           </select>
         </Campo>
         <Campo rotulo={`${t.data} *`}>
-          <input type="date" value={v.data} onChange={e => mudar('data', e.target.value)} required className={campo} />
+          <input type="date" value={v.data} onChange={e => { mudar('data', e.target.value); mudar('campos', []) }} required className={campo} />
         </Campo>
         <Campo rotulo={`${t.hora} *`}>
-          <SeletorHora value={v.hora} onChange={h => mudar('hora', h)} required className={campo} />
+          <SeletorHora value={v.hora} onChange={h => { mudar('hora', h); mudar('campos', []) }} required className={campo} />
         </Campo>
         <Campo rotulo={t.horas}>
           <input type="number" min={0} max={24} step={0.25} value={v.horas} onChange={e => mudar('horas', Number(e.target.value))} className={campo} />
@@ -98,6 +98,15 @@ export default function FormBooking({
         <Campo rotulo={t.pessoas}>
           <input type="number" min={0} max={10000} value={v.pessoas} onChange={e => mudar('pessoas', Number(e.target.value))} className={campo} />
         </Campo>
+        <div>
+          <span className="block text-xs font-medium text-gray-600 mb-1">{t.camposJogo} <span className="font-normal text-gray-400">({t.campos_auto})</span></span>
+          <div role="group" aria-label={t.camposJogo} className="flex gap-1">
+            {[1, 2, 3].map(c => {
+              const sim = v.campos.includes(c)
+              return <button key={c} type="button" aria-pressed={sim} onClick={() => mudar('campos', sim ? v.campos.filter(x => x !== c) : [...v.campos, c].sort())} className={`h-9 w-9 rounded-lg border font-bold ${sim ? 'bg-park-600 border-park-600 text-white' : 'border-park-300 text-park-800 hover:border-park-600'}`}>{c}</button>
+            })}
+          </div>
+        </div>
         <Campo rotulo={t.tipo}>
           <select value={v.tipo} onChange={e => mudar('tipo', e.target.value)} className={campo}>
             {Object.entries(t.tipos).filter(([k]) => k !== 'sale').map(([k, n]) => <option key={k} value={k}>{n}</option>)}

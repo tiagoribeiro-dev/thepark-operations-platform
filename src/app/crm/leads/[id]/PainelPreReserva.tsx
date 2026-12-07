@@ -8,11 +8,12 @@ import { useTextosEnquiry, hoje, dataPT, FASES_FECHADAS } from '../textos'
 /** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
 export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: (texto: string) => void }) {
   const t = useTextosEnquiry()
-  const b = lead.bloqueio as { data: string; hora: string; minutos?: number; pessoas: number; ate: string } | undefined
+  const b = lead.bloqueio as { data: string; hora: string; minutos?: number; campos?: number[]; pessoas: number; ate: string } | undefined
   const ativo = !!b && new Date(b.ate) > new Date()
   const [data, setData] = useState('')
   const [hora, setHora] = useState('')
   const [duracao, setDuracao] = useState(0)
+  const [campos, setCampos] = useState<number[]>([])
   const [pessoas, setPessoas] = useState(1)
   const [dias, setDias] = useState('3')
   const [ocupado, setOcupado] = useState(false)
@@ -24,15 +25,16 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
     setData(d && d >= hoje() ? d : hoje())
     setHora(b?.hora || lead.horaPretendida || '')
     setDuracao(b?.minutos || 0)
+    setCampos(b?.campos ?? [])
     setPessoas(b?.pessoas || lead.pessoas || 1)
-  }, [lead._id, b?.data, b?.hora, b?.minutos, b?.pessoas, lead.dataPretendida, lead.horaPretendida, lead.pessoas])
+  }, [lead._id, b?.data, b?.hora, b?.minutos, b?.campos?.join(), b?.pessoas, lead.dataPretendida, lead.horaPretendida, lead.pessoas])
 
   const bloquear = async (forcar = false): Promise<void> => {
     setErro('')
     setOcupado(true)
     const r = await fetch(`/api/crm/enquiries/${id}/bloqueio`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ data, hora, minutos: duracao, pessoas, dias: Number(dias), forcar }),
+      body: JSON.stringify({ data, hora, minutos: duracao, campos, pessoas, dias: Number(dias), forcar }),
     }).catch(() => null)
     const j = await r?.json().catch(() => ({}))
     setOcupado(false)
@@ -61,7 +63,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       <h2 className="font-semibold text-gray-800">{t.disponibilidade}</h2>
       {b && !lead.booking && (
         <div className={`rounded-lg px-3 py-2 text-sm ${ativo ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
-          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {horas(b.hora, b.minutos)} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
+          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {dataPT(b.data)} · {horas(b.hora, b.minutos)}{b.campos?.length ? ` · ${t.campos} ${b.campos.join(', ')}` : ''} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
           <p className="flex flex-wrap items-center gap-x-3">
             {(ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
             {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
@@ -69,7 +71,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
         </div>
       )}
       {podeBloquear && !b && <p className="text-xs text-gray-500">{t.pre_explica}</p>}
-      <Disponibilidade data={data} aoData={setData} hora={hora} duracao={duracao} aoHora={(h, d) => { setHora(h); setDuracao(d) }} pessoas={pessoas} lead={id} />
+      <Disponibilidade data={data} aoData={setData} hora={hora} duracao={duracao} campos={campos} aoHora={(h, d, c) => { setHora(h); setDuracao(d); setCampos(c) }} pessoas={pessoas} lead={id} />
       {hora && (
         <div className="border-t border-gray-100 pt-3 space-y-2">
           <div className="flex flex-wrap items-center gap-2 text-sm">

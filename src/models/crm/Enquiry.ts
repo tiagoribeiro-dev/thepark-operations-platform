@@ -31,7 +31,7 @@ const EnquirySchema = new Schema(
 
     // Pré-reserva: estes campos de jogo ficam ocupados até "ate"; depois ficam livres sozinhos
     bloqueio: {
-      type: new Schema({ data: String, hora: String, minutos: Number, pessoas: Number, ate: Date, utilizador: { id: String, nome: String } }, { _id: false }),
+      type: new Schema({ data: String, hora: String, minutos: Number, campos: { type: [Number], default: undefined }, pessoas: Number, ate: Date, utilizador: { id: String, nome: String } }, { _id: false }),
       default: undefined,
     },
 

@@ -4,8 +4,12 @@ export const CAMPOS = 3
 export const POR_CAMPO = 6
 export const SESSAO_MIN = 45
 
-// minutos = duração marcada à mão; sem isso são 45 min por ronda
-export type Ocupacao = { hora: string; pessoas: number; minutos?: number }
+// O que se marcou à mão: minutos = quanto tempo (senão são 45 min por ronda); campos = quais, de 1 a 3 (senão os que estiverem livres)
+export type Ocupacao = { hora: string; pessoas: number; minutos?: number; campos?: number[] }
+const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
+
+/** Lista de campos (1 a 3) vinda do browser, sem repetidos nem inventados. */
+export const lerCampos = (v: unknown) => (Array.isArray(v) ? CADA_CAMPO.map(c => c + 1).filter(c => v.includes(c)) : [])
 
 export const minutos = (h: string) => Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5))
 export const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
@@ -17,21 +21,13 @@ export function camposDoGrupo(pessoas: number) {
   return { precisa, campos, rondas: Math.ceil(precisa / campos) }
 }
 
-const duracao = (r: Ocupacao) => r.minutos || camposDoGrupo(r.pessoas).rondas * SESSAO_MIN
+const quantos = (r: Ocupacao) => r.campos?.length || camposDoGrupo(r.pessoas).campos
+export const duracao = (r: Ocupacao) => r.minutos || Math.ceil(camposDoGrupo(r.pessoas).precisa / quantos(r)) * SESSAO_MIN
 
-// Campos ocupados no pior momento entre [inicio, inicio+durante)
+// Quantos campos não estão livres durante o tempo todo, a começar a esta hora
 export function camposOcupados(reservas: Ocupacao[], hora: string, durante = SESSAO_MIN) {
-  const ini = minutos(hora)
-  let pior = 0
-  for (let m = ini; m < ini + durante; m += 5) {
-    let n = 0
-    for (const r of reservas) {
-      const a = minutos(r.hora)
-      if (m >= a && m < a + duracao(r)) n += camposDoGrupo(r.pessoas).campos
-    }
-    pior = Math.max(pior, n)
-  }
-  return Math.min(CAMPOS, pior)
+  const blocos = arrumar(reservas)
+  return CADA_CAMPO.filter(c => !campoLivre(blocos, c, minutos(hora), durante)).length
 }
 
 // Como fica um grupo novo àquela hora: livres, rondas que vai fazer (0 = não há campo)
@@ -64,22 +60,26 @@ export function horasCheias(reservas: Ocupacao[], pessoas: number, de = '10:00',
   return lista
 }
 
-/** Arruma as reservas de um dia pelos campos, para se verem lado a lado (a aplicação não guarda qual é o campo de cada uma).
- *  Cada bloco é um campo ocupado, em minutos; aMais = marcada por cima de outra. */
+/** Arruma as reservas de um dia pelos campos, para se verem lado a lado: primeiro as que têm os campos escolhidos, depois as outras.
+ *  Cada bloco é um campo (0 a 2) ocupado, em minutos; aMais = marcada por cima de outra. */
 export function arrumar<T extends Ocupacao>(reservas: T[]) {
-  const fim: number[] = Array(CAMPOS).fill(0)
-  return [...reservas].sort((a, b) => minutos(a.hora) - minutos(b.hora) || b.pessoas - a.pessoas).flatMap(reserva => {
-    const { campos } = camposDoGrupo(reserva.pessoas)
+  const blocos: { campo: number; ini: number; ate: number; aMais: boolean; reserva: T }[] = []
+  const ordem = [...reservas].sort((a, b) => Number(!a.campos?.length) - Number(!b.campos?.length) || minutos(a.hora) - minutos(b.hora) || b.pessoas - a.pessoas)
+  for (const reserva of ordem) {
     const ini = minutos(reserva.hora)
     const ate = ini + duracao(reserva)
-    // Primeiro o campo que vagou há menos tempo, para os outros ficarem seguidos; se não há, o que vaga mais cedo
-    const livres = fim.map((f, campo) => ({ f, campo })).filter(x => x.f <= ini).sort((a, b) => b.f - a.f || a.campo - b.campo)
-    const cheios = fim.map((f, campo) => ({ f, campo })).filter(x => x.f > ini).sort((a, b) => a.f - b.f)
-    return [...livres, ...cheios].slice(0, campos).map(({ f, campo }) => {
-      fim[campo] = Math.max(f, ate)
-      return { campo, ini, ate, aMais: f > ini, reserva }
+    const estado = CADA_CAMPO.map(campo => {
+      const dele = blocos.filter(b => b.campo === campo)
+      const porCima = dele.filter(b => b.ini < ate && b.ate > ini)
+      return { campo, cheio: porCima.length > 0, vaga: Math.max(0, ...(porCima.length ? porCima : dele.filter(b => b.ate <= ini)).map(b => b.ate)) }
     })
-  })
+    // Sem campos escolhidos: primeiro o que vagou há menos tempo, para os outros ficarem seguidos; se não há, o que vaga mais cedo
+    const onde = reserva.campos?.length
+      ? estado.filter(e => reserva.campos!.includes(e.campo + 1))
+      : estado.sort((a, b) => Number(a.cheio) - Number(b.cheio) || (a.cheio ? a.vaga - b.vaga : b.vaga - a.vaga) || a.campo - b.campo).slice(0, quantos(reserva))
+    blocos.push(...onde.map(e => ({ campo: e.campo, ini, ate, aMais: e.cheio, reserva })))
+  }
+  return blocos
 }
 
 /** O campo está livre a partir deste minuto, durante uma sessão (ou o tempo que se quiser)? */
