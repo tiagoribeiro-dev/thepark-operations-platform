@@ -15,6 +15,7 @@ import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
 import { precoUnitario, type Desconto } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
+import SeletorHora from '@/app/components/SeletorHora'
 
 const ICONE: Record<string, typeof CakeIcon> = {
   experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
@@ -429,7 +430,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
             {produtos.map(p => <option key={p._id} value={p._id}>{p.nome} — {euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</option>)}
           </select>
           <input type="number" min={1} max={10000} value={quantidade} onChange={e => setQuantidade(Number(e.target.value) || 1)} className={`${caixa} w-20`} title={t.quantidade} />
-          <input type="time" value={hora} onChange={e => setHora(e.target.value)} className={`${caixa} w-28`} title={t.hora} />
+          <SeletorHora value={hora} onChange={setHora} className={`${caixa} w-28`} title={t.hora} />
           <button onClick={juntar} disabled={!produtoId} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.juntar}</button>
         </div>
       )}

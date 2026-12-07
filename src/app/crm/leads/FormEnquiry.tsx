@@ -1,6 +1,7 @@
 'use client'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTextosEnquiry } from './textos'
+import SeletorHora from '@/app/components/SeletorHora'
 
 export type ValoresEnquiry = {
   nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B'
@@ -118,7 +119,7 @@ export default function FormEnquiry({
             <input type="number" min={0} max={10000} value={v.pessoas || ''} onChange={e => mudar('pessoas', Number(e.target.value) || 0)} className={campo} />
           </Campo>
           <Campo label={t.dataPretendida}>{texto('dataPretendida', { type: 'date' })}</Campo>
-          <Campo label={t.horaPretendida}>{texto('horaPretendida', { type: 'time', step: 900 })}</Campo>
+          <Campo label={t.horaPretendida}><SeletorHora value={v.horaPretendida} onChange={h => mudar('horaPretendida', h)} className={campo} /></Campo>
           <Campo label={t.pacote}>{texto('pacote', { maxLength: 200 })}</Campo>
           <Campo label={t.formulaBar}>{texto('formulaBar', { maxLength: 200 })}</Campo>
           <Campo label={t.formulaCatering}>{texto('formulaCatering', { maxLength: 200 })}</Campo>

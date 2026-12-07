@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { useTextosBooking, paraCentimos, hojeISO, type TextosBooking } from './textos'
+import SeletorHora from '@/app/components/SeletorHora'
 
 export type ValoresBooking = {
   estado: string; tipo: string; origem: string; data: string; hora: string; horas: number; pessoas: number
@@ -89,7 +90,7 @@ export default function FormBooking({
           <input type="date" value={v.data} onChange={e => mudar('data', e.target.value)} required className={campo} />
         </Campo>
         <Campo rotulo={`${t.hora} *`}>
-          <input type="time" value={v.hora} onChange={e => mudar('hora', e.target.value)} required className={campo} />
+          <SeletorHora value={v.hora} onChange={h => mudar('hora', h)} required className={campo} />
         </Campo>
         <Campo rotulo={t.horas}>
           <input type="number" min={0} max={24} step={0.25} value={v.horas} onChange={e => mudar('horas', Number(e.target.value))} className={campo} />
@@ -141,7 +142,7 @@ export default function FormBooking({
             <input type="number" min={1} max={150} value={v.festa.idade ?? ''} onChange={e => mudarFesta('idade', e.target.value ? Number(e.target.value) : undefined)} className={campo} />
           </Campo>
           <Campo rotulo={t.horaChegada}>
-            <input type="time" value={v.festa.horaChegada} onChange={e => mudarFesta('horaChegada', e.target.value)} className={campo} />
+            <SeletorHora value={v.festa.horaChegada} onChange={h => mudarFesta('horaChegada', h)} className={campo} />
           </Campo>
           <Campo rotulo={t.comida}>
             <input value={v.festa.comida} onChange={e => mudarFesta('comida', e.target.value)} maxLength={1000} className={campo} />
