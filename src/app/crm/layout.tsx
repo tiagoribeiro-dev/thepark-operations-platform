@@ -15,8 +15,8 @@ const SEPARADORES: { href: string; titulo: Chave; pronto: boolean }[] = [
   { href: '/crm', titulo: 'crm_nav_home', pronto: true },
   { href: '/crm/accounts', titulo: 'crm_nav_clients', pronto: true },
   { href: '/crm/leads', titulo: 'crm_nav_enquiries', pronto: true },
-  { href: '/crm/checkin', titulo: 'crm_nav_checkin', pronto: false },
-  { href: '/crm/dashboards', titulo: 'crm_nav_dashboards', pronto: false },
+  { href: '/crm/checkin', titulo: 'crm_nav_checkin', pronto: true },
+  { href: '/crm/dashboards', titulo: 'crm_nav_dashboards', pronto: true },
   { href: '/crm/reports', titulo: 'crm_nav_reports', pronto: false },
   { href: '/crm/email-templates', titulo: 'crm_nav_templates', pronto: true },
 ]
