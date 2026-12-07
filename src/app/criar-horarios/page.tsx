@@ -23,6 +23,7 @@
     ChevronUpIcon,
     ClockIcon,
     UserGroupIcon,
+    TrophyIcon,
     ArrowUpTrayIcon
   } from '@heroicons/react/24/outline';
   import SeletorSemanas, { numeroSemana, intervaloSemana, segundaDaSemana } from '@/app/components/SeletorSemanas';
@@ -31,6 +32,7 @@
   import { translations } from '@/lib/translations';
   import { useSession } from 'next-auth/react';
   import { podeVer, foraDoHorario } from '@/lib/permissoes';
+  import { equilibrarTurnos, type Turno } from '@/lib/equilibrarTurnos';
 
   // ✅ MOCK DO LINK
   const Link = ({ href, children, className }: { href: string; children: React.ReactNode; className?: string }) => (
@@ -150,6 +152,8 @@
     }, [locale]);
 
     const [employees, setEmployees] = useState<Employee[]>([]);
+    // Quem vendeu mais no mês passado (null = não se conseguiu ler)
+    const [ranking, setRanking] = useState<{ mes: string; lista: { id: string; nome: string; lugar: number; horas: number }[] } | null>(null);
     const [reservations, setReservations] = useState<Reservation[]>([]);
     const [loadingData, setLoadingData] = useState(true);
     const [isSheetJSLoaded, setIsSheetJSLoaded] = useState(false);
@@ -347,6 +351,7 @@
             console.warn("API employees offline.");
           }
           setEmployees(loadedEmployees);
+          setRanking(await fetch('/api/admin/ranking-vendas').then(r => (r.ok ? r.json() : null)).catch(() => null));
 
           let loadedReservations: Reservation[] = [];
           try {
@@ -1010,9 +1015,10 @@
       }, 400);
 
       // =================================================================================
-      // 🔥 ALGORITMO FINAL COM TODAS AS CORREÇÕES:
-      // 1. Vantagem APENAS para TR
-      // 2. Afinidade NUCLEAR para (DO+MO) e (NR+HN) (5000h de bónus)
+      // 1. Cada turno vai para quem tem menos horas na semana; quem vendeu mais no mês passado
+      //    conta como se tivesse até 3 horas a menos, e por isso acaba com um pouco mais.
+      //    No fim ainda se trocam turnos até as horas baterem certo (lib/equilibrarTurnos.ts)
+      // 2. GR e MO nunca no mesmo turno (só se não houver mais ninguém)
       // 3. Fim de Semana: Rotação "Suave" de 5h. Se passar disso, tenta mudar. Se não conseguir, mantém.
       // 4. Limite mínimo 5h ao FDS se for chamado (10 slots)
       // =================================================================================
@@ -1025,6 +1031,9 @@
 
         const employeeHours: Record<string, number> = {};
         employees.forEach(emp => employeeHours[emp.id] = 0);
+
+        const horasDoRanking: Record<string, number> = {};
+        ranking?.lista.forEach(r => horasDoRanking[r.id] = r.horas);
 
         const startOfWeek = new Date(selectedDate);
         const demandMap: Record<string, number[]> = {};
@@ -1098,12 +1107,48 @@
           }
         });
 
-        // 2. ATRIBUIR STAFF
-        WEEK_DAYS.forEach((dayName, dayIdx) => {
+        // A pessoa está disponível do slot s ao slot e (exclusive) deste dia?
+        const disponivel = (emp: Employee, dayIdx: number, s: number, e: number) => {
+          if (foraDoHorario(emp.role) && emp.code !== 'TR') return false;
+          if (!emp.unavailable) return true;
+
           const currentDate = new Date(startOfWeek);
           currentDate.setDate(startOfWeek.getDate() + dayIdx);
           const dateString = currentDate.toISOString().split('T')[0];
           const jsDay = (dayIdx + 1) % 7;
+          const shiftStartMin = timeToMin(TIME_SLOTS[s].split(' - ')[0]);
+          const shiftEndMin = timeToMin(TIME_SLOTS[Math.min(e, TIME_SLOTS.length) - 1].split(' - ')[1]);
+
+          const specific = emp.unavailable.specificDates?.find(x => x.date === dateString);
+          if (specific) {
+            if (specific.allDay) return false;
+            if (specific.startTime && specific.endTime) {
+              const uStart = timeToMin(specific.startTime);
+              const uEnd = timeToMin(specific.endTime);
+              if (shiftStartMin < uEnd && shiftEndMin >= uStart) return false;
+            }
+          }
+
+          const weekdayUn = emp.unavailable.weekdays?.find(w => w.day === jsDay);
+          if (weekdayUn) {
+            if (weekdayUn.start && weekdayUn.end) {
+              const wStart = timeToMin(weekdayUn.start);
+              const wEnd = timeToMin(weekdayUn.end);
+              if (shiftStartMin < wEnd && shiftEndMin >= wStart) return false;
+            } else {
+              return false;
+            }
+          }
+
+          return true;
+        };
+
+        // 2. ATRIBUIR STAFF
+        const turnos: Turno[] = [];
+        WEEK_DAYS.forEach((dayName, dayIdx) => {
+          const currentDate = new Date(startOfWeek);
+          currentDate.setDate(startOfWeek.getDate() + dayIdx);
+          const dateString = currentDate.toISOString().split('T')[0];
 
           const demandArr = demandMap[dateString];
           const maxDemand = Math.max(...demandArr);
@@ -1112,24 +1157,6 @@
           employees.forEach(emp => dailyHours[emp.id] = 0);
 
           const isWeekend = dayIdx === 5 || dayIdx === 6;
-
-          // 🔥 Lógica de Preferência do TR ao Fim de Semana
-          let trPrefersMorning = true;
-          if (isWeekend) {
-            let morningDemand = 0;
-            let afternoonDemand = 0;
-            for (let i = 0; i < TIME_SLOTS.length; i++) {
-               const [sStart] = TIME_SLOTS[i].split(' - ');
-               const slotMin = timeToMin(sStart);
-               if (slotMin < 14 * 60) {
-                 morningDemand += demandArr[i];
-               } else {
-                 afternoonDemand += demandArr[i];
-               }
-            }
-            // TR appears where there are LESS reservations (less demand)
-            trPrefersMorning = morningDemand <= afternoonDemand;
-          }
 
           // 🛑 ROTAÇÃO NO FIM DE SEMANA
           // Limite "suave" de 5h (10 slots). Se passar disso, tenta mudar de pessoa.
@@ -1196,22 +1223,7 @@
               }
 
               shiftsToFill.forEach(shift => {
-                const [tStartStr] = TIME_SLOTS[shift.s].split(' - ');
-                const shiftStartMin = timeToMin(tStartStr);
-                const endSlotIdx = Math.min(shift.e - 1, TIME_SLOTS.length - 1);
-                const [_, tEndStr] = TIME_SLOTS[endSlotIdx].split(' - ');
-                const shiftEndMin = timeToMin(tEndStr);
-
-                // 1. Verificar se é "Grupo Grande" (5+ pessoas) para a lógica DO/MO
-                let shiftMaxDemand = 0;
-                for (let i = shift.s; i < shift.e; i++) {
-                    if (demandArr[i] > shiftMaxDemand) shiftMaxDemand = demandArr[i];
-                }
-                const isBigGroup = shiftMaxDemand >= 5;
-
                 const candidates = employees.filter(emp => {
-                  if (foraDoHorario(emp.role) && emp.code !== 'TR') return false;
-
                   // Permitir voltar no mesmo dia (Split Shift) - Limite 13h por segurança
                   if (dailyHours[emp.id] >= 13) return false;
 
@@ -1225,80 +1237,23 @@
                   }
                   if (isBusyNow) return false;
 
-                  if (!emp.unavailable) return true;
-
-                  const specific = emp.unavailable.specificDates?.find(s => s.date === dateString);
-                  if (specific) {
-                    if (specific.allDay) return false;
-                    if (specific.startTime && specific.endTime) {
-                      const uStart = timeToMin(specific.startTime);
-                      const uEnd = timeToMin(specific.endTime);
-                      if (shiftStartMin < uEnd && shiftEndMin >= uStart) return false;
-                    }
-                  }
-
-                  const weekdayUn = emp.unavailable.weekdays?.find(w => w.day === jsDay);
-                  if (weekdayUn) {
-                    if (weekdayUn.start && weekdayUn.end) {
-                      const wStart = timeToMin(weekdayUn.start);
-                      const wEnd = timeToMin(weekdayUn.end);
-                      if (shiftStartMin < wEnd && shiftEndMin >= wStart) return false;
-                    } else {
-                      return false;
-                    }
-                  }
-
-                  return true;
+                  return disponivel(emp, dayIdx, shift.s, shift.e);
                 });
 
-                const finalCandidates = candidates;
+                const noTurno = new Set<string>();
+                for (let k = shift.s; k < shift.e; k++) {
+                  (newSchedule[TIME_SLOTS[k]]?.[dayName] || []).forEach((c: string) => noTurno.add(c));
+                }
+                // Quem tem o número mais baixo fica com o turno
+                const worker = candidates.map(emp => ({
+                  emp,
+                  ordem: employeeHours[emp.id] - (horasDoRanking[emp.id] ?? 0)
+                    + Math.random() * 2 // para "Gerar outro horário" dar um diferente
+                    + (dailyHours[emp.id] > 0 ? 50 : 0) // já trabalhou hoje: só volta se não houver mais ninguém
+                    + ((emp.code === 'GR' && noTurno.has('MO')) || (emp.code === 'MO' && noTurno.has('GR')) ? 5000 : 0),
+                })).sort((a, b) => a.ordem - b.ordem)[0]?.emp;
 
-                finalCandidates.sort((a, b) => {
-                  const currentStaffInSlot = newSchedule[TIME_SLOTS[shift.s]]?.[dayName] || [];
-
-                  let hoursA = employeeHours[a.id];
-                  let hoursB = employeeHours[b.id];
-
-                  // 🔥 ROTAÇÃO FORÇADA: Se já trabalhou hoje, penalizamos as horas virtuais (só para ordenação)
-                  if (dailyHours[a.id] > 0) hoursA += 50;
-                  if (dailyHours[b.id] > 0) hoursB += 50;
-
-                  // 🟢 BUFFS INDIVIDUAIS
-                  if (a.code === 'DO' || a.code === 'NR') hoursA -= 5; // Buff: mais prováveis de calhar
-                  if (b.code === 'DO' || b.code === 'NR') hoursB -= 5;
-                  if (a.code === 'TR') hoursA -= 7;
-                  if (b.code === 'TR') hoursB -= 7;
-
-                  // 🔴 NERFS INDIVIDUAIS
-                  if (a.code === 'MO' || a.code === 'GR') hoursA += 7;
-                  if (b.code === 'MO' || b.code === 'GR') hoursB += 7;
-                  if (a.code === 'AM') hoursA += 9;
-                  if (b.code === 'AM') hoursB += 9;
-
-                  // ⛔ ANTI-AFINIDADE: GR e MO — se um já está no turno, o outro vai para o fim da fila (só calha se não houver mais ninguém)
-                  const staffInThisShift: string[] = [];
-                  for (let k = shift.s; k < shift.e; k++) {
-                    (newSchedule[TIME_SLOTS[k]]?.[dayName] || []).forEach((c: string) => {
-                      if (!staffInThisShift.includes(c)) staffInThisShift.push(c);
-                    });
-                  }
-                  const grInShift = staffInThisShift.includes('GR');
-                  const moInShift = staffInThisShift.includes('MO');
-
-                  if (a.code === 'GR' && moInShift) hoursA += 5000;
-                  if (a.code === 'MO' && grInShift) hoursA += 5000;
-                  if (b.code === 'GR' && moInShift) hoursB += 5000;
-                  if (b.code === 'MO' && grInShift) hoursB += 5000;
-
-                  if (Math.abs(hoursA - hoursB) > 2) {
-                    return hoursA - hoursB;
-                  }
-
-                  return 0.5 - Math.random();
-                });
-
-                if (finalCandidates.length > 0) {
-                  const worker = finalCandidates[0];
+                if (worker) {
                   for (let k = shift.s; k < shift.e; k++) {
                     if (!newSchedule[TIME_SLOTS[k]]) newSchedule[TIME_SLOTS[k]] = {};
                     if (!newSchedule[TIME_SLOTS[k]][dayName]) newSchedule[TIME_SLOTS[k]][dayName] = [];
@@ -1307,17 +1262,24 @@
                   const hoursAdded = (shift.e - shift.s) * 0.5;
                   employeeHours[worker.id] += hoursAdded;
                   dailyHours[worker.id] += hoursAdded;
+                  turnos.push({ dia: dayIdx, inicio: shift.s, fim: shift.e, pessoa: worker.id });
                 }
               });
             });
           }
         });
 
-        TIME_SLOTS.forEach(slot => {
-          WEEK_DAYS.forEach(day => {
-            if (newSchedule[slot] && newSchedule[slot][day]) {
-              newSchedule[slot][day] = orderStaff(newSchedule[slot][day]);
-            }
+        // 3. EQUILIBRAR AS HORAS e escrever o resultado
+        const pessoa = new Map(employees.map(emp => [emp.id, emp]));
+        const rival: Record<string, string> = { GR: 'MO', MO: 'GR' };
+        const finais = equilibrarTurnos(turnos, employees.map(emp => emp.id), horasDoRanking, (id, turno, outros) => {
+          const emp = pessoa.get(id)!;
+          return disponivel(emp, turno.dia, turno.inicio, turno.fim) &&
+            !outros.some(o => o.dia === turno.dia && o.inicio < turno.fim && turno.inicio < o.fim && pessoa.get(o.pessoa)!.code === rival[emp.code]);
+        });
+        TIME_SLOTS.forEach((slot, i) => {
+          WEEK_DAYS.forEach((day, dia) => {
+            newSchedule[slot][day] = orderStaff(finais.filter(x => x.dia === dia && x.inicio <= i && i < x.fim).map(x => pessoa.get(x.pessoa)!.code));
           });
         });
 
@@ -1325,7 +1287,7 @@
         setIsGenerating(false);
         showToast(t.schedule_generated, "success");
       };
-    }, [employees, reservations, selectedDate, showToast, t, WEEK_DAYS]);
+    }, [employees, ranking, reservations, selectedDate, showToast, t, WEEK_DAYS]);
 
     // Executa a ação da semana escolhida, já com a nova semana em selectedDate
     useEffect(() => {
@@ -1335,6 +1297,8 @@
       if (acao === 'abrir') executeLoadSchedule();
       else handleGenerate();
     }, [acaoSemana, executeLoadSchedule, handleGenerate]);
+
+    const mesDoRanking = ranking ? new Date(`${ranking.mes}-15T12:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) : '';
 
     if (accessDenied) {
       return (
@@ -1572,6 +1536,33 @@
                         )}
                         {aImportar ? t.cs_importing : t.cs_import_button}
                       </button>
+                    </section>
+
+                    {/* Ranking de vendas: quem vendeu mais fica com um pouco mais de horas */}
+                    <section className="bg-white p-5 sm:p-6 rounded-2xl shadow-lg border border-gray-100">
+                      <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
+                        <TrophyIcon className="w-5 h-5 text-park-600" />
+                        {t.cs_rank_title}
+                      </h2>
+                      <p className="text-sm text-gray-500 mt-1 mb-4">{t.cs_rank_hint}</p>
+                      {!ranking ? (
+                        <p className="text-sm text-red-700">{t.cs_rank_error}</p>
+                      ) : ranking.lista.length === 0 ? (
+                        <p className="text-sm text-gray-600">{t.cs_rank_empty.replace('{mes}', mesDoRanking)}</p>
+                      ) : (
+                        <>
+                          <p className="text-sm font-semibold text-gray-700 mb-2 first-letter:uppercase">{mesDoRanking}</p>
+                          <ol className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                            {ranking.lista.map(r => (
+                              <li key={r.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                                <span className="w-7 font-bold text-park-700">{r.lugar}.º</span>
+                                <span className="text-gray-900 truncate">{r.nome}</span>
+                                <span className="ml-auto text-gray-600 shrink-0">{r.horas >= 0.1 ? `+${r.horas.toLocaleString(locale, { maximumFractionDigits: 1 })} h` : '—'}</span>
+                              </li>
+                            ))}
+                          </ol>
+                        </>
+                      )}
                     </section>
 
                     {/* 3. Horários guardados (antigos) */}

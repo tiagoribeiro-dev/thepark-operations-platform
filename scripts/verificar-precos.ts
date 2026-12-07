@@ -2,8 +2,15 @@
 import assert from 'node:assert'
 import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { anoDeComissoes, outroMes, vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, outroMes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
+
+// Ranking para os horários: 3 h a mais para o 1º, 0 para o último; sem vendas não entra
+const rank = (v: Record<string, number>) => rankingDeVendas(v).map(x => `${x.id}${x.lugar}:${x.horas}`).join(' ')
+assert.equal(rank({ a: 0, b: 900, c: 100 }), 'b1:3 c2:1.5')
+assert.equal(rank({ a: 50, b: 900, c: 50 }), 'b1:3 a2:0 c2:0')
+assert.equal(rank({ a: 50, b: 50 }), 'a1:0 b1:0')
+assert.equal(rank({ a: 0, b: -20 }), '')
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
 assert.deepStrictEqual([1, 19, 20, 39, 40, 90].map(n => precoUnitario(tb, n)), [2250, 2250, 2000, 2000, 1800, 1800])

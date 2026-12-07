@@ -37,6 +37,17 @@ export function vendasPagas(bookings: any[], eBar: (produto: unknown) => boolean
   }).sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
 }
 
+/** Quem vendeu mais trabalha mais horas por semana: `horas` a mais para o 1º, a descer por igual até 0 no último.
+ *  Só leva quem vendeu alguma coisa; quem vendeu o mesmo fica no mesmo lugar. */
+export function rankingDeVendas(vendido: Record<string, number>, horas = 3) {
+  const valores = Array.from(new Set(Object.values(vendido).map(v => Math.max(0, v)))).sort((a, b) => b - a)
+  return Object.entries(vendido)
+    .filter(([, v]) => v > 0)
+    .map(([id, v]) => ({ id, lugar: valores.indexOf(v) + 1 }))
+    .map(x => ({ ...x, horas: valores.length > 1 ? (horas * (valores.length - x.lugar)) / (valores.length - 1) : 0 }))
+    .sort((a, b) => a.lugar - b.lugar)
+}
+
 /** O ano de uma pessoa, mês a mês: o que vendeu, a percentagem desse mês e o que ganhou. */
 export function anoDeComissoes(ano: string, vendas: { mes: string; base: number }[], escaloes: Record<string, { de: number; percentagem: number }[]>) {
   return Array.from({ length: 12 }, (_, i) => {
