@@ -44,7 +44,10 @@ export async function middleware(req: NextRequest) {
 
   if (bookingsSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/bookings', req.url))
 
-  return NextResponse.next()
+  const resposta = NextResponse.next()
+  // E: O browser não guarda as páginas de dentro: depois de sair, "voltar atrás" vem sempre cá pedir outra vez
+  if (!isLoginPage && !isPublicPath) resposta.headers.set('Cache-Control', 'private, no-store')
+  return resposta
 }
 
 // Configuração

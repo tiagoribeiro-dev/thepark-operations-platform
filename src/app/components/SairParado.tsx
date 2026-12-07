@@ -1,62 +1,98 @@
 'use client'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
+import { useLanguage } from '@/context/LanguageContext'
+import { translations } from '@/lib/translations'
 
 // Em desenvolvimento não sai sozinho
-const PARADO_MS = process.env.NODE_ENV === 'production' ? 15 * 60 * 1000 : Infinity
-// Fica no localStorage para valer em todos os separadores do browser (0 = saiu)
+const PARADO_MS = process.env.NODE_ENV === 'production' ? 45_000 : Infinity
+const AVISO_MS = 10_000
+// Quando alguém mexeu pela última vez. Fica no localStorage para valer em todos os separadores do browser (0 = saiu)
 const CHAVE = 'ultima-acao'
 
-/** Sai e mostra os nomes. Quem entrar a seguir volta à página `voltarA`. */
-export async function sair(voltarA = '') {
-  localStorage.setItem(CHAVE, '0')
-  await signOut({ redirect: false }).catch(() => {})
-  window.location.assign(voltarA ? `/?callbackUrl=${encodeURIComponent(voltarA)}` : '/')
-}
-export const estaPagina = () => window.location.pathname + window.location.search + window.location.hash
+const ultimaAcao = () => Number(localStorage.getItem(CHAVE))
+export const marcarAcao = () => localStorage.setItem(CHAVE, String(Date.now()))
+/** Alguém entrou com o PIN neste aparelho e ainda está a mexer nele? Sem isto não se vê nenhuma página, mesmo com o cookie válido. */
+export const sessaoViva = () => ultimaAcao() > 0 && Date.now() - ultimaAcao() < PARADO_MS
 
-/** Ao fim de 15 minutos sem ninguém mexer, volta ao ecrã dos nomes. */
+const ePublica = (caminho: string) => caminho === '/' || caminho.startsWith('/checkin') || caminho.startsWith('/pre-reserva/')
+const estaPagina = () => window.location.pathname + window.location.search + window.location.hash
+
+let renovar: AbortController | null = null
+let aSair = false
+
+/** Sai da conta e mostra os nomes. Quem entrar a seguir volta à página `voltarA`. */
+export async function sair(voltarA = '') {
+  if (aSair) return
+  aSair = true
+  localStorage.setItem(CHAVE, '0')
+  // O browser guarda a página para o "voltar atrás": fica guardada em branco
+  document.body.style.visibility = 'hidden'
+  // Um pedido a meio que renovasse o cookie depois de sair voltava a pôr a pessoa lá dentro
+  renovar?.abort()
+  await Promise.race([signOut({ redirect: false }), new Promise(r => setTimeout(r, 5000))]).catch(() => {})
+  window.location.replace(voltarA ? `/?callbackUrl=${encodeURIComponent(voltarA)}` : '/')
+}
+
+/** Ao fim de 45 segundos sem ninguém mexer, sai da conta. */
 export default function SairParado() {
   const { status } = useSession()
-  const pathname = usePathname()
-  const publica = pathname === '/' || pathname.startsWith('/checkin') || pathname.startsWith('/pre-reserva/')
-  const vigiar = status === 'authenticated' && !publica
+  const publica = ePublica(usePathname())
+  const { language } = useLanguage()
+  const [faltam, setFaltam] = useState(0) // segundos até sair (0 = ainda não se avisa)
+
+  // "Voltar atrás" depois de sair: o browser mostra a página como estava; obriga-a a passar outra vez pelo servidor
+  useEffect(() => {
+    const voltou = (e: PageTransitionEvent) => { if (e.persisted && !ePublica(window.location.pathname)) window.location.reload() }
+    window.addEventListener('pageshow', voltou)
+    return () => window.removeEventListener('pageshow', voltou)
+  }, [])
+
+  // Página aberta sem sessão (só se o servidor o confirmar: uma falha da internet não tira ninguém do que está a fazer)
+  useEffect(() => {
+    if (publica || status !== 'unauthenticated') return
+    fetch('/api/auth/session').then(r => (r.ok ? r.json() : null)).then(s => { if (s && !s.user) sair(estaPagina()) }).catch(() => {})
+  }, [publica, status])
 
   useEffect(() => {
-    if (!vigiar) return
-    localStorage.setItem(CHAVE, String(Date.now()))
+    if (publica) return
     let renovada = Date.now()
-    let saiu = false
 
     const ver = () => {
-      const ultima = Number(localStorage.getItem(CHAVE))
-      if (saiu || (ultima && Date.now() - ultima < PARADO_MS)) return saiu
-      saiu = true
-      sair(estaPagina())
-      return true
+      if (!sessaoViva()) sair(estaPagina())
+      const resto = PARADO_MS - (Date.now() - ultimaAcao())
+      setFaltam(resto <= AVISO_MS ? Math.max(1, Math.ceil(resto / 1000)) : 0)
     }
     const mexeu = () => {
-      if (ver()) return // ex. o telemóvel esteve bloqueado: já passou o tempo
-      const agora = Date.now()
-      localStorage.setItem(CHAVE, String(agora))
-      if (agora - renovada < 60_000) return
-      renovada = agora
-      fetch('/api/auth/session').catch(() => {}) // renova o cookie da sessão
+      if (aSair) return
+      if (!sessaoViva()) return ver() // ex. o telemóvel esteve bloqueado: já passou o tempo
+      marcarAcao()
+      setFaltam(0)
+      if (Date.now() - renovada < 60_000) return
+      renovada = Date.now()
+      renovar = new AbortController()
+      fetch('/api/auth/session', { signal: renovar.signal }).catch(() => {}) // renova o cookie da sessão
     }
 
-    const acoes = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'] as const
+    ver()
+    const acoes = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'touchmove', 'input'] as const
     acoes.forEach(a => window.addEventListener(a, mexeu, { passive: true }))
     window.addEventListener('storage', ver)
     document.addEventListener('visibilitychange', ver)
-    const id = setInterval(ver, 15_000)
+    const id = setInterval(ver, 1000)
     return () => {
       acoes.forEach(a => window.removeEventListener(a, mexeu))
       window.removeEventListener('storage', ver)
       document.removeEventListener('visibilitychange', ver)
       clearInterval(id)
     }
-  }, [vigiar])
+  }, [publica])
 
-  return null
+  if (publica || !faltam) return null
+  return (
+    <div role="alert" className="fixed inset-x-0 bottom-4 z-[100] flex justify-center px-4 pointer-events-none print:hidden">
+      <p className="bg-gray-900 text-white font-semibold px-5 py-3 rounded-full shadow-xl">{translations[language].login_leaving.replace('{n}', String(faltam))}</p>
+    </div>
+  )
 }

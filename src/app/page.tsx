@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { signIn, useSession } from 'next-auth/react'
+import { signIn, signOut, useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import Image from 'next/image'
 import { ArrowLeftIcon, BackspaceIcon } from '@heroicons/react/24/outline'
@@ -8,6 +8,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import { pinValido } from '@/lib/pinValido'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import { marcarAcao, sessaoViva } from '@/app/components/SairParado'
 
 type Pessoa = { id: string; nome: string; temPin: boolean }
 type Dados = { pin: string; password?: string }
@@ -32,8 +33,11 @@ export default function EntrarPage() {
   const [aEntrar, setAEntrar] = useState(false)
 
   useEffect(() => {
-    if (status === 'authenticated') router.replace(destino())
-  }, [status, router])
+    if (status !== 'authenticated' || aEntrar) return // ao pôr o PIN, quem decide é o entrar()
+    // Só passa daqui quem acabou de pôr o PIN: se sobrou um cookie de alguém que já saiu, apaga-o
+    if (sessaoViva()) router.replace(destino())
+    else signOut({ redirect: false })
+  }, [status, aEntrar, router])
 
   const ler = (): Promise<Pessoa[]> => fetch('/api/entrar', { cache: 'no-store' }).then(r => (r.ok ? r.json() : Promise.reject()))
   const carregar = () => {
@@ -54,7 +58,10 @@ export default function EntrarPage() {
     setErro('')
     setAEntrar(true)
     const r = await signIn('credentials', { redirect: false, id: quem.id, ...dados }).catch(() => null)
-    if (r?.ok && !r.error) return router.replace(destino())
+    if (r?.ok && !r.error) {
+      marcarAcao()
+      return router.replace(destino())
+    }
     setAEntrar(false)
     setErro(
       r?.error === 'DemasiadasTentativas' ? t.login_blocked

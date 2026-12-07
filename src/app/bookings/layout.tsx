@@ -6,7 +6,7 @@ import { useSession } from 'next-auth/react'
 import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
-import TrocarPessoa from '@/app/components/TrocarPessoa'
+import BotaoSair from '@/app/components/BotaoSair'
 import { bookingsSoGestores, eGestor } from '@/lib/permissoes'
 import { useTextosBooking } from './textos'
 
@@ -49,7 +49,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <PlusIcon className="h-4 w-4" />
               <span className="hidden sm:inline">{t.nova}</span>
             </Link>
-            <TrocarPessoa className="border border-white/60 hover:bg-white/10" />
+            <BotaoSair className="border border-white/60 hover:bg-white/10" />
             <LanguageSwitcher />
           </div>
           <nav className="flex gap-1 -mb-px overflow-x-auto">

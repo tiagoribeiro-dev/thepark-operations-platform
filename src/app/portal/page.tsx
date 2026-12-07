@@ -132,9 +132,9 @@ export default function PortalPage() {
 
   const secao = isAdmin ? SECOES.find(s => s.id === secaoAberta) : undefined
 
-  // Enquanto a sessão carrega ainda não se sabe se é admin: mostrar só o "a carregar"
+  // Sem sessão não se mostra nada. Enquanto ela carrega ainda não se sabe se é admin: mostrar só o "a carregar"
   // (senão um admin via por instantes os botões de funcionário normal)
-  if (status === 'loading') {
+  if (status !== 'authenticated') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-park-50 via-white to-park-100">
         <div className="w-10 h-10 border-4 border-park-200 border-t-park-600 rounded-full animate-spin" />
@@ -173,7 +173,7 @@ export default function PortalPage() {
               className="flex items-center gap-2 px-5 py-2.5 bg-white/10 border border-white/40 text-white font-semibold rounded-lg hover:bg-white hover:text-park-700 transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-white"
             >
               <ArrowRightOnRectangleIcon className="h-5 w-5" />
-              {t.login_switch}
+              {t.logout}
             </button>
           </div>
         </header>

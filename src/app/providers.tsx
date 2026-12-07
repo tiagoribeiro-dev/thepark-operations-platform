@@ -7,8 +7,8 @@ import SairParado from '@/app/components/SairParado'
 export default function Providers({ children }: { children: React.ReactNode }) {
   return (
     <SessionProvider>
-      <SairParado />
       <LanguageProvider>
+        <SairParado />
         {children}
       </LanguageProvider>
     </SessionProvider>
