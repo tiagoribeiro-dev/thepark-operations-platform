@@ -4,7 +4,6 @@ import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
-import { eGestor } from '@/lib/permissoes'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { porNaFila } from '@/lib/crm/impressao'
 import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, lerTalao, ErroPos } from '@/lib/crm/faturacao'
@@ -63,7 +62,6 @@ export async function POST(req: Request, { params }: Ctx) {
   const nif = typeof c?.nif === 'string' ? c.nif.replace(/\s/g, '') : ''
   const nome = typeof c?.nome === 'string' ? c.nome.trim().slice(0, 200) : ''
   const m = modo()
-  if (m === 'tests' && !eGestor(sessao.user.role)) return falha('As faturas ainda estão em teste: por agora só os admins e managers as podem fazer aqui.', 403)
   let preso = false
   let podeTerEmitido = false
   let anterior: any = null // a fatura que já lá estava

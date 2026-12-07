@@ -476,8 +476,6 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
   const [aConfirmar, setAConfirmar] = useState(false)
   const [reembolso, setReembolso] = useState(false)
   const [erro, setErro] = useState('')
-  const [faturacao, setFaturacao] = useState<{ pronta: boolean; modo: string } | null>(null)
-  useEffect(() => { fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {}) }, [])
 
   // Sem escrever o valor paga o que falta
   const total = reembolso ? 0 : Math.max(0, emFalta)
@@ -485,11 +483,10 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
   const soma = valores.reduce((s, v) => s + v, 0)
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
   // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
-  const sai = !!faturacao?.pronta && !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
-  // Senão é preciso o nº da fatura (os do site e os vouchers já a têm)
-  const precisaFatura = !reembolso && !sai && partes.some(p => !['stripe', 'voucher'].includes(p.metodo))
+  const sai = !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
+  const aMao = !reembolso && !sai // dá para escrever o nº de uma feita no Cloudware, para não se faturar a dobrar
   const pedir = () => {
-    const falta = !valores.every(v => v > 0) ? t.k_valor_mal : precisaFatura && !fatura.trim() ? t.k_falta_fatura : ''
+    const falta = !valores.every(v => v > 0) ? t.k_valor_mal : ''
     setErro(falta)
     if (!falta) setAConfirmar(true)
   }
@@ -497,7 +494,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
   const registar = async () => {
     setAConfirmar(false)
     const r = await postJSON(`/api/crm/bookings/${id}/pagamentos`, {
-      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura: precisaFatura ? fatura : '', faturar: sai,
+      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura: aMao ? fatura : '',
     }).catch(() => null)
     if (!r?.ok) return setErro(t.erro)
     if (sai) {
@@ -545,7 +542,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
       <div className="space-y-3 text-sm">
         <Partes partes={partes} aoMudar={setPartes} total={total} metodos={Object.keys(t.metodos)} />
         <div className="flex flex-wrap gap-2 items-center">
-          {precisaFatura && <input value={fatura} onChange={e => setFatura(e.target.value)} maxLength={60} placeholder={`${t.k_fat_numero} *`} aria-label={t.k_fat_numero} className={`${caixa} flex-1 min-w-[120px]`} />}
+          {aMao && <input value={fatura} onChange={e => setFatura(e.target.value)} maxLength={60} placeholder={t.k_fat_numero} aria-label={t.k_fat_numero} className={`${caixa} flex-1 min-w-[120px]`} />}
           <input value={nota} onChange={e => setNota(e.target.value)} maxLength={300} placeholder={t.nota} aria-label={t.nota} className={`${caixa} flex-1 min-w-[120px]`} />
           <button type="button" onClick={pedir} disabled={!(soma > 0)} className="px-4 py-1.5 font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{t.registar}{soma > 0 ? ` · ${euros(soma)}` : ''}</button>
         </div>

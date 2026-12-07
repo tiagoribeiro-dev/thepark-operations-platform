@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 const METODOS = ['cash', 'card', 'mbway', 'transfer', 'voucher']
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], fatura, faturar, codigo, empresa, bookingId }
+// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], codigo, empresa, bookingId }
 // Sem bookingId: venda ao balcão já paga (Booking do tipo "sale", sem cliente nem campos, para usar a mesma fatura).
 // Com bookingId: junta os produtos à conta dessa reserva (ex. 10 finos da empresa X); sem pagamentos = pagam depois.
 export async function POST(req: Request) {
@@ -35,7 +35,7 @@ export async function POST(req: Request) {
     if (!linhas?.length) return falha('invalido')
     const { bruto } = totais({ linhas })
     if (bruto <= 0) return falha('invalido')
-    const p = partes.length ? lerPagamentos({ partes, fatura: b.fatura, faturar: b.faturar }, autor) : null
+    const p = partes.length ? lerPagamentos({ partes }, autor) : null
     if (p && !p.pagamentos) return falha(p.erro ?? 'invalido')
     if (p?.pagamentos && p.pagamentos.reduce((s, x) => s + x.valorCentimos, 0) !== bruto) return falha('invalido')
     const resumo = linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ')

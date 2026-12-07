@@ -373,15 +373,12 @@ export function usePagamento(faturacao: Faturacao, total: number, parcial = fals
   const pagamentos = partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: valores[i] }))
   const resumo = partes.length === 1 ? t.metodos[metodo] : pagamentos.map(p => `${t.metodos[p.metodo]} ${euros(p.valorCentimos)}`).join(' + ')
   const [recebido, setRecebido] = useState('')
-  const [numero, setNumero] = useState('')
   const [querFatura, setQuerFatura] = useState(true)
-  const podeFaturar = !!faturacao?.pronta && !parcial // um sinal não se fatura daqui
-  // A fatura sai daqui; senão é preciso escrever o número da que se fez no Cloudware
+  const podeFaturar = !parcial // um sinal não se fatura: a fatura sai quando pagar o resto
   const saiJa = podeFaturar && querFatura
-  const precisaNumero = !!metodo && !saiJa
-  const falta = partes.length > 1 && !bate ? t.k_partes_mal.replace('{v}', euros(total)) : precisaNumero && !numero.trim() ? t.k_falta_fatura : ''
-  const limpar = () => { setMetodo(''); setRecebido(''); setNumero('') }
-  return { faturacao, total, partes, setPartes, pagamentos, resumo, metodo, setMetodo, recebido, setRecebido, numero: precisaNumero ? numero : '', setNumero, querFatura, setQuerFatura, podeFaturar, saiJa, precisaNumero, falta, limpar }
+  const falta = partes.length > 1 && !bate ? t.k_partes_mal.replace('{v}', euros(total)) : ''
+  const limpar = () => { setMetodo(''); setRecebido('') }
+  return { faturacao, total, partes, setPartes, pagamentos, resumo, metodo, setMetodo, recebido, setRecebido, querFatura, setQuerFatura, podeFaturar, saiJa, falta, limpar }
 }
 export type Pagar = ReturnType<typeof usePagamento>
 
@@ -450,13 +447,7 @@ export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, stri
           {t.w_faturar}
         </label>
       )}
-      {real && p.podeFaturar && p.querFatura && p.faturacao?.modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
-      {real && p.precisaNumero && (
-        <label className="block text-sm text-gray-700">
-          {t.k_fat_numero} *
-          <input value={p.numero} onChange={e => p.setNumero(e.target.value)} maxLength={60} placeholder="FR 01P2026/123" className={`${caixa} mt-1`} />
-        </label>
-      )}
+      {real && p.podeFaturar && p.querFatura && p.faturacao?.modo === 'tests' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2 text-xs">{t.fat_teste}</p>}
     </div>
   )
 }

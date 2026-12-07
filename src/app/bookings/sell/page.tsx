@@ -51,10 +51,10 @@ export default function Venda() {
         setFeita({ titulo: t.k_auto_ok, total: null, nota: eu })
       } else {
         const r = await postJSON('/api/crm/vendas', {
-          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], fatura: pag.numero, faturar: pag.saiJa, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
+          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
         })
         const v = await r.json().catch(() => ({}))
-        if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : v.error === 'falta_fatura' ? t.k_falta_fatura : '')
+        if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : '')
         let nota = reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
         if (real && pag.saiJa) {
           const f = await emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome })

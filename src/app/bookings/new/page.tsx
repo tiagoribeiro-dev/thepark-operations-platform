@@ -170,10 +170,10 @@ function NovaReserva() {
         ...(tipo === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
         itens: carrinho.paraGravar,
-        ...(paga ? { pagamento: { partes: pag.pagamentos, fatura: pag.numero, faturar: pag.saiJa, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
+        ...(paga ? { pagamento: { partes: pag.pagamentos, nota: agora < total ? `${t.k_sinal} ${sinal}%` : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error === 'falta_fatura' ? t.k_falta_fatura : j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
+      if (!r.ok) throw new Error(j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
       if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
       if (paga && pag.saiJa) {

@@ -29,15 +29,11 @@ export async function linhasDosItens(itens: any, autor: Autor, hora: unknown = '
   return linhas
 }
 
-// Já têm a fatura feita noutro lado: pagamentos do site e cartões presente
-const SEM_NUMERO = ['stripe', 'voucher']
-
-/** Pagamento (negativo = reembolso). Para ficar pago é preciso o nº da fatura, a não ser que ela saia já daqui (faturar). */
+/** Pagamento (negativo = reembolso). O nº da fatura só vem se ela foi feita à mão no Cloudware. */
 function lerPagamento(b: any, autor: Autor) {
   const valor = Math.round(Number(b?.valorCentimos))
   if (!(METODOS_PAGAMENTO as readonly string[]).includes(b?.metodo) || !Number.isFinite(valor) || valor === 0 || Math.abs(valor) > 10_000_000) return { erro: 'invalido' as const }
   const fatura = typeof b.fatura === 'string' ? b.fatura.trim().slice(0, 60) : ''
-  if (valor > 0 && !fatura && b.faturar !== true && !SEM_NUMERO.includes(b.metodo)) return { erro: 'falta_fatura' as const }
   return { pagamento: { valorCentimos: valor, metodo: b.metodo as string, data: new Date(), nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 300) : '', fatura, utilizador: autor } }
 }
 
