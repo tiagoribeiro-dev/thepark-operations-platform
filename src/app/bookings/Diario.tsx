@@ -20,7 +20,7 @@ type Linha = {
   nMensagens?: number; importante?: string; origem?: string; encomenda?: { numero?: string }; autores?: Autores
 }
 
-const ICONE: Record<string, typeof CakeIcon> = {
+export const ICONE: Record<string, typeof CakeIcon> = {
   experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }

@@ -98,7 +98,7 @@ export default function Venda() {
         <EscolherProdutos carrinho={carrinho} permitidas={BALCAO} />
       </section>
       <aside className="lg:sticky lg:top-4 bg-white rounded-2xl shadow-md border border-gray-100 p-5 space-y-4">
-        <ResumoCarrinho carrinho={carrinho} />
+        <ResumoCarrinho carrinho={carrinho} semComissao={auto} />
         {reservas.length > 0 && !auto && (
           <label className="block text-sm font-semibold text-gray-700">
             {t.k_conta}

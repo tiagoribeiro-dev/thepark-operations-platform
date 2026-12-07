@@ -2,6 +2,7 @@
 import assert from 'node:assert'
 import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
+import { vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
@@ -33,6 +34,17 @@ assert.equal(totais({}).bruto, 0)
 
 const ec = [{ de: 0, percentagem: 2 }, { de: 100000, percentagem: 3.5 }]
 assert.deepStrictEqual([50000, 100000, -500].map(b => comissao(b, ec).valor), [1000, 3500, 0])
+
+// Comissões: cada produto é de quem o vendeu, sem IVA, e só a parte paga no mês
+const reserva = {
+  _id: 1, numero: 'BKN-1', nomeCliente: 'Rui', tipo: 'adult_party', responsavel: { id: 'a' },
+  linhas: [{ quantidade: 10, precoCentimos: 2460, taxaIva: 23, nome: 'Festa' }, { quantidade: 2, precoCentimos: 1230, taxaIva: 23, nome: 'Fino', produto: 'fino', utilizador: { id: 'b' } }],
+  pagamentos: [{ valorCentimos: 13530, data: '2026-12-05T10:00:00Z' }, { valorCentimos: 13530, data: '2027-01-05T10:00:00Z' }],
+}
+const vendas = (eu: string, mes: string) => vendasPagas(eu, [reserva], mes, p => p === 'fino').map(x => [x.tipo, x.base])
+assert.deepStrictEqual(vendas('a', '2026-12'), [['kids_party', 10000]])
+assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
+assert.deepStrictEqual(vendas('b', '2026-11'), [])
 
 // Pagar com vários métodos: o que não se escreve é o resto
 assert.deepStrictEqual(repartirPagamento([null], 5000), [5000])
