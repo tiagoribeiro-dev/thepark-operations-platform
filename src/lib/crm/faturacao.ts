@@ -40,8 +40,9 @@ async function pos<T>(caminho: string, init?: RequestInit): Promise<T | null> {
 export const produtosPos = async () => ((await pos<ProdutoPos[]>('products/?per_page=1000')) ?? []).filter(p => p.status === 'on')
 export const categoriasPos = async () => (await pos<{ id: number; title: string }[]>('products/categories/?per_page=1000')) ?? []
 export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymentmethods/')) ?? []).filter(m => m.status === 'on')
-/** A caixa tem de ser do tipo API (a do balcão não serve). */
-export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
+const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
+/** A caixa do Office. O Cloudware só aceita as do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
+export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on' && c.id !== CAIXA_ONLINE)
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
 
 // As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras

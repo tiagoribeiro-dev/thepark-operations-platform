@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const [produtos, metodos, caixa] = await Promise.all([produtosPos(), metodosPos(), caixaApi()])
-    if (!caixa) return falha('Falta criar no Cloudware uma caixa do tipo API.', 409)
+    if (!caixa) return falha('Falta criar no Cloudware uma caixa do tipo API para o balcão.', 409)
 
     // Marca primeiro: dois cliques ao mesmo tempo não emitem duas faturas. A partir daqui a reserva não muda.
     const antes: any = await Booking.findById(params.id).select('fatura').lean()
