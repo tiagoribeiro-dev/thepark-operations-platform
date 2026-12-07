@@ -7,13 +7,13 @@ import {
   AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon, CheckCircleIcon, PlusIcon, ShoppingCartIcon, ChatBubbleLeftEllipsisIcon, ShoppingBagIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, type TextosBooking } from './textos'
+import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
 
 type Linha = {
   _id: string; numero: string; estado: string; tipo: string; data: string; hora: string; horas?: number
   pessoas: number; nomeCliente: string; descricao?: string; total: number; emFalta: number
   festa?: { aniversariante?: string; idade?: number }; empresa?: { nome?: string }
-  nMensagens?: number; importante?: string; origem?: string; encomenda?: { numero?: string }
+  nMensagens?: number; importante?: string; origem?: string; encomenda?: { numero?: string }; autores?: Autores
 }
 
 const ICONE: Record<string, typeof CakeIcon> = {
@@ -210,7 +210,10 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
               <li key={v._id}>
                 <Link href={`/bookings/${v._id}`} className="flex gap-3 py-2 hover:bg-park-50 rounded-lg px-2 -mx-2">
                   <span className="text-gray-500">{v.hora}</span>
-                  <span className="flex-1 min-w-0 truncate text-gray-800">{v.descricao}</span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block truncate text-gray-800">{v.descricao}</span>
+                    <span className="block text-xs text-gray-400">{linhaAutores(t, v.autores)}</span>
+                  </span>
                   <span className="font-semibold text-gray-900">{euros(v.total)}</span>
                 </Link>
               </li>
@@ -263,6 +266,7 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
               {b.descricao ? ` · ${b.descricao}` : ''}
             </p>
             {extra && <p className="text-xs text-gray-500 truncate mt-0.5">{extra}</p>}
+            <p className="text-xs text-gray-400 mt-0.5">{linhaAutores(t, b.autores)}</p>
             {b.importante && <p className="text-xs text-amber-800 bg-amber-50 rounded-md px-2 py-0.5 mt-1 truncate">⚠ {b.importante}</p>}
           </div>
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto pl-14 sm:pl-0">

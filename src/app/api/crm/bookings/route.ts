@@ -6,6 +6,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
 import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
+import { autores } from '@/lib/crm/autores'
 import { ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
@@ -54,15 +55,15 @@ export async function GET(req: Request) {
         .sort({ data: sentido, hora: sentido })
         .skip((pagina - 1) * porPagina)
         .limit(porPagina)
-        .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome mensagens.texto mensagens.importante encomenda.numero')
+        .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome mensagens.texto mensagens.importante encomenda.numero criadoPor.nome fatura.estado fatura.utilizador.nome')
         .lean(),
       Booking.countDocuments(filtro),
     ])
     const lista = bookings.map((b: any) => {
-      const { linhas, pagamentos, descontoCentimos, mensagens = [], ...resto } = b
+      const { linhas, pagamentos, descontoCentimos, mensagens = [], criadoPor, fatura, ...resto } = b
       const t = totais({ linhas, pagamentos, descontoCentimos })
       const importante = mensagens.find((m: any) => m.importante)?.texto ?? ''
-      return { ...resto, total: t.bruto, emFalta: t.emFalta, nMensagens: mensagens.length, importante: importante.slice(0, 140) }
+      return { ...resto, autores: autores({ criadoPor, pagamentos, fatura }), total: t.bruto, emFalta: t.emFalta, nMensagens: mensagens.length, importante: importante.slice(0, 140) }
     })
     return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / porPagina)) })
   } catch (e) {

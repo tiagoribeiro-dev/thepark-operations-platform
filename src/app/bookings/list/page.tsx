@@ -2,11 +2,11 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias } from '../textos'
+import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias, type Autores } from '../textos'
 
 type Linha = {
   _id: string; numero: string; estado: string; tipo: string; data: string; hora: string
-  pessoas: number; nomeCliente: string; descricao?: string; total: number; emFalta: number
+  pessoas: number; nomeCliente: string; descricao?: string; total: number; emFalta: number; autores?: Autores
 }
 type Resposta = { bookings: Linha[]; total: number; pagina: number; paginas: number }
 
@@ -111,14 +111,15 @@ function ListaBookings() {
               <th className="px-4 py-2">{t.col_pessoas}</th>
               <th className="px-4 py-2 text-right">{t.col_total}</th>
               <th className="px-4 py-2 text-right">{t.col_falta}</th>
+              <th className="px-4 py-2">{t.feito_por}</th>
               <th className="px-4 py-2">{t.col_estado}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !linhas.length ? (
-              <tr><td colSpan={9} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               linhas.map(b => (
                 <tr key={b._id} className="hover:bg-gray-50">
@@ -135,6 +136,11 @@ function ListaBookings() {
                   <td className="px-4 py-2 text-gray-700">{b.pessoas || ''}</td>
                   <td className="px-4 py-2 text-right text-gray-900 whitespace-nowrap">{euros(b.total)}</td>
                   <td className={`px-4 py-2 text-right whitespace-nowrap ${b.emFalta > 0 ? 'text-red-700 font-medium' : 'text-gray-500'}`}>{euros(b.emFalta)}</td>
+                  <td className="px-4 py-2 text-gray-700">
+                    {b.autores?.criou || '—'}
+                    {!!b.autores?.recebeu?.length && <span className="block text-xs text-gray-500">{t.recebido_por} {b.autores.recebeu.join(', ')}</span>}
+                    {b.autores?.faturou && <span className="block text-xs text-gray-500">{t.faturado_por} {b.autores.faturou}</span>}
+                  </td>
                   <td className="px-4 py-2 whitespace-nowrap">
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corEstado(b.estado)}`}>{t.estados[b.estado]}</span>
                   </td>

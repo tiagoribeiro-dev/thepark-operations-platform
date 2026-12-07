@@ -10,7 +10,8 @@ import {
 import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useLanguage } from '@/context/LanguageContext'
 import FormBooking, { bookingVazia, eFesta, type ValoresBooking } from '../FormBooking'
-import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, type TextosBooking } from '../textos'
+import { autores } from '@/lib/crm/autores'
+import { useTextosBooking, euros, paraCentimos, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
 const ICONE: Record<string, typeof CakeIcon> = {
   experience: SparklesIcon, kids_party: CakeIcon, adult_party: CakeIcon, teambuilding: BriefcaseIcon,
@@ -127,6 +128,7 @@ export default function PaginaBooking() {
                 {' · '}<span className="font-semibold text-gray-900">{b.hora}{horaFim(b.hora, b.horas) ? ` – ${horaFim(b.hora, b.horas)}` : ''}</span>
               </p>
               {b.descricao && <p className="text-sm text-gray-500 mt-0.5">{b.descricao}</p>}
+              <p className="text-sm text-gray-500 mt-0.5">{linhaAutores(t, autores(b))}</p>
             </div>
             {!aEditar && (
               <div className="flex items-center gap-2">
@@ -477,7 +479,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
               <span className={`font-medium w-24 text-right ${p.valorCentimos < 0 ? 'text-red-700' : 'text-gray-900'}`}>{euros(p.valorCentimos)}</span>
               <span className="text-gray-700">{t.metodos[p.metodo] ?? p.metodo}</span>
               <span className="text-xs text-gray-500 mr-auto">
-                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${p.utilizador.nome}` : ''}{p.nota ? ` · ${p.nota}` : ''}
+                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{p.nota ? ` · ${p.nota}` : ''}
               </span>
               <button onClick={() => anular(p._id)} className="text-xs text-gray-400 hover:text-red-600">{t.anular}</button>
             </li>
@@ -561,7 +563,7 @@ function PainelFatura({ id, b, tot, aoMudar }: { id: string; b: Booking; tot: To
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
             <a href={`${url}?pdf=1`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
           </p>
-          <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${f.utilizador.nome}` : ''}</p>
+          <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
           {f.totalCentimos !== tot.bruto && <p className="mt-1 text-red-700">{t.fat_diferente}</p>}
         </div>
       )}

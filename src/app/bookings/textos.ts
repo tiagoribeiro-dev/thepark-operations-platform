@@ -26,7 +26,7 @@ const pt = {
   sec_encomenda: 'Encomenda do site', enc_numero: 'Encomenda', enc_estado: 'Estado no site', enc_pagamento: 'Pagamento', enc_total: 'Total pago no site',
   enc_criada: 'Feita em', enc_paga: 'Paga em', enc_abrir: 'Abrir no WordPress', enc_oferta: 'Escolha no site',
   sec_checkins: 'Check-ins', sem_checkins: 'Ainda ninguém fez check-in.', sec_registo: 'Registo', criada_em: 'Criada em', alterada_em: 'Última alteração',
-  criada_por: 'Criada por', cancelada_em: 'Cancelada em',
+  criada_por: 'Criada por', feito_por: 'Feito por', recebido_por: 'Recebido por', faturado_por: 'Faturado por', cancelada_em: 'Cancelada em',
   enc_estados: { pending: 'Pagamento pendente', processing: 'Paga (a processar)', 'on-hold': 'Em espera', completed: 'Concluída', cancelled: 'Cancelada', refunded: 'Reembolsada', failed: 'Falhou' } as Record<string, string>,
   nav_diario: 'Calendário', nav_lista: 'Lista', hoje: 'Hoje', st_bookings: 'Reservas', st_pessoas: 'Pessoas', st_faturacao: 'Faturação',
   st_receber: 'Por receber', sem_dia: 'Sem reservas neste dia.', pago_tudo: 'Pago', falta: 'Falta {v}', agora: 'Agora',
@@ -115,7 +115,7 @@ const en: typeof pt = {
   sec_encomenda: 'Website order', enc_numero: 'Order', enc_estado: 'Website status', enc_pagamento: 'Payment', enc_total: 'Paid on website',
   enc_criada: 'Placed on', enc_paga: 'Paid on', enc_abrir: 'Open in WordPress', enc_oferta: 'Chosen on website',
   sec_checkins: 'Check-ins', sem_checkins: 'Nobody has checked in yet.', sec_registo: 'Record', criada_em: 'Created on', alterada_em: 'Last changed',
-  criada_por: 'Created by', cancelada_em: 'Cancelled on',
+  criada_por: 'Created by', feito_por: 'Done by', recebido_por: 'Payment taken by', faturado_por: 'Invoiced by', cancelada_em: 'Cancelled on',
   enc_estados: { pending: 'Pending payment', processing: 'Paid (processing)', 'on-hold': 'On hold', completed: 'Completed', cancelled: 'Cancelled', refunded: 'Refunded', failed: 'Failed' } as Record<string, string>,
   nav_diario: 'Calendar', nav_lista: 'List', hoje: 'Today', st_bookings: 'Bookings', st_pessoas: 'People', st_faturacao: 'Revenue',
   st_receber: 'To collect', sem_dia: 'No bookings on this day.', pago_tudo: 'Paid', falta: '{v} due', agora: 'Now',
@@ -200,3 +200,9 @@ export const COR_TIPO: Record<string, { faixa: string; fundo: string; texto: str
   room_rental: { faixa: 'bg-sky-500', fundo: 'bg-sky-50', texto: 'text-sky-700' },
   other: { faixa: 'bg-gray-400', fundo: 'bg-gray-50', texto: 'text-gray-700' },
 }
+
+/** Quem criou, recebeu o dinheiro e faturou (numa linha). */
+export type Autores = { criou?: string; recebeu?: string[]; faturou?: string }
+export const linhaAutores = (t: TextosBooking, a: Autores = {}) =>
+  [a.criou && `${t.feito_por} ${a.criou}`, a.recebeu?.length && `${t.recebido_por} ${a.recebeu.join(', ')}`, a.faturou && `${t.faturado_por} ${a.faturou}`]
+    .filter(Boolean).join(' · ')
