@@ -4,7 +4,9 @@ import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { eGestor } from '@/lib/permissoes'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { porNaFila } from '@/lib/crm/impressao'
 import { temChave, modo, produtosPos, metodosPos, caixaApi, pdfDocumento, procurarFatura, emitir, prepararFatura, faturas, porFaturar, refFatura, ErroPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
@@ -51,7 +53,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { nif, nome, po, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado
+// POST { nif, nome, po, ligacoes } -> emite a fatura-recibo do que ainda não foi faturado e imprime-a no balcão
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -61,6 +63,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const nif = typeof c?.nif === 'string' ? c.nif.replace(/\s/g, '') : ''
   const nome = typeof c?.nome === 'string' ? c.nome.trim().slice(0, 200) : ''
   const m = modo()
+  if (m === 'tests' && !eGestor(sessao.user.role)) return falha('As faturas ainda estão em teste: por agora só os admins e managers as podem fazer aqui.', 403)
   let preso = false
   let podeTerEmitido = false
   let anterior: any = null // a fatura que já lá estava
@@ -114,7 +117,7 @@ export async function POST(req: Request, { params }: Ctx) {
     await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: quem(sessao), linhas: resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(p => p._id) } } })
     await Promise.all(novas.map(n => Produto.updateOne({ _id: n.produto }, { $set: { posId: n.posId } })))
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
-    return NextResponse.json({ ok: true, numero: doc.number }, { status: 201 })
+    return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila(doc.id, doc.number, m) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao faturar:', e)
     if (e instanceof ErroPos) {
@@ -125,4 +128,17 @@ export async function POST(req: Request, { params }: Ctx) {
     if (preso && !podeTerEmitido) await soltar().catch(() => {})
     return falha(podeTerEmitido ? 'O Cloudware não respondeu a tempo. Tente outra vez daqui a 2 minutos (não sai em duplicado).' : 'Não foi possível falar com o Cloudware.', 502)
   }
+}
+
+// PUT { doc } -> imprime outra vez no balcão uma fatura desta reserva
+export async function PUT(req: Request, { params }: Ctx) {
+  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  if (erro) return erro
+  if (!mongoose.Types.ObjectId.isValid(params.id)) return falha('nao_encontrado', 404)
+  const c = await req.json().catch(() => null)
+  await ligarBD()
+  const b: any = await Booking.findById(params.id).lean()
+  const f = b && faturas(b, 'tests').find(x => x.id === c?.doc)
+  if (!f) return falha('nao_encontrado', 404)
+  return NextResponse.json({ impressora: await porNaFila(f.id, f.numero, f.modo) })
 }

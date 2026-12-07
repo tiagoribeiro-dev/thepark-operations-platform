@@ -44,6 +44,12 @@ const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
 /** A caixa do Office. O Cloudware só aceita as do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
 export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on' && c.id !== CAIXA_ONLINE)
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
+/** O talão de 80 mm, em HTML. */
+export async function talao(id: number, m: string) {
+  const d = await pos<{ output?: string }>(`documents/${id}/?mode=${m}&output=html`)
+  if (!d?.output) throw new Error('O Cloudware não devolveu o talão')
+  return Buffer.from(d.output, 'base64').toString()
+}
 
 // As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras
 const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${numero}` : numero)

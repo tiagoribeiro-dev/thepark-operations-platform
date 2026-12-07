@@ -16,7 +16,7 @@ export const marcarAcao = () => localStorage.setItem(CHAVE, String(Date.now()))
 /** Alguém entrou com o PIN neste aparelho e ainda está a mexer nele? Sem isto não se vê nenhuma página, mesmo com o cookie válido. */
 export const sessaoViva = () => ultimaAcao() > 0 && Date.now() - ultimaAcao() < PARADO_MS
 
-const ePublica = (caminho: string) => caminho === '/' || caminho.startsWith('/checkin') || caminho.startsWith('/pre-reserva/')
+const ePublica = (caminho: string) => caminho === '/' || caminho.startsWith('/checkin') || caminho.startsWith('/pre-reserva/') || caminho === '/impressora'
 const estaPagina = () => window.location.pathname + window.location.search + window.location.hash
 
 let renovar: AbortController | null = null
