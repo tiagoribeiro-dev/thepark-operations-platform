@@ -14,10 +14,10 @@ export default function Venda() {
   const t = useTextosBooking()
   const carrinho = useCarrinho()
   const { itens, total, faturacao } = carrinho
-  const pag = usePagamento(faturacao, total)
   const [fiscal, setFiscal] = useState(FISCAL_VAZIO)
   const [reservas, setReservas] = useState<{ _id: string; hora: string; nomeCliente: string; estado: string }[]>([])
   const [reservaId, setReservaId] = useState('')
+  const pag = usePagamento(faturacao, total, !!reservaId) // o que vai para a conta de uma reserva fatura-se na reserva
   const eu = useSession().data?.user?.name ?? ''
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aGuardar, setAGuardar] = useState(false)
@@ -51,14 +51,15 @@ export default function Venda() {
         setFeita({ titulo: t.k_auto_ok, total: null, nota: eu })
       } else {
         const r = await postJSON('/api/crm/vendas', {
-          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], fatura: pag.numero, faturar: pag.saiJa && !reservaId, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
+          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], fatura: pag.numero, faturar: pag.saiJa, codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
         })
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : v.error === 'falta_fatura' ? t.k_falta_fatura : '')
         let nota = reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
-        if (!reserva && pag.podeFaturar && pag.querFatura) {
+        if (real && pag.podeFaturar && pag.querFatura) {
           const f = await postJSON(`/api/crm/bookings/${v._id}/fatura`, { nif: fiscal.nif, nome: fiscal.nome }).catch(() => null)
-          nota = f?.ok ? t.v_fatura_ok : t.v_fatura_falhou.replace('{e}', (await f?.json().catch(() => null))?.error ?? t.erro)
+          const j = await f?.json().catch(() => null)
+          nota = !f?.ok ? t.v_fatura_falhou.replace('{e}', j?.error ?? t.erro) : j?.impressora ? t.v_fatura_ok : t.fat_impressora_off
         }
         setFeita({ titulo: t.v_feita, total: v.total, nota, ver: { id: v._id, numero: v.numero } })
       }

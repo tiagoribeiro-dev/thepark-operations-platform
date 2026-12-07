@@ -11,7 +11,7 @@ import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, podeVer } from '@/lib/permissoes'
-import { Confirmar, Partes, postJSON, valorDasPartes, type Parte } from '../Loja'
+import { Confirmar, METODOS, Partes, postJSON, valorDasPartes, type Parte } from '../Loja'
 import JuntarProdutos from './JuntarProdutos'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
@@ -475,14 +475,19 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
   const [aConfirmar, setAConfirmar] = useState(false)
   const [reembolso, setReembolso] = useState(false)
   const [erro, setErro] = useState('')
+  const [faturacao, setFaturacao] = useState<{ pronta: boolean; modo: string } | null>(null)
+  useEffect(() => { fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {}) }, [])
 
   // Sem escrever o valor paga o que falta
   const total = reembolso ? 0 : Math.max(0, emFalta)
   const valores = valorDasPartes(partes, total)
   const soma = valores.reduce((s, v) => s + v, 0)
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
-  // Para ficar pago é preciso o nº da fatura (os do site e os vouchers já a têm)
-  const precisaFatura = !reembolso && partes.some(p => !['stripe', 'voucher'].includes(p.metodo))
+  // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
+  const sai = !!faturacao?.pronta && !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
+  const aSerio = sai && faturacao?.modo === 'normal'
+  // Senão é preciso o nº da fatura (os do site e os vouchers já a têm)
+  const precisaFatura = !reembolso && !aSerio && partes.some(p => !['stripe', 'voucher'].includes(p.metodo))
   const pedir = () => {
     const falta = !valores.every(v => v > 0) ? t.k_valor_mal : precisaFatura && !fatura.trim() ? t.k_falta_fatura : ''
     setErro(falta)
@@ -492,9 +497,14 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
   const registar = async () => {
     setAConfirmar(false)
     const r = await postJSON(`/api/crm/bookings/${id}/pagamentos`, {
-      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura,
+      partes: partes.map((p, i) => ({ metodo: p.metodo, valorCentimos: reembolso ? -valores[i] : valores[i] })), nota, fatura: precisaFatura ? fatura : '', faturar: aSerio,
     }).catch(() => null)
     if (!r?.ok) return setErro(t.erro)
+    if (sai) {
+      const f = await postJSON(`/api/crm/bookings/${id}/fatura`, { nif: b.empresa?.nif ?? '', nome: b.empresa?.nome || b.nomeCliente }).catch(() => null)
+      const j = await f?.json().catch(() => null)
+      setErro(!f?.ok ? t.k_pago_sem_fatura.replace('{e}', j?.error ?? t.erro) : j?.impressora ? '' : t.fat_impressora_off)
+    }
     setPartes([{ metodo: 'card', valor: '' }])
     setNota('')
     setFatura('')
@@ -542,7 +552,7 @@ function PainelPagamentos({ id, b, emFalta, aoMudar }: { id: string; b: Booking;
         <input type="checkbox" checked={reembolso} onChange={e => setReembolso(e.target.checked)} className="h-4 w-4 accent-park-600" />
         {t.reembolso}
       </label>
-      {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${resumo}`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
+      {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${resumo}${aSerio ? `. ${t.k_sai_fatura}` : ''}`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )
@@ -557,6 +567,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   const [nif, setNif] = useState('')
   const [nome, setNome] = useState('')
   const [po, setPo] = useState('')
+  const [aImprimir, setAImprimir] = useState<number>()
   const [ocupado, setOcupado] = useState(false)
   const [erro, setErro] = useState('')
   const url = `/api/crm/bookings/${id}/fatura`
@@ -598,8 +609,21 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
     const j = await r?.json().catch(() => null)
     setOcupado(false)
     if (!r?.ok) return setErro(j?.error ?? t.erro)
+    if (!j?.impressora) setErro(t.fat_impressora_off)
     setD(null)
     await aoMudar()
+  }
+
+  const imprimir = async (doc?: number) => {
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ doc }) }).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    setOcupado(false)
+    if (!r?.ok) return setErro(t.erro)
+    if (!j?.impressora) return setErro(t.fat_impressora_off)
+    setAImprimir(doc)
+    setTimeout(() => setAImprimir(undefined), 6000)
   }
 
   const botao = 'px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40'
@@ -618,6 +642,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             {f.modo !== 'normal' && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
             <a href={`${url}?pdf=${f.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+            <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="text-park-700 hover:underline disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
           </p>
           <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
         </div>
