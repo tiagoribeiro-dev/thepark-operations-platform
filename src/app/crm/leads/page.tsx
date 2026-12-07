@@ -3,11 +3,12 @@ import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+import AvisoLeads from './AvisoLeads'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
 type Linha = {
   _id: string; numero: string; titulo: string; fase: string; nome: string; apelido?: string
-  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
+  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; criadoPor?: { nome?: string }; enviada?: { todos?: boolean }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
   email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string; aceiteEm?: string }
 }
 type Resposta = { enquiries: Linha[]; total: number; pagina: number; paginas: number }
@@ -35,6 +36,7 @@ function ListaEnquiries() {
   const [dados, setDados] = useState<Resposta | null>(null)
   const [aCarregar, setACarregar] = useState(true)
   const [pesquisa, setPesquisa] = useState(q)
+  const [versao, setVersao] = useState(0) // muda quando se envia uma lead, para a lista voltar a ler
   useEffect(() => setPesquisa(q), [q])
 
   const irPara = useCallback(
@@ -52,11 +54,14 @@ function ListaEnquiries() {
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [q, fase, origem, vista, pagina])
+  }, [q, fase, origem, vista, pagina, versao])
 
   const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas }
 
   return (
+    <>
+    {params.get('enviada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.b2b_enviada}</p>}
+    <AvisoLeads aoEnviar={() => setVersao(n => n + 1)} />
     <div className="bg-white rounded-lg border border-gray-200">
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
@@ -117,14 +122,15 @@ function ListaEnquiries() {
               <th className="px-3 py-2">{t.col_pessoas}</th>
               <th className="px-3 py-2">{t.origem}</th>
               <th className="px-3 py-2">{t.col_owner}</th>
+              <th className="px-3 py-2">{t.criadaPor}</th>
               <th className="px-3 py-2">{t.col_criado}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !dados?.enquiries.length ? (
-              <tr><td colSpan={14} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map(e => (
                 <tr key={e._id} className="hover:bg-gray-50">
@@ -133,7 +139,7 @@ function ListaEnquiries() {
                   </td>
                   <td className="px-3 py-2 font-medium text-gray-900"><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
                   <td className="px-3 py-2 font-medium text-gray-900">{e.apelido}</td>
-                  <td className="px-3 py-2"><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? t.empresarial : t.particular}</span></td>
+                  <td className="px-3 py-2"><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? 'B2B' : 'B2C'}</span></td>
                   <td className="px-3 py-2 text-gray-700">{e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
                   <td className="px-3 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} className="block">{x}</span>)}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
@@ -149,7 +155,8 @@ function ListaEnquiries() {
                   <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
                   <td className="px-3 py-2 text-gray-700">{e.pessoas || ''}</td>
                   <td className="px-3 py-2 text-gray-700">{t.origens[e.origem] ?? e.origem}</td>
-                  <td className="px-3 py-2 text-gray-700">{e.responsavel?.nome}</td>
+                  <td className="px-3 py-2 text-gray-700">{e.enviada?.todos ? t.todos_func : e.responsavel?.nome}</td>
+                  <td className="px-3 py-2 text-gray-700">{e.criadoPor?.nome}</td>
                   <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
                 </tr>
               ))
@@ -166,5 +173,6 @@ function ListaEnquiries() {
         </div>
       )}
     </div>
+    </>
   )
 }

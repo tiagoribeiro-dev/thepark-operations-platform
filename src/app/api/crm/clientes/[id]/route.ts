@@ -8,6 +8,7 @@ import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarCliente } from '@/lib/crm/clientes'
+import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
@@ -18,7 +19,7 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> cliente + histórico + visitas (check-ins com o mesmo email)
 export async function GET(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
@@ -28,7 +29,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!cliente) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
     const [leads, bookings, historico, reservas] = await Promise.all([
-      Enquiry.find({ cliente: params.id }).sort({ createdAt: -1 }).limit(50).select('numero fase tipoEvento createdAt').lean(),
+      Enquiry.find({ cliente: params.id, ...(await leadsVisiveis(sessao)) }).sort({ createdAt: -1 }).limit(50).select('numero fase tipoEvento createdAt').lean(),
       Booking.find({ cliente: params.id }).sort({ data: -1 }).limit(50).select('numero data hora estado descricao').lean(),
       Historico.find({ entidade: 'cliente', entidadeId: params.id }).sort({ createdAt: -1 }).limit(100).lean(),
       cliente.email

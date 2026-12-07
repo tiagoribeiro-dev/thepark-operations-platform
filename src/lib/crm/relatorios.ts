@@ -53,7 +53,7 @@ Relatório
   - "texto": parágrafos curtos que explicam o que os números querem dizer, sem os repetir todos.
 - Acaba com um bloco de texto sobre o que fazer a seguir só se os dados apontarem para ações concretas.
 - Frases simples, sem Markdown. Números à portuguesa (1.234,50 €; 12,5%).
-- Troca os códigos por nomes: experience = experiência, kids_party = aniversário de criança, adult_party = aniversário de adulto, teambuilding = team building, school = escola/ATL, room_rental = aluguer de sala, sale = venda ao balcão, walk_in = ao balcão, enquiry = lead, cash = dinheiro, card = cartão, transfer = transferência, stripe = online, B2B = empresas, B2C = particulares. As fases das leads ficam em inglês em qualquer língua: New, Contacted, Offer sent, Slot blocked, Booked, Invoiced, Lost.
+- Troca os códigos por nomes: experience = experiência, kids_party = festa de aniversário, teambuilding = team building, school = escola/ATL, room_rental = aluguer de sala, sale = venda ao balcão, walk_in = ao balcão, enquiry = lead, cash = dinheiro, card = cartão, transfer = transferência, stripe = online, B2B = empresas, B2C = particulares. As fases das leads ficam em inglês em qualquer língua: New, Contacted, Offer sent, Slot blocked, Booked, Invoiced, Lost.
 
 Só fazes relatórios com estes dados. Se o pedido for outra coisa, diz isso no resumo e deixa "blocos" vazio.`
 
@@ -68,7 +68,7 @@ const PERIODO = {
   tipoCliente: { type: 'string', enum: ['', 'B2B', 'B2C'], description: 'Só empresas (B2B) ou só particulares (B2C); vazio para todos' },
 } as const
 
-const leads = betaTool({
+const leads = (visiveis: Record<string, unknown>) => betaTool({
   name: 'leads', strict: true,
   description: 'Números das leads (pedidos de orçamento) recebidas entre duas datas: conversão, funil, tempos de resposta, perdas, origens, campanhas, responsáveis e trabalho da equipa.',
   inputSchema: {
@@ -83,7 +83,7 @@ const leads = betaTool({
     const f = lerFiltros(nome => (pedido as Record<string, unknown>)[nome])
     if (!f) return DATAS_MAS
     // Os nomes dos clientes não saem daqui
-    const { listaParadas, dataPassada, equipa, ...d } = await dadosLeads(f)
+    const { listaParadas, dataPassada, equipa, ...d } = await dadosLeads(f, visiveis)
     return paraIA({ ...d, abertasComDataPassada: dataPassada.length })
   },
 })
@@ -101,8 +101,8 @@ const reservas = betaTool({
   },
 })
 
-/** Faz o relatório que a pessoa pediu. Dá erro se a IA não responder, recusar ou deixar a meio. */
-export async function fazerRelatorio(pedido: string, admin: boolean, lingua: 'pt' | 'en'): Promise<Relatorio> {
+/** Faz o relatório que a pessoa pediu (visiveis = as leads que ela pode ver). Dá erro se a IA não responder, recusar ou deixar a meio. */
+export async function fazerRelatorio(pedido: string, admin: boolean, lingua: 'pt' | 'en', visiveis: Record<string, unknown>): Promise<Relatorio> {
   const agora = new Date()
   const mensagem = await new Anthropic().beta.messages.toolRunner({
     model: 'claude-opus-5-5',
@@ -114,7 +114,7 @@ export async function fazerRelatorio(pedido: string, admin: boolean, lingua: 'pt
     cache_control: { type: 'ephemeral' },
     output_config: { effort: 'medium', format: { type: 'json_schema', schema: FORMATO } },
     system: SISTEMA,
-    tools: admin ? [leads, reservas] : [leads], // as reservas têm a faturação: só para admins
+    tools: admin ? [leads(visiveis), reservas] : [leads(visiveis)], // as reservas têm a faturação: só para admins
     messages: [{
       role: 'user',
       content: [

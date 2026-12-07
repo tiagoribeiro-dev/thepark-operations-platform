@@ -7,6 +7,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { marcarMovimento } from '@/lib/crm/enquiries'
 import { getEmployeeById } from '@/lib/employeeService'
+import { podeVerLead } from '@/lib/crm/acessoLeads'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +28,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
   try {
     await ligarBD()
-    if (!(await Enquiry.exists({ _id: params.id }))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!(await Enquiry.exists({ _id: params.id })) || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     // Tarefa: quem a vai fazer (por omissão, quem a cria)
     let responsavel = quem(sessao)
     if (tipo === 'task' && typeof b.responsavelId === 'string' && b.responsavelId && b.responsavelId !== responsavel.id) {
@@ -57,14 +58,15 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // PATCH { atividadeId, concluida } -> marcar tarefa como feita / por fazer
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   const b = await req.json().catch(() => null)
-  if (!mongoose.Types.ObjectId.isValid(b?.atividadeId) || typeof b?.concluida !== 'boolean') {
+  if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(b?.atividadeId) || typeof b?.concluida !== 'boolean') {
     return NextResponse.json({ error: 'invalido' }, { status: 400 })
   }
   try {
     await ligarBD()
+    if (!(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const r = await Atividade.updateOne(
       { _id: b.atividadeId, entidade: 'enquiry', entidadeId: params.id },
       { $set: { concluida: b.concluida } },

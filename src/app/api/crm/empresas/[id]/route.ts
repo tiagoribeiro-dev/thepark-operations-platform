@@ -7,6 +7,7 @@ import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { eAdmin, exigirQuadrado } from '@/lib/permissoesServidor'
 import { lerEmpresa } from '@/lib/crm/clientes'
+import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { copiarParaPessoas, mesmoNome } from '@/lib/crm/empresas'
 import { diferencas, quem, registarHistorico } from '@/lib/crm/historico'
 
@@ -17,7 +18,7 @@ const naoExiste = () => NextResponse.json({ error: 'nao_encontrado' }, { status:
 
 // GET -> a empresa, quem lá trabalha e as leads e reservas dessas pessoas
 export async function GET(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return naoExiste()
   try {
@@ -27,7 +28,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const pessoas: any[] = await Cliente.find({ empresaId: params.id }).sort({ nome: 1 }).select('nome apelido funcao email telefone').lean()
     const delas = { cliente: { $in: pessoas.map(p => p._id) } }
     const [leads, bookings] = await Promise.all([
-      Enquiry.find(delas).sort({ createdAt: -1 }).limit(50).select('numero nome apelido fase').lean(),
+      Enquiry.find({ ...delas, ...(await leadsVisiveis(sessao)) }).sort({ createdAt: -1 }).limit(50).select('numero nome apelido fase').lean(),
       Booking.find(delas).sort({ data: -1 }).limit(50).select('data hora descricao').lean(),
     ])
     return NextResponse.json({ empresa, pessoas, leads, bookings })

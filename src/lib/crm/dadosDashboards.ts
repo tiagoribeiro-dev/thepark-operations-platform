@@ -26,8 +26,9 @@ const inicio = ({ de, ate }: Filtros) => [somarDias(de, -diasEntre(de, ate)), `$
 /** Datas/horas com um dia de folga de cada lado: o corte certo faz-se depois, na hora de Lisboa */
 const comFolga = (de: string, ate: string) => ({ $gte: new Date(`${somarDias(de, -1)}T00:00:00Z`), $lt: new Date(`${somarDias(ate, 2)}T00:00:00Z`) })
 
-export async function dadosLeads(f: Filtros) {
-  const filtro: Record<string, unknown> = {}
+/** visiveis = as leads que a pessoa pode ver (lib/crm/acessoLeads.ts) */
+export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) {
+  const filtro: Record<string, unknown> = { ...visiveis }
   if (f.tipoCliente) filtro.tipoCliente = f.tipoCliente
   if (f.origem) filtro.origem = f.origem
   if (f.responsavel) filtro['responsavel.nome'] = f.responsavel

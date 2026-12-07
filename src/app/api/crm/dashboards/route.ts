@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { dadosLeads, dadosReservas, lerFiltros } from '@/lib/crm/dadosDashboards'
 
 export const dynamic = 'force-dynamic'
@@ -17,7 +18,7 @@ export async function GET(req: Request) {
   if (reservas && !eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   try {
     await ligarBD()
-    return NextResponse.json(reservas ? await dadosReservas(f) : await dadosLeads(f))
+    return NextResponse.json(reservas ? await dadosReservas(f) : await dadosLeads(f, await leadsVisiveis(sessao)))
   } catch (e) {
     console.error('Erro nos dashboards:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })

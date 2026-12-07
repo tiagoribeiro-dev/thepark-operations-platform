@@ -2,11 +2,13 @@
 import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
+import { useEffect, useState } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
 import Pesquisa from './Pesquisa'
+import { MUDOU } from './leads/AvisoLeads'
 
 type Chave = keyof (typeof translations)['pt']
 
@@ -26,6 +28,16 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   const { language } = useLanguage()
   const t = translations[language]
+
+  // Quantas leads novas chegaram a esta pessoa (volta a ver de minuto a minuto)
+  const [novas, setNovas] = useState(0)
+  useEffect(() => {
+    const ler = () => { fetch('/api/crm/avisos').then(r => (r.ok ? r.json() : [])).then(l => setNovas(l.length)).catch(() => {}) }
+    ler()
+    const id = setInterval(ler, 60_000)
+    window.addEventListener(MUDOU, ler)
+    return () => { clearInterval(id); window.removeEventListener(MUDOU, ler) }
+  }, [])
 
   const ativo = (href: string) => (href === '/crm' ? pathname === '/crm' : pathname.startsWith(href))
 
@@ -53,6 +65,7 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
               }`}
             >
               {t[s.titulo]}
+              {s.href === '/crm/leads' && novas > 0 && <span aria-label={t.crm_new_leads.replace('{n}', String(novas))} className="ml-1.5 inline-block min-w-[1.25rem] px-1 text-center text-xs font-bold text-white bg-red-600 rounded-full">{novas}</span>}
             </Link>
           ))}
         </nav>

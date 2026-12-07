@@ -11,7 +11,6 @@ const IDIOMAS = ['pt', 'en', 'es', 'fr', 'nl']
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 const umDe = <T extends readonly string[]>(lista: T, v: unknown, padrao: T[number] | '') =>
   (lista as readonly unknown[]).includes(v) ? (v as T[number]) : padrao
-const bool = (v: unknown) => v === true
 const comFormato = (re: RegExp, v: unknown) => (typeof v === 'string' && re.test(v) ? v : '')
 
 /** Só os campos que o utilizador pode escrever. Devolve { dados } ou { erro }. */
@@ -43,11 +42,7 @@ export function validarEnquiry(b: any) {
     pessoas: Number.isFinite(pessoas) && pessoas >= 0 ? Math.min(10000, Math.round(pessoas)) : 0,
     pacote: txt(b.pacote, 200),
     formulaBar: txt(b.formulaBar, 200),
-    catering: bool(b.catering),
     formulaCatering: txt(b.formulaCatering, 200),
-    nachos: bool(b.nachos),
-    boloProprio: bool(b.boloProprio),
-    salaReunioes: bool(b.salaReunioes),
     duracaoSala: txt(b.duracaoSala, 50),
     montagemSala: txt(b.montagemSala, 100),
     giftcard: txt(b.giftcard, 100),

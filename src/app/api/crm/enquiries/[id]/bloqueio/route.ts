@@ -5,6 +5,7 @@ import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { podeVerLead } from '@/lib/crm/acessoLeads'
 import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
 import { ocupacao } from '@/lib/crm/disponibilidade'
 import { enviarPreReserva, origemDoSite } from '@/lib/crm/preReserva'
@@ -37,7 +38,7 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const antes: any = await Enquiry.findById(params.id).lean()
-    if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!antes || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     if (antes.booking) return NextResponse.json({ error: 'ja_reservada' }, { status: 409 })
 
     const doDia = (await ocupacao(b.data, b.data, params.id))[b.data] ?? []
@@ -82,6 +83,7 @@ export async function DELETE(_req: Request, { params }: Ctx) {
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
+    if (!(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const antes: any = await Enquiry.findOneAndUpdate({ _id: params.id }, { $unset: { bloqueio: 1 }, $set: { ultimoMovimento: new Date() } }).lean()
     if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     if (antes.bloqueio) await registarHistorico('enquiry', params.id, 'alterado', quem(sessao), [{ campo: 'bloqueio', de: resumo(antes.bloqueio), para: null }])

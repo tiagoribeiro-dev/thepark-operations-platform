@@ -10,7 +10,7 @@ export type Fase = (typeof FASES)[number]
 export const FASES_FECHADAS: Fase[] = ['booked', 'invoiced', 'lost']
 
 export const TIPOS_EVENTO = [
-  'kids_party', 'adult_party', 'teambuilding', 'school', 'experience', 'room_rental', 'gift_card', 'other',
+  'kids_party', 'teambuilding', 'school', 'experience', 'room_rental', 'gift_card', 'other',
 ] as const
 
 export const ORIGENS_ENQUIRY = ['website', 'meta', 'google_ads', 'linkedin', 'cold_lead', 'phone', 'email', 'walk_in', 'other'] as const
@@ -57,6 +57,8 @@ const EnquirySchema = new Schema(
     dataPrimeiroContacto: { type: String, default: '' }, // AAAA-MM-DD
     dataLimite: { type: String, default: '' }, // Overdue Date
     responsavel: { id: String, nome: String }, // Owner
+    enviada: { type: new Schema({ todos: Boolean, por: { id: String, nome: String }, em: Date }, { _id: false }), default: undefined }, // um admin enviou-a ao responsável, ou a todos
+    porVer: { type: [String], default: undefined }, // ids de quem recebeu o aviso desta lead e ainda não a abriu
 
     // Package information
     tipoEvento: { type: String, enum: [...TIPOS_EVENTO, ''], default: '' },
@@ -65,11 +67,7 @@ const EnquirySchema = new Schema(
     pessoas: { type: Number, min: 0, max: 10000, default: 0 },
     pacote: { type: String, maxlength: 200, default: '' },
     formulaBar: { type: String, maxlength: 200, default: '' },
-    catering: { type: Boolean, default: false },
     formulaCatering: { type: String, maxlength: 200, default: '' },
-    nachos: { type: Boolean, default: false },
-    boloProprio: { type: Boolean, default: false },
-    salaReunioes: { type: Boolean, default: false },
     duracaoSala: { type: String, maxlength: 50, default: '' },
     montagemSala: { type: String, maxlength: 100, default: '' },
 
@@ -93,6 +91,7 @@ EnquirySchema.index({ fase: 1, ultimoMovimento: 1 })
 EnquirySchema.index({ 'bloqueio.data': 1 })
 EnquirySchema.index({ 'bloqueio.token': 1 }, { sparse: true })
 EnquirySchema.index({ cliente: 1 })
+EnquirySchema.index({ porVer: 1 }, { sparse: true })
 EnquirySchema.index({ email: 1 })
 EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 

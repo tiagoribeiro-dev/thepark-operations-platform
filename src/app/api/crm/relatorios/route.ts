@@ -5,6 +5,7 @@ import Relatorio from '@/models/crm/Relatorio'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
+import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { fazerRelatorio, iaLigada } from '@/lib/crm/relatorios'
 
 export const dynamic = 'force-dynamic'
@@ -34,7 +35,7 @@ export async function POST(req: Request) {
   if (!iaLigada()) return NextResponse.json({ error: 'desligada' }, { status: 503 })
   try {
     await ligarBD()
-    const relatorio = await fazerRelatorio(pedido, eAdmin(sessao), b.lingua === 'en' ? 'en' : 'pt')
+    const relatorio = await fazerRelatorio(pedido, eAdmin(sessao), b.lingua === 'en' ? 'en' : 'pt', await leadsVisiveis(sessao))
     return NextResponse.json(await Relatorio.create({ ...relatorio, pedido, autor: quem(sessao) }), { status: 201 })
   } catch (e) {
     console.error('Erro no relatório da IA:', e)

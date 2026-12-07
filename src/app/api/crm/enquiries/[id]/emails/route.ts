@@ -9,6 +9,8 @@ import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
 import { MAX_ANEXOS } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
+import { leadsVisiveis, podeVerLead } from '@/lib/crm/acessoLeads'
+import type { Session } from 'next-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,15 +24,15 @@ function enderecos(v: unknown): string[] | null {
   return lista.length <= 10 && lista.every(e => EMAIL.test(e)) ? lista : null
 }
 
-/** Esta lead e as outras do mesmo cliente: a conversa é toda a mesma. */
-async function leadsDoCliente(id: string): Promise<string[]> {
+/** Esta lead e as outras do mesmo cliente (as que a pessoa pode ver): a conversa é toda a mesma. */
+async function leadsDoCliente(id: string, sessao: Session): Promise<string[]> {
   const lead: any = await Enquiry.findById(id).select('cliente').lean()
-  return lead?.cliente ? (await Enquiry.find({ cliente: lead.cliente }).select('_id').lean()).map((l: any) => String(l._id)) : [id]
+  return lead?.cliente ? (await Enquiry.find({ cliente: lead.cliente, ...(await leadsVisiveis(sessao)) }).select('_id').lean()).map((l: any) => String(l._id)) : [id]
 }
 
 // GET -> conversa de emails desta Enquiry (vai antes à caixa de correio buscar respostas novas)
 export async function GET(req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
@@ -38,6 +40,7 @@ export async function GET(req: Request, { params }: Ctx) {
   let erroSincronizar = false
   try {
     await ligarBD()
+    if (!(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     if (cfg) {
       const forcar = new URL(req.url).searchParams.get('atualizar') === '1'
       await sincronizarEmails(forcar).catch(e => {
@@ -45,7 +48,7 @@ export async function GET(req: Request, { params }: Ctx) {
         erroSincronizar = true
       })
     }
-    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: { $in: await leadsDoCliente(params.id) } })
+    const emails = await EmailMensagem.find({ entidade: 'enquiry', entidadeId: { $in: await leadsDoCliente(params.id, sessao) } })
       .sort({ data: 1 })
       .select('-html')
       .lean()
@@ -79,13 +82,13 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const enquiry: any = await Enquiry.findById(params.id).select('numero').lean()
-    if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!enquiry || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
     // A responder a um email da conversa: mantém a "thread" no email do cliente
     let inReplyTo = ''
     let references: string[] = []
     if (typeof b.respondeA === 'string' && mongoose.Types.ObjectId.isValid(b.respondeA)) {
-      const original: any = await EmailMensagem.findOne({ _id: b.respondeA, entidadeId: { $in: await leadsDoCliente(params.id) } }).select('messageId').lean()
+      const original: any = await EmailMensagem.findOne({ _id: b.respondeA, entidadeId: { $in: await leadsDoCliente(params.id, sessao) } }).select('messageId').lean()
       if (original?.messageId) {
         inReplyTo = original.messageId
         references = [original.messageId]

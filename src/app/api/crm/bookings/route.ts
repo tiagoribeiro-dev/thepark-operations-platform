@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking, { ESTADOS_BOOKING } from '@/models/crm/Booking'
 import Enquiry from '@/models/crm/Enquiry'
+import { podeVerLead } from '@/lib/crm/acessoLeads'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
@@ -88,14 +89,14 @@ export async function POST(req: Request) {
     if (corpo.enquiryId) {
       if (!mongoose.Types.ObjectId.isValid(corpo.enquiryId)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
       enquiry = await Enquiry.findById(corpo.enquiryId).lean()
-      if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+      if (!enquiry || !(await podeVerLead(sessao, corpo.enquiryId))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
       if (enquiry.booking) return NextResponse.json({ _id: String(enquiry.booking), jaExistia: true })
     }
 
     // Dados da Enquiry como base; o que vier no corpo sobrepõe-se
     const base = enquiry
       ? {
-          tipo: ['kids_party', 'adult_party', 'teambuilding', 'school', 'experience', 'room_rental'].includes(enquiry.tipoEvento) ? enquiry.tipoEvento : 'other',
+          tipo: ['kids_party', 'teambuilding', 'school', 'experience', 'room_rental'].includes(enquiry.tipoEvento) ? enquiry.tipoEvento : 'other',
           origem: 'enquiry',
           data: enquiry.dataPretendida,
           hora: enquiry.horaPretendida,

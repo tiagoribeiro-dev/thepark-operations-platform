@@ -3,15 +3,15 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserPlusIcon } from '@heroicons/react/24/outline'
-import { normalizarRole } from '@/lib/permissoes'
+import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserIcon, UserPlusIcon } from '@heroicons/react/24/outline'
+import { eGestor, normalizarRole } from '@/lib/permissoes'
 import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
+import { MUDOU } from '../AvisoLeads'
+import EnviarLead, { type Funcionario } from '../EnviarLead'
 import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
 import PainelAtividade, { type Atividade, type Historico } from './PainelAtividade'
 import PainelPreReserva from './PainelPreReserva'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, estaAtrasada, dataPT, haQuanto, corParada, type TextosEnquiry } from '../textos'
-
-type Funcionario = { id: string; name: string }
 
 const mostrar = (t: TextosEnquiry, campo: string, v: unknown) => {
   if (v === true) return t.sim
@@ -28,7 +28,7 @@ const mostrar = (t: TextosEnquiry, campo: string, v: unknown) => {
 
 const CAMPOS_PESSOA = ['nome', 'apelido', 'tipoCliente'] as const
 const CAMPOS_CLIENTE = ['email', 'telefone', 'dataNascimento', 'idioma', 'origem', 'dataPrimeiroContacto', 'dataLimite'] as const
-const CAMPOS_PACOTE = ['tipoEvento', 'pessoas', 'dataPretendida', 'horaPretendida', 'pacote', 'formulaBar', 'catering', 'formulaCatering', 'nachos', 'boloProprio', 'salaReunioes', 'duracaoSala', 'montagemSala', 'voucher', 'giftcard'] as const
+const CAMPOS_PACOTE = ['tipoEvento', 'pessoas', 'dataPretendida', 'horaPretendida', 'pacote', 'formulaBar', 'formulaCatering', 'duracaoSala', 'montagemSala', 'voucher', 'giftcard'] as const
 
 export default function DetalheLead() {
   const { id } = useParams<{ id: string }>()
@@ -36,6 +36,7 @@ export default function DetalheLead() {
   const t = useTextosEnquiry()
   const { data: session } = useSession()
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
+  const gestor = eGestor(session?.user?.role)
 
   const [enquiry, setEnquiry] = useState<any>(null)
   const [atividades, setAtividades] = useState<Atividade[]>([])
@@ -59,6 +60,7 @@ export default function DetalheLead() {
     setFaseEscolhida(j.enquiry.fase)
     setMotivo({ motivoPerda: j.enquiry.motivoPerda ?? '', motivoPerdaTexto: j.enquiry.motivoPerdaTexto ?? '' })
     setEstado('ok')
+    window.dispatchEvent(new Event(MUDOU)) // abrir a lead tira-a dos avisos
   }, [id])
 
   useEffect(() => { carregar() }, [carregar])
@@ -84,7 +86,10 @@ export default function DetalheLead() {
 
   const guardarEdicao = async (v: ValoresEnquiry) => {
     const r = await atualizar(v)
-    if (!r.erro) setAEditar(false)
+    if (!r.erro) {
+      setAEditar(false)
+      if (!gestor && v.tipoCliente === 'B2B' && enquiry.tipoCliente !== 'B2B') router.push('/crm/leads?enviada=1') // passou a B2B: já não é dele
+    }
     return r
   }
 
@@ -149,6 +154,8 @@ export default function DetalheLead() {
             <h1 className="text-xl font-bold text-gray-900 break-words">{[e.nome, e.apelido].filter(Boolean).join(' ')}</h1>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm mr-auto">
+            <span className={`font-semibold px-2.5 py-1 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? 'B2B' : 'B2C'}</span>
+            {e.criadoPor?.id && e.criadoPor.id !== session?.user?.id && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 text-amber-900"><UserIcon className="h-4 w-4" />{t.enviada_por} <b>{e.criadoPor.nome}</b></span>}
             {e.empresa && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-800"><BuildingOffice2Icon className="h-4 w-4" />{empresa}{e.cliente?.funcao && ` · ${e.cliente.funcao}`}</span>}
             {e.telefone && <a href={`tel:${e.telefone}`} className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700 hover:bg-gray-200"><PhoneIcon className="h-4 w-4" />{e.telefone}</a>}
             {e.email && <span className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-gray-100 text-gray-700"><EnvelopeIcon className="h-4 w-4" />{e.email}</span>}
@@ -160,6 +167,7 @@ export default function DetalheLead() {
             )}
             {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
           </div>
+          {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} />}
           {aVer && (
             <button onClick={abrirConta} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 rounded-md hover:bg-park-50">
               <UserPlusIcon className="h-4 w-4" />{e.cliente?.empresaId || e.cliente?.nif ? t.editar_conta : t.criar_conta}
@@ -268,12 +276,7 @@ export default function DetalheLead() {
                 {CAMPOS_CLIENTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
                 <Dado rotulo={t.cliente} valor={e.cliente ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : '—'} />
                 <Dado rotulo={t.criadaPor} valor={`${e.criadoPor?.nome || '—'} · ${new Date(e.createdAt).toLocaleDateString('pt-PT')}`} />
-                <Dado rotulo={t.responsavel} valor={
-                  <select aria-label={t.responsavel} value={e.responsavel?.id ?? ''} onChange={ev => atualizar({ responsavelId: ev.target.value })} className="text-sm border border-gray-200 rounded px-1 py-0.5 w-full">
-                    {!funcionarios.some(f => f.id === e.responsavel?.id) && <option value={e.responsavel?.id ?? ''}>{e.responsavel?.nome || '—'}</option>}
-                    {funcionarios.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-                  </select>
-                } />
+                <Dado rotulo={t.responsavel} valor={e.enviada?.todos ? t.todos_func : e.responsavel?.nome || '—'} />
                 {(['formulario', 'pagina', 'campanha'] as const).map(k => (e.proveniencia?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.proveniencia[k]} /> : null))}
               </dl>
             </div>

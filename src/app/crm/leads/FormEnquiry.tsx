@@ -1,22 +1,24 @@
 'use client'
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { useSession } from 'next-auth/react'
+import { BuildingOffice2Icon, UserIcon } from '@heroicons/react/24/outline'
+import { eGestor } from '@/lib/permissoes'
 import { useTextosEnquiry } from './textos'
 import SeletorHora from '@/app/components/SeletorHora'
 import { NomeEmpresa } from '@/app/crm/empresas/CamposEmpresa'
 
 export type ValoresEnquiry = {
-  nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B'
+  nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B' | ''
   empresa: string; origem: string; comentario: string; notas: string; dataPrimeiroContacto: string; dataLimite: string
   tipoEvento: string; dataPretendida: string; horaPretendida: string; pessoas: number; pacote: string
-  formulaBar: string; catering: boolean; formulaCatering: string; nachos: boolean; boloProprio: boolean
-  salaReunioes: boolean; duracaoSala: string; montagemSala: string; giftcard: string; voucher: string
+  formulaBar: string; formulaCatering: string; duracaoSala: string; montagemSala: string; giftcard: string; voucher: string
 }
 
 export const ENQUIRY_VAZIA: ValoresEnquiry = {
-  nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', idioma: 'pt', tipoCliente: 'B2C', empresa: '', origem: 'phone',
+  nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', idioma: 'pt', tipoCliente: '', empresa: '', origem: 'phone',
   comentario: '', notas: '', dataPrimeiroContacto: '', dataLimite: '', tipoEvento: '', dataPretendida: '',
-  horaPretendida: '', pessoas: 0, pacote: '', formulaBar: '', catering: false, formulaCatering: '', nachos: false,
-  boloProprio: false, salaReunioes: false, duracaoSala: '', montagemSala: '', giftcard: '', voucher: '',
+  horaPretendida: '', pessoas: 0, pacote: '', formulaBar: '', formulaCatering: '',
+  duracaoSala: '', montagemSala: '', giftcard: '', voucher: '',
 }
 
 export function paraValores(e: any): ValoresEnquiry {
@@ -44,6 +46,7 @@ export default function FormEnquiry({
   aoCancelar: () => void
 }) {
   const t = useTextosEnquiry()
+  const { data: session } = useSession()
   const [v, setV] = useState<ValoresEnquiry>(inicial)
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')
@@ -52,16 +55,11 @@ export default function FormEnquiry({
   const texto = (k: keyof ValoresEnquiry, extra: Record<string, unknown> = {}) => (
     <input value={v[k] as string} onChange={e => mudar(k, e.target.value as never)} className={campo} {...extra} />
   )
-  const caixa = (k: keyof ValoresEnquiry) => (
-    <label className="flex items-center gap-2 text-sm text-gray-700">
-      <input type="checkbox" checked={v[k] as boolean} onChange={e => mudar(k, e.target.checked as never)} className="h-4 w-4 accent-park-600" />
-      {t[k as keyof typeof t] as string}
-    </label>
-  )
 
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
     setErro('')
+    if (!v.tipoCliente) return setErro(t.b2_escolha)
     if (!v.nome.trim() || !v.apelido.trim() || (!v.email.trim() && !v.telefone.trim())) return setErro(t.obrigatorio)
     setAGuardar(true)
     const r = await aoGuardar(v)
@@ -71,19 +69,25 @@ export default function FormEnquiry({
 
   return (
     <form onSubmit={submeter} className="space-y-6">
-      {erro && <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
+      <fieldset>
+        <legend className="font-semibold text-gray-800 mb-3">{t.b2_pergunta} *</legend>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-2xl">
+          {([['B2B', t.b2b_txt, BuildingOffice2Icon], ['B2C', t.b2c_txt, UserIcon]] as const).map(([tipo, descricao, Icone]) => (
+            <label key={tipo} className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer focus-within:ring-2 focus-within:ring-park-500 ${v.tipoCliente === tipo ? 'border-park-600 bg-park-50' : 'border-gray-200 hover:border-park-300'}`}>
+              <input type="radio" name="tipoCliente" checked={v.tipoCliente === tipo} onChange={() => mudar('tipoCliente', tipo)} className="sr-only" />
+              <Icone className={`h-6 w-6 shrink-0 ${v.tipoCliente === tipo ? 'text-park-700' : 'text-gray-400'}`} />
+              <span><b className="block text-gray-900">{tipo}</b><span className="block text-xs text-gray-600">{descricao}</span></span>
+            </label>
+          ))}
+        </div>
+        {v.tipoCliente === 'B2B' && inicial.tipoCliente !== 'B2B' && !eGestor(session?.user?.role) && <p className="mt-2 text-sm text-amber-800 bg-amber-50 rounded-md px-3 py-2 max-w-2xl">{t.b2b_aviso}</p>}
+      </fieldset>
 
       <fieldset>
         <legend className="font-semibold text-gray-800 mb-3">{t.sec_cliente}</legend>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={`${t.nome} *`}>{texto('nome', { maxLength: 80 })}</Campo>
           <Campo label={`${t.apelido} *`}>{texto('apelido', { maxLength: 80 })}</Campo>
-          <Campo label={t.tipoCliente}>
-            <select value={v.tipoCliente} onChange={e => mudar('tipoCliente', e.target.value as 'B2C' | 'B2B')} className={campo}>
-              <option value="B2C">{t.particular}</option>
-              <option value="B2B">{t.empresarial}</option>
-            </select>
-          </Campo>
           <Campo label={t.empresa}><NomeEmpresa valor={v.empresa} aoMudar={nome => mudar('empresa', nome)} /></Campo>
           <Campo label={t.email}>{texto('email', { type: 'email', maxLength: 200 })}</Campo>
           <Campo label={t.telefone}>{texto('telefone', { type: 'tel', maxLength: 30 })}</Campo>
@@ -127,12 +131,6 @@ export default function FormEnquiry({
           <Campo label={t.duracaoSala}>{texto('duracaoSala', { maxLength: 50 })}</Campo>
           <Campo label={t.montagemSala}>{texto('montagemSala', { maxLength: 100 })}</Campo>
         </div>
-        <div className="flex flex-wrap gap-x-6 gap-y-2 mt-4">
-          {caixa('catering')}
-          {caixa('nachos')}
-          {caixa('boloProprio')}
-          {caixa('salaReunioes')}
-        </div>
       </fieldset>
 
       <fieldset>
@@ -150,6 +148,7 @@ export default function FormEnquiry({
         <textarea value={v.notas} onChange={e => mudar('notas', e.target.value)} maxLength={10000} rows={3} className={campo} />
       </Campo>
 
+      {erro && <p role="alert" className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-md px-3 py-2">{erro}</p>}
       <div className="flex justify-end gap-2">
         <button type="button" onClick={aoCancelar} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.cancelar}</button>
         <button type="submit" disabled={aGuardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{t.guardar}</button>

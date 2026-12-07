@@ -15,6 +15,9 @@ export function foraDoHorario(role: unknown) {
   return normalizarRole(role) !== 'host'
 }
 
+/** Admins e managers veem e distribuem todas as leads; os funcionários só veem as suas. */
+export const eGestor = (role: unknown) => normalizarRole(role) !== 'host'
+
 // Todos os quadrados do portal
 export type Quadrado =
   | 'reservas'

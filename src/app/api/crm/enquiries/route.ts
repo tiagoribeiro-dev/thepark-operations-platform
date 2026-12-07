@@ -7,6 +7,8 @@ import { escaparRegex } from '@/lib/crm/clientes'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { equipaCrm, leadsVisiveis } from '@/lib/crm/acessoLeads'
+import { eGestor } from '@/lib/permissoes'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,15 +44,16 @@ export async function GET(req: Request) {
 
   try {
     await ligarBD()
+    const visiveis = { $and: [await leadsVisiveis(sessao), filtro] }
     const [enquiries, total] = await Promise.all([
-      Enquiry.find(filtro)
+      Enquiry.find(visiveis)
         .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : { createdAt: -1 })
         .skip((pagina - 1) * POR_PAGINA)
         .limit(POR_PAGINA)
-        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente')
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos')
         .populate('cliente', 'empresaId')
         .lean(),
-      Enquiry.countDocuments(filtro),
+      Enquiry.countDocuments(visiveis),
     ])
     return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
   } catch (e) {
@@ -63,21 +66,25 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
-  const v = validarEnquiry(await req.json().catch(() => null))
+  const corpo = await req.json().catch(() => null)
+  const v = validarEnquiry(corpo)
   if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
   const d = v.dados
-  if (!d.apelido) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
+  if (!d.apelido || corpo.tipoCliente !== d.tipoCliente) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
 
   try {
     await ligarBD()
     const autor = quem(sessao)
+    // Um funcionário a registar: os admins e managers são avisados. As B2B ficam só com eles, até as enviarem a alguém.
+    const gestor = eGestor(sessao.user.role)
     const enquiry = await Enquiry.create({
       ...d,
       numero: await proximoNumero('ENQ', 6),
       titulo: tituloEnquiry(d),
       cliente: await ligarCliente(d, 'manual', autor),
       dataPrimeiroContacto: d.dataPrimeiroContacto || new Date().toISOString().slice(0, 10),
-      responsavel: autor,
+      responsavel: gestor || d.tipoCliente === 'B2C' ? autor : undefined,
+      porVer: gestor ? undefined : (await equipaCrm()).gestores,
       criadoPor: autor,
     })
     await registarHistorico('enquiry', String(enquiry._id), 'criado', autor)

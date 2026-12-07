@@ -13,11 +13,12 @@ export async function GET() {
   const { sessao, erro } = await exigirSessao()
   if (erro) return erro
   try {
-    const employees = await getEmployees()
+    // crm = a quem se pode enviar uma lead
+    const employees = (await getEmployees()).map(e => ({ ...e, crm: podeVer(e.role, e.permissions, 'crm') }))
     const { role, permissions } = sessao.user
     const geremEquipa = (['funcionarios', 'adminpanel', 'criarHorarios'] as const).some(q => podeVer(role, permissions, q))
     if (!geremEquipa) {
-      return NextResponse.json(employees.map(e => ({ id: e.id, name: e.name, code: e.code, role: e.role })))
+      return NextResponse.json(employees.map(e => ({ id: e.id, name: e.name, code: e.code, role: e.role, crm: e.crm })))
     }
     return NextResponse.json(employees)
   } catch (error) {

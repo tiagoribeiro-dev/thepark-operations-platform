@@ -11,6 +11,8 @@ import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/li
 import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 import { getEmployeeById } from '@/lib/employeeService'
+import { equipaCrm, podeVerLead } from '@/lib/crm/acessoLeads'
+import { eGestor } from '@/lib/permissoes'
 
 export const dynamic = 'force-dynamic'
 
@@ -19,13 +21,14 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> enquiry + atividades + histórico
 export async function GET(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado('crm')
+  const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
     const enquiry = await Enquiry.findById(params.id).populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
-    if (!enquiry) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!enquiry || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    await Enquiry.updateOne({ _id: params.id }, { $pull: { porVer: String(sessao.user.id) } }, { timestamps: false }) // o aviso já não é novidade
     const [atividades, historico] = await Promise.all([
       Atividade.find({ entidade: 'enquiry', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
       Historico.find({ entidade: 'enquiry', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
@@ -49,7 +52,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const antes: any = await Enquiry.findById(params.id).lean()
-    if (!antes) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!antes || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
     const v = validarEnquiry({ ...antes, ...corpo })
     if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
@@ -63,11 +66,16 @@ export async function PATCH(req: Request, { params }: Ctx) {
     // Mudar o email liga a enquiry ao cliente certo
     if (d.email !== antes.email) novo.cliente = (await ligarCliente(d, 'manual', autor)) ?? null
 
-    // Owner: só aceita um funcionário que exista
-    if (typeof corpo.responsavelId === 'string' && corpo.responsavelId !== antes.responsavel?.id) {
-      const emp = mongoose.Types.ObjectId.isValid(corpo.responsavelId) ? await getEmployeeById(corpo.responsavelId) : null
-      if (!emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
-      novo.responsavel = { id: corpo.responsavelId, nome: emp.name }
+    // Enviar a lead a um funcionário (passa a ser o responsável) ou a todos: só admins e managers
+    if (typeof corpo.responsavelId === 'string') {
+      if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'gestor' }, { status: 403 })
+      const todos = corpo.responsavelId === 'todos'
+      const emp = todos ? null : await getEmployeeById(corpo.responsavelId)
+      if (!todos && !emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+      if (emp) novo.responsavel = { id: corpo.responsavelId, nome: emp.name }
+      novo.enviada = { todos, por: autor, em: new Date() }
+      const avisar = todos ? (await equipaCrm()).funcionarios : [corpo.responsavelId]
+      novo.porVer = Array.from(new Set([...(antes.porVer ?? []), ...avisar])).filter(x => x !== autor.id)
     }
 
     // Perdida: as horas da pré-reserva ficam logo livres
@@ -88,7 +96,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
 
     const campos = Object.keys(d).concat('responsavel')
-    const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k === 'responsavel' ? o?.[k]?.nome : o?.[k]]))
+    const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k !== 'responsavel' ? o?.[k] : o?.enviada?.todos ? 'Todos' : o?.[k]?.nome]))
     await registarHistorico('enquiry', params.id, 'alterado', autor, diferencas(pick(antes), pick({ ...antes, ...novo })))
     return NextResponse.json({ ok: true })
   } catch (e) {
