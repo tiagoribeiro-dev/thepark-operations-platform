@@ -9,6 +9,7 @@ import {
   ArrowLeftIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
+  ChevronDownIcon,
   CalendarDaysIcon,
   ChartBarIcon
 } from '@heroicons/react/24/outline';
@@ -33,8 +34,11 @@ interface CheckInReservation {
   clients?: {
     firstName: string;
     lastName: string;
-    email: string;
-    phone: string;
+    // Só vêm para quem pode ver os contactos
+    email?: string;
+    phone?: string;
+    dob?: string;
+    city?: string;
   }[];
   marketingNotes?: string; // NOVO CAMPO: Notas adicionais
 }
@@ -47,6 +51,7 @@ export default function CheckInDashboard() {
   const [showQR, setShowQR] = useState(false);
   const [siteUrl, setSiteUrl] = useState("");
   const [loading, setLoading] = useState(true);
+  const [openRes, setOpenRes] = useState(""); // reserva aberta para ver as pessoas do grupo
 
   const { language, setLanguage } = useLanguage();
   const t = translations[language];
@@ -227,14 +232,18 @@ export default function CheckInDashboard() {
           </div>
         ) : (
             reservations.map((res) => (
-            <div key={res._id} className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 flex flex-col sm:flex-row justify-between items-center gap-4 transition-all hover:shadow-md">
+            <div key={res._id} className="bg-white p-6 rounded-xl shadow-sm border border-gray-200 transition-all hover:shadow-md">
+              <div className="flex flex-col sm:flex-row justify-between items-center gap-4">
                 <div className="flex items-center gap-6 w-full">
                 <div className="bg-park-50 p-3 rounded-full text-park-700 font-bold text-xl min-w-[85px] text-center border border-park-100">
                     {getDisplayTime(res)}
                 </div>
                 <div className="flex-1">
                     <h3 className="text-xl font-bold text-gray-800">
-                        {getDisplayName(res.customerName)}
+                        <button type="button" aria-expanded={openRes === res._id} onClick={() => setOpenRes(openRes === res._id ? "" : res._id)} className="flex items-center gap-2 text-left hover:text-park-700">
+                          {getDisplayName(res.customerName)}
+                          <ChevronDownIcon className={`w-5 h-5 shrink-0 text-gray-400 transition-transform ${openRes === res._id ? 'rotate-180' : ''}`} />
+                        </button>
                     </h3>
                     {isGameDescription(res.customerName) && (
                         <p className="text-xs text-gray-500 mb-1 italic">{res.customerName}</p>
@@ -272,6 +281,21 @@ export default function CheckInDashboard() {
                     <QrCodeIcon className="w-6 h-6" />
                     <span>{res.marketingSource ? t.checkin_staff_view_qr : t.checkin_staff_checkin}</span>
                 </button>
+              </div>
+              {/* AS PESSOAS DO GRUPO */}
+              {openRes === res._id && (
+                <ul className="mt-4 pt-2 border-t border-gray-100 divide-y divide-gray-100 text-sm">
+                  {!res.clients?.length && <li className="py-3 text-center text-gray-400">{t.checkin_staff_no_enrolled}</li>}
+                  {res.clients?.map((c, i) => (
+                    <li key={i} className="py-2 grid grid-cols-1 sm:grid-cols-4 gap-x-4">
+                      <span className="font-semibold text-gray-800">{c.firstName} {c.lastName}</span>
+                      <span className="text-gray-600">{c.phone}</span>
+                      <span className="text-gray-600 break-all">{c.email}</span>
+                      <span className="text-gray-600">{[c.dob?.split('-').reverse().join('/'), c.city].filter(Boolean).join(' · ')}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
             ))
         )}

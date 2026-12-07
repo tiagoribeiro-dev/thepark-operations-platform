@@ -1,6 +1,7 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { Fragment, useEffect, useState } from 'react'
+import { ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { Barras, Cartao, Colunas, Numero, num, pct } from '../Graficos'
 import { useTextosDados } from '../textosDados'
@@ -9,13 +10,16 @@ import { nomeMes } from '../dashboards/PainelLeads'
 
 type Par = { nome: string; valor: number }
 type Pessoa = { chave: string; nome: string; email: string; telefone: string; nascimento: string; cidade: string; ultima: string; tipo: string; visitas: number; conta: string }
+type Grupo = { id: string; nome: string; dia: string; hora: string; tipo: string; esperadas: number; pessoas: Pick<Pessoa, 'nome' | 'email' | 'telefone' | 'nascimento' | 'cidade' | 'conta'>[] }
 type Dados = {
   numeros: { pessoas: number; checkins: number; novas: number; voltaram: number; porReserva: number | null }
   cidades: Par[]; fontes: Par[]; idades: Par[]; trouxe: Par[]; meses: { mes: string; n: number }[]
-  pessoas: Pessoa[]; total: number; pagina: number; paginas: number
+  grupos: Grupo[]; pessoas: Pessoa[]; total: number; pagina: number; paginas: number
 }
 
-// Quem fez check-in (o que estava na Base de Dados do portal), uma linha por pessoa e ligada à conta dela.
+const Nome = ({ p }: { p: { nome: string; conta: string } }) => (p.conta ? <Link href={`/crm/accounts/${p.conta}`} className="text-park-700 hover:underline">{p.nome}</Link> : <>{p.nome}</>)
+
+// Quem fez check-in (o que estava na Base de Dados do portal): por grupo, com quem marcou e as pessoas que vieram, ou uma linha por pessoa.
 export default function CheckIn() {
   const t = useTextosDados()
   const { language } = useLanguage()
@@ -23,6 +27,8 @@ export default function CheckIn() {
   const [texto, setTexto] = useState('')
   const [q, setQ] = useState('')
   const [ordem, setOrdem] = useState('')
+  const [vista, setVista] = useState<'grupos' | 'pessoas'>('grupos')
+  const [aberto, setAberto] = useState('') // o grupo que se abriu para ver as pessoas
   const [pagina, setPagina] = useState(1)
   const [d, setD] = useState<Dados | null>(null)
   const [erro, setErro] = useState(false)
@@ -35,12 +41,12 @@ export default function CheckIn() {
 
   useEffect(() => {
     let atual = true
-    fetch(`/api/crm/checkin?${new URLSearchParams({ dias, q, ordem, pagina: String(pagina) })}`)
+    fetch(`/api/crm/checkin?${new URLSearchParams({ dias, q, ordem, vista, pagina: String(pagina) })}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then(j => { if (atual) { setD(j); setErro(false) } })
       .catch(() => atual && setErro(true))
     return () => { atual = false }
-  }, [dias, q, ordem, pagina])
+  }, [dias, q, ordem, vista, pagina])
 
   const campo = 'px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
   return (
@@ -67,13 +73,67 @@ export default function CheckIn() {
           <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_26rem] gap-4 items-start">
             <section className="bg-white rounded-lg border border-gray-200 min-w-0">
               <div className="p-3 flex flex-wrap gap-3 border-b border-gray-200">
+                <div className="flex rounded-md border border-gray-300 overflow-hidden text-sm">
+                  {(['grupos', 'pessoas'] as const).map(v => (
+                    <button key={v} type="button" aria-pressed={vista === v} onClick={() => { setVista(v); setPagina(1) }} className={`px-3 py-1.5 font-medium ${vista === v ? 'bg-park-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{t.ci_vistas[v]}</button>
+                  ))}
+                </div>
                 <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder={t.ci_procurar} aria-label={t.ci_procurar} className={`${campo} flex-1 min-w-[14rem]`} />
-                <select value={ordem} onChange={e => { setOrdem(e.target.value); setPagina(1) }} aria-label={t.ci_visitas} className={campo}>
+                {vista === 'pessoas' && <select value={ordem} onChange={e => { setOrdem(e.target.value); setPagina(1) }} aria-label={t.ci_visitas} className={campo}>
                   <option value="">{t.ci_recentes}</option>
                   <option value="visitas">{t.ci_mais_visitas}</option>
-                </select>
+                </select>}
               </div>
               <div className="overflow-x-auto">
+                {vista === 'grupos' ? (
+                <table className="w-full text-sm">
+                  <thead className="bg-gray-50 text-left text-xs text-gray-500">
+                    <tr>{[t.ci_quem_marcou, t.ci_visita, t.ci_tipo, t.ci_pessoas].map(c => <th key={c} scope="col" className="px-4 py-2 font-medium">{c}</th>)}</tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-100">
+                    {d.grupos.length === 0 && <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-400">{t.ci_vazio}</td></tr>}
+                    {d.grupos.map(g => {
+                      const ver = aberto === g.id
+                      const abrir = () => setAberto(ver ? '' : g.id)
+                      return (
+                        <Fragment key={g.id}>
+                          <tr onClick={abrir} className="hover:bg-gray-50 cursor-pointer">
+                            <td className="px-4 py-2 font-medium">
+                              <button type="button" aria-expanded={ver} onClick={e => { e.stopPropagation(); abrir() }} className="flex items-center gap-2 text-left text-park-700 hover:underline">
+                                <ChevronRightIcon className={`h-4 w-4 shrink-0 transition-transform ${ver ? 'rotate-90' : ''}`} />{g.nome}
+                              </button>
+                            </td>
+                            <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{dataPT(g.dia)} <span className="text-gray-500">{g.hora}</span></td>
+                            <td className="px-4 py-2 text-gray-700">{t.ci_tipos[g.tipo] ?? g.tipo}</td>
+                            <td className="px-4 py-2 text-gray-900 tabular-nums whitespace-nowrap">{g.pessoas.length}{g.esperadas > 0 && <span className="text-gray-500"> / {g.esperadas}</span>}</td>
+                          </tr>
+                          {ver && (
+                            <tr>
+                              <td colSpan={4} className="bg-park-50/60 px-4 py-3">
+                                <table className="w-full">
+                                  <thead className="text-left text-xs text-gray-500">
+                                    <tr>{[t.c_nome, t.ci_contacto, t.ci_nascimento, t.ci_cidade].map(c => <th key={c} scope="col" className="px-3 py-1 font-medium">{c}</th>)}</tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-park-100">
+                                    {g.pessoas.map((p, i) => (
+                                      <tr key={i}>
+                                        <td className="px-3 py-1.5 font-medium text-gray-900"><Nome p={p} /></td>
+                                        <td className="px-3 py-1.5 text-gray-700">{p.email}<span className="block text-gray-500">{p.telefone}</span></td>
+                                        <td className="px-3 py-1.5 text-gray-700 whitespace-nowrap">{dataPT(p.nascimento)}</td>
+                                        <td className="px-3 py-1.5 text-gray-700">{p.cidade}</td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      )
+                    })}
+                  </tbody>
+                </table>
+                ) : (
                 <table className="w-full text-sm">
                   <thead className="bg-gray-50 text-left text-xs text-gray-500">
                     <tr>{[t.c_nome, t.ci_contacto, t.ci_nascimento, t.ci_cidade, t.ci_ultima, t.ci_visitas].map(c => <th key={c} scope="col" className="px-4 py-2 font-medium">{c}</th>)}</tr>
@@ -82,7 +142,7 @@ export default function CheckIn() {
                     {d.pessoas.length === 0 && <tr><td colSpan={6} className="px-4 py-8 text-center text-gray-400">{t.ci_vazio}</td></tr>}
                     {d.pessoas.map(p => (
                       <tr key={p.chave} className="hover:bg-gray-50">
-                        <td className="px-4 py-2 font-medium text-gray-900">{p.conta ? <Link href={`/crm/accounts/${p.conta}`} className="text-park-700 hover:underline">{p.nome}</Link> : p.nome}</td>
+                        <td className="px-4 py-2 font-medium text-gray-900"><Nome p={p} /></td>
                         <td className="px-4 py-2 text-gray-700">{p.email}<span className="block text-gray-500">{p.telefone}</span></td>
                         <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{dataPT(p.nascimento)}</td>
                         <td className="px-4 py-2 text-gray-700">{p.cidade}</td>
@@ -92,6 +152,7 @@ export default function CheckIn() {
                     ))}
                   </tbody>
                 </table>
+                )}
               </div>
               {d.paginas > 1 && (
                 <div className="p-3 flex items-center justify-between text-sm border-t border-gray-200">

@@ -37,7 +37,7 @@ const pt = {
   r_iva: 'IVA', r_iva_taxa: 'Taxa', r_iva_base: 'Sem IVA', r_iva_valor: 'IVA', r_origem: 'Por onde marcam', r_cliente: 'Empresas e particulares', r_equipa: 'Quem marcou ou vendeu', r_site: 'Website',
   r_codigos: 'Códigos promocionais', r_codigo: 'Código', r_c_desconto: 'Desconto', r_auto: 'Autoconsumo da equipa', r_auto_nota: 'Valor a preço de venda',
   // Check-in
-  ci_titulo: 'Check-in', ci_desc: 'Todas as pessoas que fizeram check-in, sem repetidos.', ci_pessoas: 'Pessoas', ci_checkins: 'Check-ins', ci_novas: 'Vieram pela 1.ª vez', ci_voltaram: 'Já voltaram', ci_por_reserva: 'Check-ins por reserva',
+  ci_titulo: 'Check-in', ci_desc: 'Os grupos que vieram. Carregue num nome para ver as pessoas que trouxe.', ci_vistas: { grupos: 'Grupos', pessoas: 'Pessoas' }, ci_quem_marcou: 'Quem marcou', ci_visita: 'Visita', ci_tipo: 'Tipo', ci_pessoas: 'Pessoas', ci_checkins: 'Check-ins', ci_novas: 'Vieram pela 1.ª vez', ci_voltaram: 'Já voltaram', ci_por_reserva: 'Check-ins por reserva',
   ci_periodos: { '0': 'Sempre', '7': 'Últimos 7 dias', '30': 'Últimos 30 dias', '90': 'Últimos 3 meses', '365': 'Último ano' } as Record<string, string>,
   ci_procurar: 'Procurar por nome, email ou telefone', ci_ultima: 'Última visita', ci_visitas: 'Visitas', ci_contacto: 'Contacto', ci_nascimento: 'Nascimento', ci_cidade: 'Cidade', ci_recentes: 'Mais recentes', ci_mais_visitas: 'Mais visitas',
   ci_meses: 'Check-ins por mês', ci_cidades: 'De onde são', ci_fontes: 'Como nos conheceram', ci_amigos: 'Amigos ou família', ci_idades: 'Idades', ci_trouxe: 'Quem trouxe mais pessoas', ci_vazio: 'Ninguém encontrado.', ci_anterior: 'Anterior', ci_seguinte: 'Seguinte',
@@ -86,7 +86,7 @@ const en: typeof pt = {
   r_produtos: 'Best sellers', r_produtos_nota: 'Bookings and counter, by value', r_produto: 'Product', r_qtd: 'Qty', r_categorias: 'By category', r_metodos: 'How they pay', r_metodos_nota: 'Payments received in the period',
   r_iva: 'VAT', r_iva_taxa: 'Rate', r_iva_base: 'Excl. VAT', r_iva_valor: 'VAT', r_origem: 'How they book', r_cliente: 'Companies and individuals', r_equipa: 'Who booked or sold', r_site: 'Website',
   r_codigos: 'Promo codes', r_codigo: 'Code', r_c_desconto: 'Discount', r_auto: 'Staff consumption', r_auto_nota: 'Value at selling price',
-  ci_titulo: 'Check-in', ci_desc: 'Everyone who checked in, with no duplicates.', ci_pessoas: 'People', ci_checkins: 'Check-ins', ci_novas: 'First-time visitors', ci_voltaram: 'Came back', ci_por_reserva: 'Check-ins per booking',
+  ci_titulo: 'Check-in', ci_desc: 'The groups that came. Click a name to see the people they brought.', ci_vistas: { grupos: 'Groups', pessoas: 'People' }, ci_quem_marcou: 'Booked by', ci_visita: 'Visit', ci_tipo: 'Type', ci_pessoas: 'People', ci_checkins: 'Check-ins', ci_novas: 'First-time visitors', ci_voltaram: 'Came back', ci_por_reserva: 'Check-ins per booking',
   ci_periodos: { '0': 'All time', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 3 months', '365': 'Last year' },
   ci_procurar: 'Search by name, email or phone', ci_ultima: 'Last visit', ci_visitas: 'Visits', ci_contacto: 'Contact', ci_nascimento: 'Date of birth', ci_cidade: 'City', ci_recentes: 'Most recent', ci_mais_visitas: 'Most visits',
   ci_meses: 'Check-ins per month', ci_cidades: 'Where they are from', ci_fontes: 'How they found us', ci_amigos: 'Friends or family', ci_idades: 'Ages', ci_trouxe: 'Who brought the most people', ci_vazio: 'Nobody found.', ci_anterior: 'Previous', ci_seguinte: 'Next',
