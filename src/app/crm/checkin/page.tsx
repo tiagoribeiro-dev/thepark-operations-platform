@@ -102,7 +102,7 @@ export default function CheckIn() {
               )}
             </section>
             <div className="space-y-4">
-              <Cartao titulo={t.ci_fontes}><Barras percentagem dados={d.fontes} /></Cartao>
+              <Cartao titulo={t.ci_fontes}><Barras percentagem dados={d.fontes.map(f => ({ ...f, nome: f.nome === 'Amigos ou família' ? t.ci_amigos : f.nome }))} /></Cartao>
               <Cartao titulo={t.ci_cidades}><Barras percentagem dados={d.cidades} /></Cartao>
               <Cartao titulo={t.ci_idades}><Barras percentagem dados={d.idades} /></Cartao>
               <Cartao titulo={t.ci_trouxe}><Barras dados={d.trouxe} /></Cartao>

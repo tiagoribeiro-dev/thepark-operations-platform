@@ -40,7 +40,7 @@ const pt = {
   ci_titulo: 'Check-in', ci_desc: 'Todas as pessoas que fizeram check-in, sem repetidos.', ci_pessoas: 'Pessoas', ci_checkins: 'Check-ins', ci_novas: 'Vieram pela 1.ª vez', ci_voltaram: 'Já voltaram', ci_por_reserva: 'Check-ins por reserva',
   ci_periodos: { '0': 'Sempre', '7': 'Últimos 7 dias', '30': 'Últimos 30 dias', '90': 'Últimos 3 meses', '365': 'Último ano' } as Record<string, string>,
   ci_procurar: 'Procurar por nome, email ou telefone', ci_ultima: 'Última visita', ci_visitas: 'Visitas', ci_contacto: 'Contacto', ci_nascimento: 'Nascimento', ci_cidade: 'Cidade', ci_recentes: 'Mais recentes', ci_mais_visitas: 'Mais visitas',
-  ci_meses: 'Check-ins por mês', ci_cidades: 'De onde são', ci_fontes: 'Como nos conheceram', ci_idades: 'Idades', ci_trouxe: 'Quem trouxe mais pessoas', ci_vazio: 'Ninguém encontrado.', ci_anterior: 'Anterior', ci_seguinte: 'Seguinte',
+  ci_meses: 'Check-ins por mês', ci_cidades: 'De onde são', ci_fontes: 'Como nos conheceram', ci_amigos: 'Amigos ou família', ci_idades: 'Idades', ci_trouxe: 'Quem trouxe mais pessoas', ci_vazio: 'Ninguém encontrado.', ci_anterior: 'Anterior', ci_seguinte: 'Seguinte',
   ci_tipos: { birthday: 'Aniversário', teambuilding: 'Team building', experiencia: 'Experiência' } as Record<string, string>,
   // Relatórios com IA
   ia_titulo: 'Relatórios', ia_desc: 'Escreva o que quer saber e a IA faz o relatório com os números do office.', ia_exemplo: 'Ex.: Quantas leads recebemos este mês e quantas passaram a reserva?',
@@ -89,7 +89,7 @@ const en: typeof pt = {
   ci_titulo: 'Check-in', ci_desc: 'Everyone who checked in, with no duplicates.', ci_pessoas: 'People', ci_checkins: 'Check-ins', ci_novas: 'First-time visitors', ci_voltaram: 'Came back', ci_por_reserva: 'Check-ins per booking',
   ci_periodos: { '0': 'All time', '7': 'Last 7 days', '30': 'Last 30 days', '90': 'Last 3 months', '365': 'Last year' },
   ci_procurar: 'Search by name, email or phone', ci_ultima: 'Last visit', ci_visitas: 'Visits', ci_contacto: 'Contact', ci_nascimento: 'Date of birth', ci_cidade: 'City', ci_recentes: 'Most recent', ci_mais_visitas: 'Most visits',
-  ci_meses: 'Check-ins per month', ci_cidades: 'Where they are from', ci_fontes: 'How they found us', ci_idades: 'Ages', ci_trouxe: 'Who brought the most people', ci_vazio: 'Nobody found.', ci_anterior: 'Previous', ci_seguinte: 'Next',
+  ci_meses: 'Check-ins per month', ci_cidades: 'Where they are from', ci_fontes: 'How they found us', ci_amigos: 'Friends or family', ci_idades: 'Ages', ci_trouxe: 'Who brought the most people', ci_vazio: 'Nobody found.', ci_anterior: 'Previous', ci_seguinte: 'Next',
   ci_tipos: { birthday: 'Birthday', teambuilding: 'Team building', experiencia: 'Experience' },
   ia_titulo: 'Reports', ia_desc: 'Write what you want to know and the AI makes the report with the office numbers.', ia_exemplo: 'E.g. How many leads did we get this month and how many became bookings?',
   ia_sugestoes: ['How did leads do this month compared with last month?', 'Why did we lose leads in the last 3 months?', 'Where do the leads that become bookings come from?'],
