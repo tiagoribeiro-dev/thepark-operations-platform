@@ -18,8 +18,11 @@ export async function exigirQuadrado(quadrado: Quadrado | Quadrado[]): Promise<R
 }
 
 /** O CRM que não é dos funcionários (contas, empresas, dashboards...): só admins e managers. */
-export async function exigirGestorCrm(): Promise<Resultado> {
-  const r = await exigirQuadrado('crm')
+export const exigirGestorCrm = () => exigirGestor('crm')
+
+/** Como exigirQuadrado, mas só para admins e managers. */
+export async function exigirGestor(quadrado: Quadrado | Quadrado[]): Promise<Resultado> {
+  const r = await exigirQuadrado(quadrado)
   if (r.erro || eGestor(r.sessao.user.role)) return r
   return { erro: NextResponse.json({ error: 'Sem permissão para esta área.', code: 'forbidden' }, { status: 403 }) }
 }

@@ -197,7 +197,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       </section>
       )}
 
-      {soHoje && poucoStock > 0 && (
+      {soHoje && poucoStock > 0 && eGestor(eu?.role) && (
         <Link href="/bookings/products?stock=pouco" className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-amber-900 font-medium hover:bg-amber-100">
           <ExclamationTriangleIcon className="h-5 w-5" />{t.k_stock_baixo.replace('{n}', String(poucoStock))}
         </Link>

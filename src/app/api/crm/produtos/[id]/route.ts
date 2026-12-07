@@ -2,14 +2,14 @@ import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestor } from '@/lib/permissoesServidor'
 import { nossasCategorias, validarProduto } from '@/lib/crm/produtos'
 
 export const dynamic = 'force-dynamic'
 
 // PATCH -> editar. (Não há DELETE: um produto que já esteve em reservas desativa-se, não se apaga.)
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   const corpo = await req.json().catch(() => null)

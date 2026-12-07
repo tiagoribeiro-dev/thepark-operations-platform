@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestor } from '@/lib/permissoesServidor'
 import { temChave, categoriasPos } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 
 // GET -> categorias do Cloudware, para criar lá produtos novos ([] = Cloudware não disponível)
 export async function GET() {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   if (!temChave()) return NextResponse.json([])
   try {

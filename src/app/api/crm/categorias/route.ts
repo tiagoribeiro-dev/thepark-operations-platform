@@ -3,7 +3,7 @@ import Categoria from '@/models/crm/Categoria'
 import CodigoPromo from '@/models/crm/CodigoPromo'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestor, exigirQuadrado } from '@/lib/permissoesServidor'
 import { categoriaReservada, nomeCategoria, nossasCategorias } from '@/lib/crm/produtos'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +27,7 @@ export async function GET() {
 
 // POST { nome } -> criar
 export async function POST(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   const nome = nomeCategoria((await req.json().catch(() => null))?.nome)
   if (!nome) return falha('obrigatorio', 400)
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
 // PATCH { de, para } -> mudar o nome, também nos produtos e nos códigos promocionais que a usam
 export async function PATCH(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const de = typeof b?.de === 'string' ? b.de : ''
@@ -70,7 +70,7 @@ export async function PATCH(req: Request) {
 
 // DELETE ?nome= -> apagar, só se nenhum produto nem código a usar
 export async function DELETE(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   const nome = new URL(req.url).searchParams.get('nome') ?? ''
   try {

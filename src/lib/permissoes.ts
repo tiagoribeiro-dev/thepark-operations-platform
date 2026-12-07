@@ -21,6 +21,9 @@ export const eGestor = (role: unknown) => normalizarRole(role) !== 'host'
 /** No CRM os funcionários só têm o Início e as Leads: as outras páginas são para admins e managers. */
 export const crmSoGestores = (pathname: string) => /^\/crm\/(?!leads(\/|$))/.test(pathname)
 
+/** Nas Bookings, os Produtos (preços, stock, categorias) também são só para admins e managers. */
+export const bookingsSoGestores = (pathname: string) => /^\/bookings\/products(\/|$)/.test(pathname)
+
 // Todos os quadrados do portal
 export type Quadrado =
   | 'reservas'
