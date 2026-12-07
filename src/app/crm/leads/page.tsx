@@ -104,49 +104,51 @@ function ListaEnquiries() {
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
-              <th className="px-4 py-2">{t.col_numero}</th>
-              <th className="px-4 py-2">{t.col_pessoa}</th>
-              <th className="px-4 py-2">{t.col_fase}</th>
-              <th className="px-4 py-2">{t.col_parada}</th>
-              <th className="px-4 py-2">{t.col_evento}</th>
-              <th className="px-4 py-2">{t.col_data}</th>
-              <th className="px-4 py-2">{t.col_pessoas}</th>
-              <th className="px-4 py-2">{t.origem}</th>
-              <th className="px-4 py-2">{t.col_owner}</th>
-              <th className="px-4 py-2">{t.col_criado}</th>
+              <th className="px-3 py-2">{t.col_numero}</th>
+              <th className="px-3 py-2">{t.col_nome}</th>
+              <th className="px-3 py-2">{t.col_apelido}</th>
+              <th className="px-3 py-2">{t.empresa}</th>
+              <th className="px-3 py-2">{t.col_contacto}</th>
+              <th className="px-3 py-2">{t.col_fase}</th>
+              <th className="px-3 py-2">{t.col_parada}</th>
+              <th className="px-3 py-2">{t.col_evento}</th>
+              <th className="px-3 py-2">{t.col_data}</th>
+              <th className="px-3 py-2">{t.col_pessoas}</th>
+              <th className="px-3 py-2">{t.origem}</th>
+              <th className="px-3 py-2">{t.col_owner}</th>
+              <th className="px-3 py-2">{t.col_criado}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !dados?.enquiries.length ? (
-              <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={13} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map(e => (
                 <tr key={e._id} className="hover:bg-gray-50">
-                  <td className="px-4 py-2 whitespace-nowrap">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     <Link href={`/crm/leads/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
                   </td>
-                  <td className="px-4 py-2 min-w-[12rem]">
-                    <Link href={`/crm/leads/${e._id}`} className="font-medium text-gray-900 hover:underline">{[e.nome, e.apelido].filter(Boolean).join(' ')}</Link>
-                    {e.empresa && <span className="text-gray-500"> · {e.empresa}</span>}
-                    <span className="block text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).join(' · ')}</span>
-                  </td>
-                  <td className="px-4 py-2 whitespace-nowrap">
+                  <td className="px-3 py-2 font-medium text-gray-900"><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
+                  <td className="px-3 py-2 font-medium text-gray-900">{e.apelido}</td>
+                  <td className="px-3 py-2 text-gray-700">{e.empresa || '—'}</td>
+                  <td className="px-3 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} className="block">{x}</span>)}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">
                     {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corFase(e.fase)}`}>{t.fases[e.fase]}</span>
                     {e.bloqueio && new Date(e.bloqueio.ate) > new Date() && <LockClosedIcon className="inline h-4 w-4 ml-1 text-amber-600" title={t.pre_ativa.replace('{d}', new Date(e.bloqueio.ate).toLocaleString('pt-PT'))} />}
                     {estaAtrasada(e) && <span className="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-600 text-white">{t.overdue}</span>}
                   </td>
-                  <td className="px-4 py-2 whitespace-nowrap">
+                  <td className="px-3 py-2 whitespace-nowrap">
                     {!FASES_FECHADAS.includes(e.fase) && <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corParada(e.ultimoMovimento ?? e.createdAt)}`}>{haQuanto(t, e.ultimoMovimento ?? e.createdAt)}</span>}
                   </td>
-                  <td className="px-4 py-2 text-gray-700">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
-                  <td className="px-4 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
-                  <td className="px-4 py-2 text-gray-700">{e.pessoas || ''}</td>
-                  <td className="px-4 py-2 text-gray-700">{t.origens[e.origem] ?? e.origem}</td>
-                  <td className="px-4 py-2 text-gray-700">{e.responsavel?.nome}</td>
-                  <td className="px-4 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
+                  <td className="px-3 py-2 text-gray-700">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
+                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
+                  <td className="px-3 py-2 text-gray-700">{e.pessoas || ''}</td>
+                  <td className="px-3 py-2 text-gray-700">{t.origens[e.origem] ?? e.origem}</td>
+                  <td className="px-3 py-2 text-gray-700">{e.responsavel?.nome}</td>
+                  <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
                 </tr>
               ))
             )}
