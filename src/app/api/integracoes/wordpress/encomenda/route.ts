@@ -19,6 +19,7 @@ export const maxDuration = 60
 // Recebe as encomendas do WooCommerce (plugin "The Park CRM") e cria/atualiza as Bookings.
 // Quando chega paga, a fatura sai sozinha no Cloudware.
 // Uma encomenda pode ter várias reservas (datas/horas diferentes): cria uma Booking por cada data+hora.
+// Os cartões presente comprados ficam numa venda (Booking do tipo "sale").
 // Sem sessão: só aceita pedidos com o cabeçalho X-ThePark-Secret igual a WORDPRESS_WEBHOOK_SECRET.
 
 const SITE = { id: '', nome: 'Website' }
@@ -55,7 +56,7 @@ function metodo(id: string): string {
 async function faturar(id: unknown, b: any, bateCerto: boolean) {
   const r = bateCerto
     ? await faturarReserva(String(id), { nif: b.empresa?.nif ?? '', nome: b.empresa?.nome || b.nomeCliente, utilizador: SITE })
-    : { erro: 'O valor pago no site não é igual ao dos produtos (ex. cartão presente).' }
+    : { erro: 'O valor pago no site não é igual ao dos produtos.' }
   if ('erro' in r) await Booking.updateOne({ _id: id }, { $push: { mensagens: { texto: `A fatura do site não saiu sozinha, é preciso fazê-la à mão: ${r.erro}`, tipo: 'sistema', importante: true, utilizador: SITE } } })
 }
 
@@ -76,10 +77,14 @@ export async function POST(req: Request) {
   const anulada = ANULADAS.includes(estadoWoo)
 
   // 1) Juntar as linhas por reserva (data + hora). Extras e menus sem data vão para a reserva anterior.
-  type Grupo = { data: string; hora: string; oferta: string; nomeOferta: string; pessoas: number; linhas: LinhaWoo[] }
+  type Grupo = { data: string; hora: string; oferta: string; nomeOferta: string; pessoas: number; linhas: LinhaWoo[]; presente?: boolean }
   const grupos: Grupo[] = []
+  const presentes: LinhaWoo[] = []
   for (const l of (e.linhas as LinhaWoo[]).slice(0, 100)) {
-    if (Number(l.produto_id) === CARTAO_PRESENTE_WOO) continue
+    if (Number(l.produto_id) === CARTAO_PRESENTE_WOO) {
+      presentes.push(l)
+      continue
+    }
     const m = l.meta ?? {}
     const data = dataValida(m['Data pretendida'])
     const hora = horaValida(m['Hora pretendida'])
@@ -95,6 +100,10 @@ export async function POST(req: Request) {
     } else if (grupos.length) {
       grupos[grupos.length - 1].linhas.push(l)
     }
+  }
+  if (presentes.length) {
+    const dia = (quando(e.paga_em) ?? new Date()).toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' })
+    grupos.push({ data: dia.slice(0, 10), hora: dia.slice(11, 16), oferta: '', nomeOferta: '', pessoas: 0, linhas: presentes, presente: true })
   }
   if (!grupos.length) return NextResponse.json({ ok: true, ignorada: 'sem reservas' })
 
@@ -128,8 +137,10 @@ export async function POST(req: Request) {
     const codigos = grupos.flatMap(g => g.linhas.map(l => codigo(g, l))).filter(Boolean)
     const produtos = new Map((await Produto.find({ codigo: { $in: codigos } }).select('codigo').lean()).map((p: any) => [p.codigo, p._id]))
 
-    // O que se cobrou tem de ser igual ao que vai na fatura (um cartão presente ou um desconto podem estragar a conta)
-    const bateCerto = grupos.flatMap(g => g.linhas).reduce((s, l) => s + preco(l) * quantidade(l), 0) === encomenda.totalCentimos
+    // Cartões presente usados para pagar esta encomenda: abatem primeiro na primeira reserva
+    let emCartao = (Array.isArray(e.cartoes) ? e.cartoes : []).reduce((s: number, x: any) => s + Math.max(0, centimos(x?.valor)), 0)
+    // O que se cobrou tem de ser igual ao que vai na fatura (um desconto pode estragar a conta)
+    const bateCerto = grupos.flatMap(g => g.linhas).reduce((s, l) => s + preco(l) * quantidade(l), 0) === encomenda.totalCentimos + emCartao
     const faturarDepois = (idBooking: unknown, b: any) => {
       if (temChave()) waitUntil(faturar(idBooking, b, bateCerto).catch(err => console.error('Erro na fatura do site:', err)))
     }
@@ -137,7 +148,7 @@ export async function POST(req: Request) {
     const resultado: { numero: string; novo: boolean }[] = []
     for (let i = 0; i < grupos.length; i++) {
       const g = grupos[i]
-      const ref = `woo-${id}-${i + 1}`
+      const ref = g.presente ? `woo-${id}-presente` : `woo-${id}-${i + 1}`
       const linhas = g.linhas.map((l, j) => {
         const cod = codigo(g, l)
         return {
@@ -145,30 +156,36 @@ export async function POST(req: Request) {
           nome: txt((j === 0 && g.nomeOferta) || l.nome, 150) || 'Produto do site',
           quantidade: quantidade(l),
           precoCentimos: preco(l),
-          taxaIva: taxa(centimos(l.total), centimos(l.iva)),
-          hora: j === 0 ? g.hora : '',
+          taxaIva: g.presente ? 23 : taxa(centimos(l.total), centimos(l.iva)), // o site vende o cartão sem IVA à parte; no Cloudware é a 23%
+          hora: j === 0 && !g.presente ? g.hora : '',
         }
       })
       const totalGrupo = linhas.reduce((s, l) => s + l.precoCentimos * l.quantidade, 0)
+      const doCartao = Math.min(emCartao, totalGrupo)
+      emCartao -= doCartao
+      const noSite = totalGrupo - doCartao
+      const pagamentos = (sinal: 1 | -1, data: Date, nota: string) => [
+        { valorCentimos: sinal * doCartao, metodo: 'voucher', data, nota: `${nota} (cartão presente)`, utilizador: SITE },
+        { valorCentimos: sinal * noSite, metodo: metodo(txt(e.metodo_pagamento_id, 60)), data, nota, utilizador: SITE },
+      ].filter(p => p.valorCentimos !== 0)
+      const notaSite = `Site #${encomenda.numero}`
       const { tipo, horas } = tipoDaOferta(g.oferta, g.pessoas)
       const menus = linhas.filter((_, j) => /^menu-/.test(PRODUTOS_WOO[Number(g.linhas[j].produto_id)] ?? '')).map(l => `${l.quantidade}x ${l.nome}`)
 
       const antes: any = await Booking.findOne({ referenciaExterna: ref }).lean()
       if (!antes) {
-        if (anulada) continue // encomenda que nunca chegou a ser reserva
+        if (anulada || (g.presente && !paga)) continue // encomenda que nunca chegou a ser reserva (ou venda)
         const b = await Booking.create({
-          numero: await proximoNumero('BKN', 10),
-          estado: paga ? 'booked' : 'provisional',
-          tipo, origem: 'website', data: g.data, hora: g.hora, horas, pessoas: g.pessoas,
-          descricao: `${g.pessoas}x ${g.nomeOferta || linhas[0].nome}`.slice(0, 500),
+          numero: g.presente ? await proximoNumero('VND', 6) : await proximoNumero('BKN', 10),
+          estado: g.presente ? 'completed' : paga ? 'booked' : 'provisional',
+          tipo: g.presente ? 'sale' : tipo, origem: 'website', data: g.data, hora: g.hora, horas, pessoas: g.pessoas,
+          descricao: (g.presente ? linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ') : `${g.pessoas}x ${g.nomeOferta || linhas[0].nome}`).slice(0, 500),
           cliente, nomeCliente: [nome, apelido].filter(Boolean).join(' ').slice(0, 160),
           emailCliente: email, telefoneCliente: txt(c.telefone, 30), tipoCliente: empresa ? 'B2B' : 'B2C',
           empresa: dadosFatura,
           festa: tipo === 'kids_party' && menus.length ? { comida: menus.join(', ') } : undefined,
           linhas,
-          pagamentos: paga && totalGrupo > 0
-            ? [{ valorCentimos: totalGrupo, metodo: metodo(txt(e.metodo_pagamento_id, 60)), data: encomenda.pagaEm ?? new Date(), nota: `Site #${encomenda.numero}`, utilizador: SITE }]
-            : [],
+          pagamentos: paga ? pagamentos(1, encomenda.pagaEm ?? new Date(), notaSite) : [],
           mensagens: i === 0 && encomenda.notaCliente
             ? [{ texto: encomenda.notaCliente, tipo: 'cliente', importante: true, data: encomenda.criadaEm ?? new Date(), utilizador: SITE }]
             : [],
@@ -176,7 +193,7 @@ export async function POST(req: Request) {
           referenciaExterna: ref,
           criadoPor: SITE,
         })
-        if (paga && totalGrupo > 0) faturarDepois(b._id, b)
+        if (paga && noSite > 0) faturarDepois(b._id, b)
         const reserva = await sincronizarReserva(b.toObject())
         if (reserva) await Booking.updateOne({ _id: b._id }, { $set: { reservaOperacional: reserva } })
         await registarHistorico('booking', String(b._id), 'criado', SITE, [{ campo: 'encomenda', de: null, para: `#${encomenda.numero}` }])
@@ -188,14 +205,14 @@ export async function POST(req: Request) {
       const set: Record<string, unknown> = { encomenda: { ...encomenda, oferta: g.oferta } }
       const push: Record<string, unknown> = {}
       const alteracoes: { campo: string; de: unknown; para: unknown }[] = []
-      const jaPago = (antes.pagamentos ?? []).some((p: any) => p.nota === `Site #${encomenda.numero}` && p.valorCentimos > 0)
+      const jaPago = (antes.pagamentos ?? []).some((p: any) => p.nota?.startsWith(notaSite) && p.valorCentimos > 0)
       if (anulada && antes.estado !== 'cancelled') {
         set.estado = 'cancelled'
         set.dataCancelamento = new Date()
         set.motivoCancelamento = estadoWoo === 'refunded' ? 'Encomenda reembolsada no site' : 'Encomenda cancelada no site'
         alteracoes.push({ campo: 'estado', de: antes.estado, para: 'cancelled' })
         if (estadoWoo === 'refunded' && jaPago) {
-          push.pagamentos = { valorCentimos: -totalGrupo, metodo: metodo(txt(e.metodo_pagamento_id, 60)), data: new Date(), nota: `Reembolso site #${encomenda.numero}`, utilizador: SITE }
+          push.pagamentos = { $each: pagamentos(-1, new Date(), `Reembolso site #${encomenda.numero}`) }
         }
         const emitidas = faturas(antes, 'normal').map(x => x.numero).join(', ')
         if (emitidas) push.mensagens = { texto: `${set.motivoCancelamento}. Já tinha fatura (${emitidas}): falta a nota de crédito no Cloudware.`, tipo: 'sistema', importante: true, utilizador: SITE }
@@ -205,7 +222,7 @@ export async function POST(req: Request) {
           alteracoes.push({ campo: 'estado', de: 'provisional', para: 'booked' })
         }
         if (totalGrupo > 0) {
-          push.pagamentos = { valorCentimos: totalGrupo, metodo: metodo(txt(e.metodo_pagamento_id, 60)), data: encomenda.pagaEm ?? new Date(), nota: `Site #${encomenda.numero}`, utilizador: SITE }
+          push.pagamentos = { $each: pagamentos(1, encomenda.pagaEm ?? new Date(), notaSite) }
           alteracoes.push({ campo: 'pagamento', de: null, para: `${(totalGrupo / 100).toFixed(2)} € (site)` })
         }
       }
@@ -215,7 +232,7 @@ export async function POST(req: Request) {
         const reserva = await sincronizarReserva(depois)
         await Booking.updateOne({ _id: antes._id }, reserva ? { $set: { reservaOperacional: reserva } } : { $unset: { reservaOperacional: 1 } })
       }
-      if (paga && push.pagamentos) faturarDepois(antes._id, antes)
+      if (paga && push.pagamentos && noSite > 0) faturarDepois(antes._id, antes)
       if (alteracoes.length) await registarHistorico('booking', String(antes._id), 'alterado', SITE, alteracoes)
       resultado.push({ numero: antes.numero, novo: false })
     }

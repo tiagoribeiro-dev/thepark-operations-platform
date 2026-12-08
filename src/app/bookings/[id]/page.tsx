@@ -577,6 +577,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   for (const p of b.pagamentos) if (p.fatura) aMao.set(p.fatura, (aMao.get(p.fatura) ?? 0) + p.valorCentimos)
   const tudoAMao = !faturas.length && aMao.size > 0 && b.pagamentos.every(p => p.fatura || p.valorCentimos < 0)
   const linhas = b.linhas.filter(l => l.precoCentimos > 0 && resto.linhas.includes(l._id))
+  const emVoucher = b.pagamentos.reduce((s, p) => s + (p.metodo === 'voucher' ? p.valorCentimos : 0), 0) // não vai à fatura
 
   // Vindo do New Booking com a fatura recusada: mostra porquê e abre logo o formulário
   useEffect(() => {
@@ -648,11 +649,11 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
         </div>
       ))}
       {(faturas.length > 0 || d) && <div className="mb-3"><EscolherImpressora /></div>}
-      {faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
+      {faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto - emVoucher && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
       {tudoAMao ? (
         tot.emFalta > 0 && <p className="text-sm text-gray-500">{t.fat_falta.replace('{v}', euros(tot.emFalta))}</p>
       ) : faturas.length > 0 && resto.bruto <= 0 ? null : resto.bruto <= 0 || resto.emFalta !== 0 ? (
-        <p className="text-sm text-gray-500">{faturas.length > 0 ? t.fat_falta.replace('{v}', euros(resto.bruto)) : t.fat_so_pago}</p>
+        <p className="text-sm text-gray-500">{faturas.length > 0 ? t.fat_falta.replace('{v}', euros(resto.bruto)) : tot.bruto > 0 && emVoucher >= tot.bruto ? t.fat_voucher : t.fat_so_pago}</p>
       ) : !d ? (
         <button onClick={abrir} disabled={ocupado} className={botao}>{ocupado ? t.a_carregar : `${t.fat_botao} ${euros(resto.bruto)}`}</button>
       ) : (

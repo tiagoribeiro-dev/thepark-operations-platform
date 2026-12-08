@@ -37,6 +37,7 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'sala-reuniao', nome: 'Sala de Reunião — dia', categoria: 'room', precoCentimos: 15000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
   { codigo: 'sala-formacao', nome: 'Sala de Formação — dia', categoria: 'room', precoCentimos: 6500, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
   { codigo: 'coworking', nome: 'Coworking — dia', categoria: 'room', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
+  { codigo: 'cartao-presente', nome: 'Cartão presente', categoria: 'gift_card', precoCentimos: 2250, taxaIva: 23, duracaoMinutos: 0, porPessoa: false },
   { codigo: 'free-try-out', nome: 'Free try-out', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
 ]
 
@@ -71,10 +72,10 @@ export function ofertaPeloNome(nome: string): string {
   return Object.entries(OFERTAS_SITE).find(([, v]) => simples(v) === n)?.[0] ?? ''
 }
 
-/** Produtos do WooCommerce (ID) -> código do Product. 1113 = cartão presente (não é reserva). */
+export const CARTAO_PRESENTE_WOO = 1113 // não é reserva: fica como venda
+/** Produtos do WooCommerce (ID) -> código do Product */
 export const PRODUTOS_WOO: Record<number, string> = {
   1089: 'play-again', 1106: 'bebidas', 1107: 'bar-aberto', 1108: 'coffee-break',
   1109: 'sandochas', 1110: 'sandochas-vegan', 1111: 'volante', 1112: 'volante-vegan',
-  1133: 'menu-cake', 1134: 'menu-no-cake', 1135: 'menu-own',
+  1133: 'menu-cake', 1134: 'menu-no-cake', 1135: 'menu-own', [CARTAO_PRESENTE_WOO]: 'cartao-presente',
 }
-export const CARTAO_PRESENTE_WOO = 1113

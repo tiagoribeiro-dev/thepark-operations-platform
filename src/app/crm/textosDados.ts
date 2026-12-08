@@ -25,7 +25,7 @@ const pt = {
   un_horas: '{n} h', un_dias: '{n} dias', un_min: '{n} min',
   // Reservas
   r_n: 'Reservas', r_pessoas: 'Participantes', r_valor: 'Valor das reservas', r_sem_iva: '{v} sem IVA', r_pago: 'Já pago', r_receber: 'Por receber', r_ticket: 'Ticket médio por reserva', r_por_pessoa: 'Valor por participante',
-  r_media: 'Participantes por reserva', r_vendas: 'Vendas ao balcão', r_vendas_n: '{n} vendas', r_cancel: 'Canceladas ou não vieram', r_cancel_nota: '{a} canceladas, {b} não vieram', r_ocupacao: 'Ocupação dos campos', r_ocupacao_nota: 'Contando 10 horas por dia',
+  r_media: 'Participantes por reserva', r_vendas: 'Vendas sem reserva', r_vendas_n: '{n} vendas', r_cancel: 'Canceladas ou não vieram', r_cancel_nota: '{a} canceladas, {b} não vieram', r_ocupacao: 'Ocupação dos campos', r_ocupacao_nota: 'Contando 10 horas por dia',
   r_antecedencia: 'Marcam com antecedência de', r_desconto: 'Descontos dados', r_novos: 'Clientes novos', r_voltaram: '{n} já tinham vindo',
   r_antigas: '{n} reservas deste período vieram do BookNow: contam nas reservas e participantes, mas não têm valores.',
   r_meses_n: 'Reservas por mês', r_meses_valor: 'Valor por mês', r_meses_pessoas: 'Participantes por mês',
@@ -75,7 +75,7 @@ const en: typeof pt = {
   c_chamadas: 'Calls', c_atendidas: 'Answered', c_emails: 'Emails', c_notas: 'Notes', c_tarefas: 'Tasks', c_feitas: 'Done', c_atrasadas: 'Overdue',
   un_horas: '{n} h', un_dias: '{n} days', un_min: '{n} min',
   r_n: 'Bookings', r_pessoas: 'Participants', r_valor: 'Bookings value', r_sem_iva: '{v} excl. VAT', r_pago: 'Already paid', r_receber: 'To collect', r_ticket: 'Average ticket per booking', r_por_pessoa: 'Value per participant',
-  r_media: 'Participants per booking', r_vendas: 'Counter sales', r_vendas_n: '{n} sales', r_cancel: 'Cancelled or no-show', r_cancel_nota: '{a} cancelled, {b} no-show', r_ocupacao: 'Arena occupancy', r_ocupacao_nota: 'Counting 10 hours a day',
+  r_media: 'Participants per booking', r_vendas: 'Sales without booking', r_vendas_n: '{n} sales', r_cancel: 'Cancelled or no-show', r_cancel_nota: '{a} cancelled, {b} no-show', r_ocupacao: 'Arena occupancy', r_ocupacao_nota: 'Counting 10 hours a day',
   r_antecedencia: 'Booked in advance by', r_desconto: 'Discounts given', r_novos: 'New customers', r_voltaram: '{n} had come before',
   r_antigas: '{n} bookings in this period came from BookNow: they count as bookings and participants, but have no values.',
   r_meses_n: 'Bookings per month', r_meses_valor: 'Value per month', r_meses_pessoas: 'Participants per month',

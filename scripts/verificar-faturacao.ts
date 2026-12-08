@@ -1,7 +1,7 @@
 // Verificação da fatura: npx tsx scripts/verificar-faturacao.ts (não liga à internet)
 import assert from 'node:assert'
 import { produtoDaOferta } from '../src/lib/crm/catalogoSite'
-import { faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
+import { emVoucher, faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
   booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
@@ -25,6 +25,11 @@ assert.match(erro({ produtos: [{ ...base.produtos[0], tax_id: 'INT' }] }), /IVA/
 assert.match(erro({ booking: { ...base.booking, pagamentos: [] } }), /faltam/)
 assert.match(erro({ booking: { ...base.booking, pagamentos: [{ metodo: 'voucher', valorCentimos: 4000 }] } }), /voucher/)
 assert.match(erro({ modo: 'normal', booking: { ...base.booking, pagamentos: [{ metodo: 'card', valorCentimos: 4000, fatura: 'FR 1/2' }] } }), /FR 1\/2/)
+// Pago em parte com cartão presente: só se fatura o resto, e na caixa do site se esse resto foi pago lá
+const comCartao = { ...base.booking, pagamentos: [{ metodo: 'voucher', valorCentimos: 1500 }, { metodo: 'card', valorCentimos: 2500 }] }
+const parte: any = prepararFatura({ ...base, booking: comCartao })
+assert(emVoucher(comCartao) === 1500 && parte.corpo.discount_amount === '20.00' && /cartão presente: 15.00/.test(parte.corpo.notes))
+assert.deepStrictEqual(parte.corpo.payments, [{ id: '1', amount: '25.00' }])
 // Segunda fatura: só as pessoas que se juntaram depois
 const dupla: any = {
   numero: 'BKN-2', estado: 'booked', descontoCentimos: 500,
@@ -46,6 +51,7 @@ assert(faturas(soTeste, 'normal').length === 0 && porFaturar(soTeste, 'normal').
 const site: any = prepararFatura({ ...base, metodos: [...base.metodos, { id: 9, title: 'Website/Booking', type: 'OU', status: 'on' }], booking: { ...base.booking, pagamentos: [{ metodo: 'stripe', valorCentimos: 4000 }] } })
 assert.deepStrictEqual(site.corpo.payments, [{ id: '9', amount: '40.00' }])
 assert(pagaNoSite({ pagamentos: [{ metodo: 'stripe' }] }) && !pagaNoSite({ pagamentos: [{ metodo: 'stripe' }, { metodo: 'cash' }] }) && !pagaNoSite({ pagamentos: [] }))
+assert(pagaNoSite({ pagamentos: [{ metodo: 'voucher' }, { metodo: 'stripe' }] }) && !pagaNoSite({ pagamentos: [{ metodo: 'voucher' }] }))
 assert.deepStrictEqual(['2026-12-09', '2026-12-12', '2026-12-25'].map(d => produtoDaOferta('aniversarios', d)), ['aniversarios-semana', 'aniversarios-fim-de-semana', 'aniversarios-fim-de-semana'])
 assert(produtoDaOferta('roboclash', '2026-12-12') === 'roboclash')
 console.log('ok')

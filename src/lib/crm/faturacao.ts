@@ -45,7 +45,13 @@ const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
 const caixas = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).filter(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
 /** A caixa do Office. */
 export const caixaApi = async () => (await caixas()).find(c => c.id !== CAIXA_ONLINE)
-export const pagaNoSite = (b: any): boolean => b.pagamentos.length > 0 && b.pagamentos.every((p: any) => p.metodo === 'stripe')
+const eVoucher = (p: any) => p.metodo === 'voucher'
+/** O que foi pago com voucher ou cartão presente: já foi faturado a quem o comprou, por isso desconta nesta fatura. */
+export const emVoucher = (b: any): number => b.pagamentos.filter(eVoucher).reduce((s: number, p: any) => s + p.valorCentimos, 0)
+export const pagaNoSite = (b: any): boolean => {
+  const ps = b.pagamentos.filter((p: any) => !eVoucher(p))
+  return ps.length > 0 && ps.every((p: any) => p.metodo === 'stripe')
+}
 /** A caixa que fatura esta reserva: a online se foi toda paga no site, senão a do Office. */
 export const caixaDaReserva = async (b: any) => (await caixas()).find(c => (c.id === CAIXA_ONLINE) === pagaNoSite(b))
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
@@ -169,6 +175,9 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   // Os pagamentos com nº já têm a fatura feita à mão no Cloudware: não se fatura duas vezes (nas de teste não faz mal)
   const aMao = Array.from(new Set(b.pagamentos.map((p: any) => p.fatura).filter(Boolean)))
   if (m === 'normal' && aMao.length) return { erro: `Já há fatura feita à mão (${aMao.join(', ')}). Faça o resto também no Cloudware.` }
+  const voucher = emVoucher(b)
+  if (voucher < 0) return { erro: 'Foi devolvido mais em voucher do que o que tinha sido pago. Faça a fatura no Cloudware.' }
+  if (voucher >= t.bruto) return { erro: 'Foi tudo pago com voucher ou cartão presente: não há nada para faturar.' }
   const pais = b.empresa?.pais || 'PT'
   if (nif && pais === 'PT' && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
   if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }
@@ -184,7 +193,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
 
   // Um valor por método (os reembolsos descontam no mesmo método)
   const porMetodo = new Map<string, number>()
-  for (const p of b.pagamentos) porMetodo.set(p.metodo, (porMetodo.get(p.metodo) ?? 0) + p.valorCentimos)
+  for (const p of b.pagamentos) if (!eVoucher(p)) porMetodo.set(p.metodo, (porMetodo.get(p.metodo) ?? 0) + p.valorCentimos)
   const payments = []
   for (const [metodo, valor] of Array.from(porMetodo)) {
     if (valor === 0) continue
@@ -194,7 +203,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   }
 
   // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
-  const notas = [b.empresa?.po && `Referência externa: ${b.empresa.po}`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+  const notas = [b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
 
   return {
     corpo: {
@@ -208,7 +217,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       stock_operation: m === 'normal' ? 'out' : 'none',
       items,
       payments,
-      ...(t.descontoGeral > 0 ? { discount_amount: eur(t.descontoGeral) } : {}),
+      ...(t.descontoGeral + voucher > 0 ? { discount_amount: eur(t.descontoGeral + voucher) } : {}),
       // Sem NIF não se manda cliente (fica consumidor final)
       ...(nif ? { client: { fiscal_id: nif, name: nome, country: pais, address: b.empresa?.morada || '', postalcode: b.empresa?.codigoPostal || '', city: b.empresa?.cidade || '' } } : {}),
     },

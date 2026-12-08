@@ -11,7 +11,7 @@ import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_EMISSAO, SEM_FATURA } from '@/lib/crm/bookings'
 import { camposDoGrupo } from '@/lib/crm/campos'
 import { horasBloqueadas } from '@/lib/crm/disponibilidade'
-import { faturas, porFaturar } from '@/lib/crm/faturacao'
+import { emVoucher, faturas, porFaturar } from '@/lib/crm/faturacao'
 import { mudarParticipantes } from '@/lib/crm/participantes'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
@@ -44,7 +44,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       totais: totais(booking),
       faturas: faturas(booking),
       // O que ainda não está em nenhuma fatura
-      porFaturar: { bruto: totais(resto).bruto, emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
+      porFaturar: { bruto: totais(resto).bruto - emVoucher(resto), emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
       historico,
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
