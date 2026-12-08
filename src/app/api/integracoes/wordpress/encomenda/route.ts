@@ -140,10 +140,9 @@ export async function POST(req: Request) {
       const ref = `woo-${id}-${i + 1}`
       const linhas = g.linhas.map((l, j) => {
         const cod = codigo(g, l)
-        const extra = l.meta?.['Extra da reserva']
         return {
           produto: cod ? produtos.get(cod) : undefined,
-          nome: txt(j === 0 ? g.nomeOferta || l.nome : extra || l.nome, 150) || 'Produto do site',
+          nome: txt((j === 0 && g.nomeOferta) || l.nome, 150) || 'Produto do site',
           quantidade: quantidade(l),
           precoCentimos: preco(l),
           taxaIva: taxa(centimos(l.total), centimos(l.iva)),
