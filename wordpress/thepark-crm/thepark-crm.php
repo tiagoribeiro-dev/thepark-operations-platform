@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.5.2
+ * Version: 1.5.3
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -122,6 +122,12 @@ function thepark_crm_enviar_encomenda($orderId)
         ];
     }
 
+    // Fatura com NIF: os campos que o cliente preenche no checkout
+    $fatura = function ($campo) use ($order) {
+        return (string) $order->get_meta('_wc_other/thepark/invoice-' . $campo);
+    };
+    $outros = $fatura('details') === 'other';
+
     $data = function ($d) {
         return $d ? $d->date('c') : null;
     };
@@ -148,7 +154,14 @@ function thepark_crm_enviar_encomenda($orderId)
                 'email' => $order->get_billing_email(),
                 'telefone' => $order->get_billing_phone(),
                 'empresa' => $order->get_billing_company(),
-                'nif' => (string) $order->get_meta('_billing_nif'),
+                'fatura' => !$fatura('with-nif') ? null : [
+                    'nif' => $fatura('nif'),
+                    'pais' => $fatura('country'),
+                    'nome' => $outros ? $fatura('name') : '', // vazio = o nome de quem reservou
+                    'morada' => $outros ? $fatura('address') : trim($order->get_billing_address_1() . ' ' . $order->get_billing_address_2()),
+                    'codigo_postal' => $outros ? $fatura('postcode') : $order->get_billing_postcode(),
+                    'cidade' => $outros ? $fatura('city') : $order->get_billing_city(),
+                ],
             ],
             'linhas' => $linhas,
         ]),
