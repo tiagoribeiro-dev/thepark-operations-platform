@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.5.4
+ * Version: 1.6.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -164,6 +164,10 @@ function thepark_crm_enviar_encomenda($orderId)
                 ],
             ],
             'linhas' => $linhas,
+            // Cartões presente usados para pagar (o total da encomenda já vem sem eles)
+            'cartoes' => array_map(function ($item) {
+                return ['valor' => (float) $item->get_amount()];
+            }, array_values($order->get_items('pw_gift_card'))),
         ]),
     ]);
 
@@ -342,6 +346,163 @@ addEventListener('load', function () {
 </script>
     <?php
 }, 30);
+
+// ---------------------------------------------------------------------------
+// Cartões presente (plugin "PW WooCommerce Gift Cards"): os códigos e os saldos estão no site.
+// A plataforma vê-os e muda-os por aqui (Bookings > Cartões presente), com a chave secreta.
+// ---------------------------------------------------------------------------
+
+/** '' = sem prazo. A versão grátis do plugin respeita o prazo, mas não deixa mudá-lo. */
+function thepark_crm_cartao_prazo($id, $data)
+{
+    global $wpdb;
+    $wpdb->update($wpdb->pimwick_gift_card, ['expiration_date' => $data ?: null], ['pimwick_gift_card_id' => $id]);
+}
+
+function thepark_crm_cartao_meses()
+{
+    return (int) get_option('thepark_crm_cartao_meses', 0); // 0 = sem prazo
+}
+
+add_action('pwgc_activity_create', function ($cartao) {
+    if (thepark_crm_cartao_meses() > 0) {
+        thepark_crm_cartao_prazo($cartao->get_id(), wp_date('Y-m-d', strtotime('+' . thepark_crm_cartao_meses() . ' months')));
+    }
+});
+
+add_filter('pwgc_gift_card_can_be_redeemed', function ($erro, $numero) {
+    $cartao = new PW_Gift_Card($numero);
+    return $erro || !$cartao->has_expired() ? $erro : 'Este cartão presente acabou em ' . date('d/m/Y', strtotime($cartao->get_expiration_date())) . '.';
+}, 10, 2);
+
+// O prazo tem de se ver antes de comprar e no email do cartão
+add_action('woocommerce_before_add_to_cart_button', function () {
+    global $product;
+    $meses = thepark_crm_cartao_meses();
+    if ($meses > 0 && is_object($product) && $product->get_type() === 'pw-gift-card') {
+        echo '<p>O cartão é válido durante ' . ($meses === 1 ? '1 mês' : $meses . ' meses') . ' a partir da compra.</p>';
+    }
+});
+add_action('woocommerce_email_footer', function ($email = null) {
+    $numero = is_object($email) && $email->id === 'pwgc_email' && is_object($email->object) ? $email->object->gift_card_number : '';
+    $prazo = $numero && class_exists('PW_Gift_Card') ? (new PW_Gift_Card($numero))->get_expiration_date() : '';
+    if ($prazo) {
+        echo '<p style="text-align:center">Válido até ' . date('d/m/Y', strtotime($prazo)) . '.</p>';
+    }
+}, 5);
+
+function thepark_crm_lista_cartoes($codigo)
+{
+    global $wpdb;
+    $onde = $codigo === '' ? '' : $wpdb->prepare('WHERE number = %s', $codigo);
+    // shortcut: só os 500 mais recentes; pôr páginas quando venderem mais do que isso
+    $cartoes = $wpdb->get_results("SELECT pimwick_gift_card_id AS id, number, active, expiration_date FROM {$wpdb->pimwick_gift_card} $onde ORDER BY pimwick_gift_card_id DESC LIMIT 500");
+    if ($codigo !== '' && !$cartoes) {
+        return new WP_REST_Response(['error' => 'nao_encontrado'], 404);
+    }
+    $movimentos = [];
+    $encomendas = [];
+    if ($cartoes) {
+        $ids = implode(',', array_map('intval', wp_list_pluck($cartoes, 'id')));
+        foreach ($wpdb->get_results("SELECT pimwick_gift_card_id AS id, action, amount, note, UNIX_TIMESTAMP(activity_date) AS quando FROM {$wpdb->pimwick_gift_card_activity} WHERE pimwick_gift_card_id IN ($ids) ORDER BY pimwick_gift_card_activity_id") as $m) {
+            $movimentos[$m->id][] = ['quando' => (int) $m->quando, 'acao' => $m->action, 'valor' => (float) $m->amount, 'nota' => (string) $m->note];
+        }
+        $sql = $wpdb->prepare("SELECT m.meta_value AS numero, i.order_id FROM {$wpdb->prefix}woocommerce_order_itemmeta m JOIN {$wpdb->prefix}woocommerce_order_items i ON i.order_item_id = m.order_item_id WHERE m.meta_key = %s", PWGC_GIFT_CARD_NUMBER_META_KEY);
+        foreach ($wpdb->get_results($codigo === '' ? $sql : $sql . $wpdb->prepare(' AND m.meta_value = %s', $codigo)) as $c) {
+            $order = wc_get_order($c->order_id);
+            if ($order) {
+                $encomendas[$c->numero] = ['id' => (int) $order->get_id(), 'numero' => (string) $order->get_order_number(), 'cliente' => trim($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()), 'email' => $order->get_billing_email()];
+            }
+        }
+    }
+    return new WP_REST_Response([
+        'meses' => thepark_crm_cartao_meses(),
+        'cartoes' => array_map(function ($c) use ($movimentos, $encomendas) {
+            return ['codigo' => $c->number, 'ativo' => (bool) $c->active, 'validade' => (string) $c->expiration_date, 'encomenda' => $encomendas[$c->number] ?? null, 'movimentos' => $movimentos[$c->id] ?? []];
+        }, $cartoes),
+    ], 200, ['Cache-Control' => 'no-store']);
+}
+
+/** { acao: ver | criar | saldo | prazo | bloquear | desbloquear | meses, codigo, valor, validade, meses, nota } -> os cartões (ou só o desse código) */
+function thepark_crm_cartoes($pedido)
+{
+    $falha = function ($erro, $estado) {
+        return new WP_REST_Response(['error' => $erro], $estado);
+    };
+    if (!class_exists('PW_Gift_Card')) {
+        return $falha('site', 503);
+    }
+    $acao = (string) $pedido['acao'];
+    $codigo = (string) $pedido['codigo'];
+    $valor = round((float) $pedido['valor'], 2);
+    $validade = (string) $pedido['validade'];
+    $nota = sanitize_text_field((string) $pedido['nota']);
+    if ($validade !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $validade)) {
+        return $falha('invalido', 400);
+    }
+
+    if ($acao === 'ver') {
+        return thepark_crm_lista_cartoes($codigo);
+    }
+    if ($acao === 'meses') {
+        update_option('thepark_crm_cartao_meses', max(0, min(120, (int) $pedido['meses'])), false);
+        return thepark_crm_lista_cartoes('');
+    }
+    if ($acao === 'criar') {
+        if ($valor <= 0 || $valor > 5000) {
+            return $falha('invalido', 400);
+        }
+        $cartao = PW_Gift_Card::create_card($nota);
+        if (!$cartao instanceof PW_Gift_Card) {
+            return $falha('site', 500);
+        }
+        $cartao->credit($valor, $nota);
+        thepark_crm_cartao_prazo($cartao->get_id(), $validade);
+        return thepark_crm_lista_cartoes($cartao->get_number());
+    }
+
+    $cartao = new PW_Gift_Card($codigo);
+    if (!$cartao->get_id()) {
+        return $falha('nao_encontrado', 404);
+    }
+    if ($acao === 'saldo') {
+        // O plugin desconta só o que houver e morre se o cartão estiver bloqueado: vê-se antes
+        if ($valor == 0 || abs($valor) > 5000) {
+            return $falha('invalido', 400);
+        }
+        if (!$cartao->get_active()) {
+            return $falha('bloqueado', 409);
+        }
+        if ($valor < 0 && $cartao->has_expired()) {
+            return $falha('acabou', 409);
+        }
+        if (round($cartao->get_balance() + $valor, 2) < 0) {
+            return $falha('saldo', 409);
+        }
+        $cartao->adjust_balance($valor, $nota);
+    } elseif ($acao === 'prazo') {
+        thepark_crm_cartao_prazo($cartao->get_id(), $validade);
+        PW_Gift_Card_Activity::record($cartao->get_id(), 'note', null, $nota . ': ' . ($validade ? 'válido até ' . date('d/m/Y', strtotime($validade)) : 'sem prazo'));
+    } elseif ($acao === 'bloquear') {
+        $cartao->deactivate($nota);
+    } elseif ($acao === 'desbloquear') {
+        $cartao->reactivate($nota);
+    } else {
+        return $falha('invalido', 400);
+    }
+    return thepark_crm_lista_cartoes($cartao->get_number());
+}
+
+add_action('rest_api_init', function () {
+    register_rest_route('thepark/v1', '/cartoes', [
+        'methods' => 'POST', // nunca fica em cache
+        'permission_callback' => function ($pedido) {
+            $config = thepark_crm_config();
+            return $config && hash_equals($config[1], (string) $pedido->get_header('X-ThePark-Secret'));
+        },
+        'callback' => 'thepark_crm_cartoes',
+    ]);
+});
 
 // ---------------------------------------------------------------------------
 // Ferramentas > The Park CRM: envia as encomendas que já existiam antes de instalar o plugin.
