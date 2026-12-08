@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.5.3
+ * Version: 1.5.4
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -236,6 +236,30 @@ add_action('init', function () {
         exit;
     }
 }, 1);
+
+// Ao pagar confirma-se outra vez: as pessoas podem ter mudado no carrinho, ou alguém pode ter ficado com a hora.
+// shortcut: não cruza reservas do mesmo carrinho a horas diferentes que se sobreponham; mudar se houver grupos a fazer isso
+function thepark_crm_confirmar_lugares($erros)
+{
+    $aPagar = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && preg_match('#[/=]checkout#', $_SERVER['REQUEST_URI'] ?? '');
+    $reservas = [];
+    foreach (WC()->cart->get_cart() as $linha) {
+        if (empty($linha['tp_date']) || empty($linha['tp_time']) || !empty($linha['tp_parent_key'])) {
+            continue; // os menus e extras vão com a reserva
+        }
+        $k = $linha['tp_date'] . ' ' . $linha['tp_time'];
+        $reservas[$k] = [$linha['tp_date'], $linha['tp_time'], (string) ($linha['tp_offer'] ?? ''), ($reservas[$k][3] ?? 0) + (int) $linha['quantity']];
+    }
+    foreach ($reservas as [$data, $hora, $oferta, $pessoas]) {
+        if (in_array($hora, thepark_crm_horas_cheias($data, $pessoas, $oferta, !$aPagar), true)) {
+            $erros->add('thepark_sem_lugar', sprintf('Dia %s às %s já não há lugar para %d pessoas. Remove essa reserva do carrinho e escolhe outra hora, por favor.', date('d/m/Y', strtotime($data)), $hora, $pessoas));
+        }
+    }
+}
+add_action('woocommerce_store_api_cart_errors', 'thepark_crm_confirmar_lugares');
+add_action('woocommerce_after_checkout_validation', function ($dados, $erros) {
+    thepark_crm_confirmar_lugares($erros);
+}, 10, 2);
 
 add_action('wp_footer', function () {
     if (!thepark_crm_config()) {
