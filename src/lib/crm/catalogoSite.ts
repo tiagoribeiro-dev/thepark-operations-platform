@@ -2,6 +2,8 @@
 // Serve para criar os Products de uma vez e para ligar as encomendas do site aos Products.
 // Preços com IVA, em cêntimos. "codigo" = chave da oferta no site (tp_offer) ou do extra.
 
+import { fimDeSemana } from './feriados'
+
 export type ItemCatalogo = {
   codigo: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
   duracaoMinutos: number; porPessoa: boolean
@@ -47,6 +49,9 @@ export function tipoDaOferta(oferta: string, pessoas: number): { tipo: string; h
   if (oferta === 'carnival-showdown') return { tipo: 'experience', horas: 0.25 }
   return { tipo: 'experience', horas: 1 }
 }
+
+/** Oferta do site -> código do Product (as festas têm um para a semana e outro para o fim de semana) */
+export const produtoDaOferta = (oferta: string, data: string) => (oferta === 'aniversarios' ? `aniversarios-${fimDeSemana(data) ? 'fim-de-semana' : 'semana'}` : oferta)
 
 /** Ofertas do formulário de reserva do site: nome que fica na encomenda ("Experiência / produto") -> chave */
 export const OFERTAS_SITE: Record<string, string> = {
