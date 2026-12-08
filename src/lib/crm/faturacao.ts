@@ -41,8 +41,13 @@ export const produtosPos = async () => ((await pos<ProdutoPos[]>('products/?per_
 export const categoriasPos = async () => (await pos<{ id: number; title: string }[]>('products/categories/?per_page=1000')) ?? []
 export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymentmethods/')) ?? []).filter(m => m.status === 'on')
 const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
-/** A caixa do Office. O Cloudware só aceita as do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
-export const caixaApi = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).find(c => c.type.toLowerCase() === 'api' && c.situation === 'on' && c.id !== CAIXA_ONLINE)
+/** O Cloudware só aceita as caixas do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
+const caixas = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).filter(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
+/** A caixa do Office. */
+export const caixaApi = async () => (await caixas()).find(c => c.id !== CAIXA_ONLINE)
+export const pagaNoSite = (b: any): boolean => b.pagamentos.length > 0 && b.pagamentos.every((p: any) => p.metodo === 'stripe')
+/** A caixa que fatura esta reserva: a online se foi toda paga no site, senão a do Office. */
+export const caixaDaReserva = async (b: any) => (await caixas()).find(c => (c.id === CAIXA_ONLINE) === pagaNoSite(b))
 export const pdfDocumento = (id: number, m: string) => pedir(`documents/${id}.pdf?mode=${m}`)
 /** O talão de 80 mm, em base64. Formato: 'html', ou 'escpos' para mandar direto para a impressora. */
 export async function talao(id: number, m: string, formato: string) {
@@ -183,7 +188,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   const payments = []
   for (const [metodo, valor] of Array.from(porMetodo)) {
     if (valor === 0) continue
-    const mp = metodos.find(x => (metodo === 'stripe' ? /stripe/i.test(x.title) : x.type === TIPO_METODO[metodo]))
+    const mp = metodos.find(x => (metodo === 'stripe' ? /stripe|website/i.test(x.title) : x.type === TIPO_METODO[metodo]))
     if (valor < 0 || !mp) return { erro: `O pagamento "${metodo}" não dá para faturar por aqui. Faça a fatura no Cloudware.` }
     payments.push({ id: String(mp.id), amount: eur(valor) })
   }
