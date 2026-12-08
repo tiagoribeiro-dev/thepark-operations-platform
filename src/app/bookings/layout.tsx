@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon, GiftIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
 import BotaoSair from '@/app/components/BotaoSair'
@@ -21,6 +21,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
     { href: '/bookings/list', nome: t.nav_lista, icone: ListBulletIcon, ativo: pathname.startsWith('/bookings/list') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
     { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
+    { href: '/bookings/gift-cards', nome: t.gc_titulo, icone: GiftIcon, ativo: pathname.startsWith('/bookings/gift-cards') },
     { href: '/bookings/commissions', nome: t.k_comissoes, icone: BanknotesIcon, ativo: pathname.startsWith('/bookings/commissions') },
     { href: '/impressora', nome: t.imp_titulo, icone: PrinterIcon, ativo: false },
   ].filter(s => gestor || !(bookingsSoGestores(s.href) || s.href === '/impressora'))
