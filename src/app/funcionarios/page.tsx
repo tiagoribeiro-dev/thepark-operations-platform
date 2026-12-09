@@ -66,9 +66,10 @@ export default function FuncionariosPage(): JSX.Element {
     criarHorarios: t.create_schedules,
     crm: t.crm_card,
     bookings: t.bookings_card,
+    marketing: t.sec_marketing,
     minhasHoras: t.mh_card,
   }
-  const nomeGrupo: Record<Grupo, string> = { rh: t.sec_rh, administracao: t.sec_admin, comercial: t.sec_comercial }
+  const nomeGrupo: Record<Grupo, string> = { rh: t.sec_rh, administracao: t.sec_admin, comercial: t.sec_comercial, marketing: t.sec_marketing }
 
   // Marcar/desmarcar um quadrado, ou um grupo inteiro (só os quadrados extra; os de base estão sempre)
   const extrasDoGrupo = (g: Grupo) => GRUPOS[g].filter(q => !QUADRADOS_BASE.includes(q))

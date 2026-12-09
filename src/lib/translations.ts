@@ -116,6 +116,8 @@ export const translations = {
     // Portal dos admins: 3 secções
     sec_rh: "RH",
     sec_rh_desc: "Horários, reservas, disponibilidade e horas",
+    sec_marketing: "Marketing",
+    sec_marketing_desc: "Campanhas: quanto se gastou, cliques e retorno",
     sec_finance: "Gestão Financeira",
     sec_finance_desc: "Pagamentos e finanças",
     sec_admin: "Administração",
@@ -972,6 +974,8 @@ export const translations = {
     // Admin portal: 3 sections
     sec_rh: "HR",
     sec_rh_desc: "Schedules, reservations, availability and hours",
+    sec_marketing: "Marketing",
+    sec_marketing_desc: "Campaigns: spend, clicks and return",
     sec_finance: "Financial Management",
     sec_finance_desc: "Payments and finances",
     sec_admin: "Administration",

@@ -2,6 +2,7 @@
 import { useSession } from 'next-auth/react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, type ComponentType, type SVGProps } from 'react'
 import {
   UsersIcon,
@@ -24,6 +25,7 @@ import {
   WrenchScrewdriverIcon,
   PresentationChartLineIcon,
   CalendarDaysIcon,
+  MegaphoneIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -55,13 +57,14 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
   criarHorarios: { icon: PlusCircleIcon, title: 'create_schedules', desc: 'create_schedules_desc' },
   crm: { icon: PresentationChartLineIcon, title: 'crm_card', desc: 'crm_card_desc' },
   bookings: { icon: CalendarDaysIcon, title: 'bookings_card', desc: 'bookings_card_desc' },
+  marketing: { icon: MegaphoneIcon, title: 'sec_marketing', desc: 'sec_marketing_desc' },
   minhasHoras: { icon: PencilSquareIcon, title: 'mh_card', desc: 'mh_card_desc' },
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 
-// Admins: 3 secções grandes, cada uma com os seus botões
-type Secao = 'rh' | 'comercial' | 'financeira' | 'administracao'
-const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[] }[] = [
+// Admins: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
+type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao'
+const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }[] = [
   {
     id: 'rh',
     icon: BriefcaseIcon,
@@ -76,6 +79,7 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
     desc: 'sec_comercial_desc',
     cartoes: GRUPOS.comercial.map(cartao),
   },
+  { id: 'marketing', ...cartao('marketing'), cartoes: [] }, // em construção: a página ainda tem números de exemplo
   { id: 'financeira', icon: CurrencyEuroIcon, title: 'sec_finance', desc: 'sec_finance_desc', cartoes: [] }, // em construção
   {
     id: 'administracao',
@@ -87,6 +91,7 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
 ]
 
 export default function PortalPage() {
+  const router = useRouter()
   const { data: session, status } = useSession()
   const { language } = useLanguage()
   const t = translations[language]
@@ -203,18 +208,18 @@ export default function PortalPage() {
               <GrelhaCartoes cartoes={cartoesFuncionario} t={t} />
             </>
           ) : !secao ? (
-            // ---------- Admins: os 3 botões grandes ----------
+            // ---------- Admins: os botões grandes ----------
             <>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 sm:mb-8 border-b border-park-100 pb-4">{t.quick_actions}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                {SECOES.map(({ id, icon: Icon, title, desc, cartoes }) => {
+                {SECOES.map(({ id, icon: Icon, title, desc, cartoes, href }) => {
                   const emConstrucao = cartoes.length === 0
                   return (
                     <button
                       key={id}
                       type="button"
-                      onClick={() => abrirSecao(id)}
-                      className="group relative text-left flex md:flex-col items-center md:items-start gap-4 md:gap-6 p-5 sm:p-8 rounded-2xl border-2 border-park-100 bg-gradient-to-br from-white to-park-50 hover:from-park-600 hover:to-park-700 hover:border-park-600 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                      onClick={() => (href ? router.push(href) : abrirSecao(id))}
+                      className="group relative md:last:odd:col-span-2 text-left flex md:flex-col items-center md:items-start gap-4 md:gap-6 p-5 sm:p-8 rounded-2xl border-2 border-park-100 bg-gradient-to-br from-white to-park-50 hover:from-park-600 hover:to-park-700 hover:border-park-600 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
                     >
                       <div className="h-14 w-14 sm:h-20 sm:w-20 shrink-0 rounded-2xl bg-park-600 group-hover:bg-white/20 flex items-center justify-center shadow-md transition-colors duration-300">
                         <Icon className="h-7 w-7 sm:h-10 sm:w-10 text-white" />

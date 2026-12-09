@@ -1,0 +1,166 @@
+'use client'
+import Image from 'next/image'
+import Link from 'next/link'
+import { useEffect, useState } from 'react'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { useLanguage } from '@/context/LanguageContext'
+import { CANAIS, dadosMarketing, exemplo, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
+import BotaoSair from '@/app/components/BotaoSair'
+import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import Voltar from '@/app/components/Voltar'
+import { euros, hojeISO } from '@/app/bookings/textos'
+import { nomeMes } from '@/app/crm/dashboards/PainelLeads'
+import { Barras, Cartao, Colunas, Numero, Tabela, num, pct } from '@/app/crm/Graficos'
+import { campo, usePeriodo } from '@/app/crm/Periodo'
+import { useTextosDados } from '@/app/crm/textosDados'
+import { useTextosMarketing } from './textos'
+
+const dinheiro = (n: number | null) => (n === null ? '—' : euros(Math.round(n)))
+const redondo = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+
+// Marketing: o resumo das campanhas. Por agora com números de exemplo (ver src/lib/crm/marketing.ts).
+export default function MarketingPage() {
+  const t = useTextosMarketing()
+  const td = useTextosDados()
+  const { de, ate, camposPeriodo } = usePeriodo('d30')
+  const [canal, setCanal] = useState('')
+  const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
+  // Quando houver contas ligadas, é aqui que se vai buscar os números verdadeiros
+  useEffect(() => setLinhas(exemplo(hojeISO())), [])
+  const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() })
+
+  return (
+    <div className="min-h-screen bg-gray-100 font-sans">
+      <header className="sticky top-0 z-40 bg-gradient-to-r from-park-700 via-park-600 to-park-500 text-white shadow-md print:hidden">
+        <div className="max-w-[1920px] mx-auto flex items-center gap-1.5 sm:gap-3 px-3 sm:px-4 py-3">
+          <Voltar className="p-1 text-white/80 hover:text-white" />
+          <Link href="/portal" title="Portal" className="shrink-0">
+            <Image src="/the-park-logo.png" alt="The Park" width={36} height={36} className="h-9 w-9 rounded-full ring-2 ring-white/40" />
+          </Link>
+          <div className="leading-tight hidden sm:block">
+            <p className="text-lg font-bold tracking-tight">{t.titulo}</p>
+            <p className="text-xs text-white/80">{t.subtitulo}</p>
+          </div>
+          {/* Fica sempre à vista, para ninguém pensar que os números são verdadeiros */}
+          <span className="mr-auto flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold px-2.5 py-1 whitespace-nowrap"><WrenchScrewdriverIcon className="h-4 w-4 hidden sm:block" />{t.construcao}</span>
+          <BotaoSair className="border border-white/60 hover:bg-white/10" />
+          <LanguageSwitcher />
+        </div>
+      </header>
+
+      <main className="p-3 sm:p-4 max-w-[1920px] mx-auto space-y-4">
+        <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-4 flex gap-3">
+          <WrenchScrewdriverIcon className="h-6 w-6 shrink-0 text-amber-600" />
+          <div className="text-sm">
+            <p className="font-bold">{t.construcao}</p>
+            <p>{t.aviso}</p>
+            <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+              <li className="font-semibold">{t.por_ligar}</li>
+              {CANAIS.map(c => <li key={c} className="rounded-full bg-white border border-amber-200 px-2 py-0.5">{t.canais[c]}</li>)}
+            </ul>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-end gap-x-4 gap-y-3">
+          <h1 className="mr-auto text-xl font-bold text-gray-900">{t.resumo}</h1>
+          {camposPeriodo}
+          <label className="text-xs text-gray-500">{t.onde}
+            <select value={canal} onChange={e => setCanal(e.target.value)} className={`${campo} block text-gray-900`}>
+              <option value="">{td.todos}</option>
+              {CANAIS.map(c => <option key={c} value={c}>{t.canais[c]}</option>)}
+            </select>
+          </label>
+        </div>
+
+        {!d ? <p className="py-16 text-center text-gray-400">{td.a_carregar}</p>
+          : !d.campanhas.length ? <p className="py-16 text-center text-gray-500">{t.vazio}</p>
+          : <Painel d={d} />}
+      </main>
+    </div>
+  )
+}
+
+function Painel({ d }: { d: DadosMarketing }) {
+  const t = useTextosMarketing()
+  const { language } = useLanguage()
+  const { resumo: r, antes } = d
+  const meses = (valores: (m: DadosMarketing['meses'][number]) => number[]) => d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: valores(m) }))
+  const passos = [r.impressoes, r.cliques, r.leads, r.reservas]
+  const porRender = d.campanhas.filter(c => c.porEuro !== null).sort((a, b) => b.porEuro! - a.porEuro!)
+  const porEuro = (n: number | null) => n === null ? '—' : (
+    <span className={`inline-flex items-center gap-1 font-semibold ${n >= 1 ? 'text-green-700' : 'text-red-700'}`}>
+      {n >= 1 ? <ArrowTrendingUpIcon className="h-4 w-4" /> : <ArrowTrendingDownIcon className="h-4 w-4" />}{euros(Math.round(n * 100))}
+    </span>
+  )
+  const barras = (valor: (c: DadosMarketing['canais'][number]) => number) => d.canais.map(c => ({ nome: t.canais[c.canal], valor: valor(c) })).sort((a, b) => b.valor - a.valor)
+
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-3">
+        <section className="rounded-lg bg-gradient-to-br from-park-800 to-park-600 text-white p-5 flex flex-col">
+          <p className="text-sm text-white/90">{t.por_euro_antes}</p>
+          <p className="text-5xl font-extrabold tracking-tight mt-1">{r.porEuro === null ? '—' : euros(Math.round(r.porEuro * 100))}</p>
+          <p className="text-sm text-white/90 mt-1">{t.por_euro_depois}</p>
+          {porRender.length > 1 && (
+            <dl className="mt-auto pt-4 grid sm:grid-cols-2 xl:grid-cols-1 gap-2 text-sm">
+              {([[t.melhor, porRender[0], ArrowTrendingUpIcon], [t.pior, porRender[porRender.length - 1], ArrowTrendingDownIcon]] as const).map(([rotulo, c, Icone]) => (
+                <div key={rotulo} className="rounded-md bg-white/10 px-3 py-2">
+                  <dt className="flex items-center gap-1.5 text-xs text-white/90"><Icone className="h-4 w-4" />{rotulo}</dt>
+                  <dd className="flex justify-between gap-3 font-semibold"><span className="truncate" title={c.nome}>{c.nome}</span><span className="whitespace-nowrap">{euros(Math.round(c.porEuro! * 100))}</span></dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </section>
+        <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Numero titulo={t.gasto} valor={euros(r.gasto)} nota={t.por_dia.replace('{v}', dinheiro(r.gasto / d.dias))} />
+          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
+          <Numero titulo={t.interacoes} valor={num(r.interacoes)} n={r.interacoes} antes={antes.interacoes} nota={t.interacoes_nota} />
+          <Numero titulo={t.cliques} valor={num(r.cliques)} n={r.cliques} antes={antes.cliques} />
+          <Numero titulo={t.por_clique} valor={dinheiro(r.porClique)} n={r.porClique} antes={antes.porClique} subirEBom={false} />
+          <Numero titulo={t.impressoes} valor={num(r.impressoes)} n={r.impressoes} antes={antes.impressoes} />
+          <Numero titulo={t.reservas} valor={num(r.reservas)} n={r.reservas} antes={antes.reservas} />
+          <Numero titulo={t.por_reserva} valor={dinheiro(r.porReserva)} n={r.porReserva} antes={antes.porReserva} subirEBom={false} />
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Cartao titulo={t.meses_dinheiro} nota={t.doze}><Colunas series={[t.s_retorno, t.s_gasto]} formato={redondo} dados={meses(m => [m.retorno, m.gasto])} /></Cartao>
+        <Cartao titulo={t.meses_cliques} nota={t.doze}><Colunas series={[t.cliques]} dados={meses(m => [m.cliques])} /></Cartao>
+      </div>
+
+      <Cartao titulo={t.caminho} nota={t.caminho_nota}>
+        <ol className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+          {passos.map((n, i) => (
+            <li key={i} className="relative rounded-md bg-park-50 border border-park-100 px-4 py-3">
+              {i > 0 && <ChevronRightIcon aria-hidden className="absolute z-10 h-5 w-5 p-0.5 rounded-full bg-park-600 text-white rotate-90 sm:rotate-0 -top-3.5 left-4 sm:top-1/2 sm:-translate-y-1/2 sm:-left-3.5" />}
+              <p className="text-xs text-gray-600">{t.passos[i]}</p>
+              <p className="text-2xl font-semibold text-gray-900">{num(n)}</p>
+              {i > 0 && passos[i - 1] > 0 && <p className="text-xs text-gray-600">{t.passam.replace('{v}', pct(n / passos[i - 1]))}</p>}
+            </li>
+          ))}
+        </ol>
+      </Cartao>
+
+      <Cartao titulo={t.campanhas}>
+        <Tabela
+          cabecas={[t.c_campanha, t.s_gasto, t.c_viram, t.interacoes, t.cliques, t.por_clique, t.reservas, t.s_retorno, t.c_por_euro]}
+          linhas={d.campanhas.map(c => [
+            <div key={c.id} className="min-w-[11rem]">
+              <p className="font-medium">{c.nome}</p>
+              <p className="text-xs text-gray-500">{t.canais[c.canal]} <span className={`inline-block rounded-full px-1.5 py-0.5 whitespace-nowrap ${c.ativa ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{c.ativa ? t.ativa : t.parada}</span></p>
+            </div>,
+            euros(c.gasto), num(c.impressoes), num(c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
+          ])}
+          total={[t.total, euros(r.gasto), num(r.impressoes), num(r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
+        />
+      </Cartao>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Cartao titulo={t.canal_gasto}><Barras percentagem formato={euros} dados={barras(c => c.gasto)} /></Cartao>
+        <Cartao titulo={t.canal_euro}><Barras formato={euros} dados={barras(c => Math.round((c.porEuro ?? 0) * 100))} /></Cartao>
+        <Cartao titulo={t.canal_clique}><Barras formato={euros} dados={barras(c => Math.round(c.porClique ?? 0))} /></Cartao>
+      </div>
+    </div>
+  )
+}

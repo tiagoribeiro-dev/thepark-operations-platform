@@ -12,11 +12,11 @@ export const diasEntre = (de: string, ate: string) => Math.round((Date.parse(ate
 /** Segunda = 0 ... domingo = 6 */
 export const diaDaSemana = (iso: string) => (new Date(`${iso}T12:00:00Z`).getUTCDay() + 6) % 7
 const media = (l: number[]) => (l.length ? l.reduce((s, x) => s + x, 0) / l.length : null)
-const dividir = (a: number, b: number) => (b ? a / b : null)
+export const dividir = (a: number, b: number) => (b ? a / b : null)
 /** Os 12 meses (AAAA-MM) que acabam no mês desta data */
 export const dozeMeses = (ate: string) => Array.from({ length: 12 }, (_, i) => new Date(Date.UTC(Number(ate.slice(0, 4)), Number(ate.slice(5, 7)) - 12 + i, 1)).toISOString().slice(0, 7))
 
-function agrupar<T>(lista: T[], chave: (x: T) => string) {
+export function agrupar<T>(lista: T[], chave: (x: T) => string) {
   const m = new Map<string, T[]>()
   for (const x of lista) {
     const k = chave(x)
