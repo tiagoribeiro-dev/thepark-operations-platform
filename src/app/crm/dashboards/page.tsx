@@ -2,31 +2,14 @@
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
-import { somarDias } from '@/lib/crm/estatisticas'
 import type { DadosLeads, DadosReservas } from '@/lib/crm/dadosDashboards'
 import { useTextosDados } from '../textosDados'
 import { useTextosEnquiry } from '../leads/textos'
-import { useTextosBooking, hojeISO } from '@/app/bookings/textos'
+import { useTextosBooking } from '@/app/bookings/textos'
+import { campo, usePeriodo } from '../Periodo'
 import PainelLeads from './PainelLeads'
 import PainelReservas from './PainelReservas'
 import PreReservas from '@/app/components/PreReservas'
-
-/** Primeiro e último dia do mês que está a n meses do de hoje */
-function mes(hoje: string, n: number): [string, string] {
-  const [a, m] = hoje.split('-').map(Number)
-  const dia = (d: Date) => d.toISOString().slice(0, 10)
-  return [dia(new Date(Date.UTC(a, m - 1 + n, 1))), dia(new Date(Date.UTC(a, m + n, 0)))]
-}
-function datas(periodo: string): [string, string] {
-  const hoje = hojeISO()
-  const ano = Number(hoje.slice(0, 4))
-  if (periodo === 'passado') return mes(hoje, -1)
-  if (periodo === 'd30') return [somarDias(hoje, -29), hoje]
-  if (periodo === 'd90') return [somarDias(hoje, -89), hoje]
-  if (periodo === 'ano') return [`${ano}-01-01`, `${ano}-12-31`]
-  if (periodo === 'anoPassado') return [`${ano - 1}-01-01`, `${ano - 1}-12-31`]
-  return mes(hoje, 0)
-}
 
 const TIPOS = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other']
 
@@ -36,8 +19,7 @@ export default function Dashboards() {
   const tb = useTextosBooking()
   const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
   const [aba, setAba] = useState<'leads' | 'reservas' | 'pre'>('leads')
-  const [periodo, setPeriodo] = useState('mes')
-  const [[de, ate], setDatas] = useState<[string, string]>(() => datas('mes'))
+  const { de, ate, camposPeriodo } = usePeriodo('mes')
   const [filtros, setFiltros] = useState({ tipoCliente: '', origem: '', responsavel: '', tipo: '' })
   const [dados, setDados] = useState<{ que: string; d: any } | null>(null)
   const [erro, setErro] = useState(false)
@@ -59,7 +41,6 @@ export default function Dashboards() {
     return () => { atual = false }
   }, [pedido, aba])
 
-  const campo = 'px-2 py-1.5 text-sm border border-gray-300 rounded-md bg-white'
   const escolher = (nome: keyof typeof filtros, rotulo: string, opcoes: [string, string][]) => (
     <label className="text-xs text-gray-500">{rotulo}
       <select value={filtros[nome]} onChange={e => setFiltros({ ...filtros, [nome]: e.target.value })} className={`${campo} block text-gray-900`}>
@@ -82,13 +63,7 @@ export default function Dashboards() {
             </div>
         </div>
         {aba !== 'pre' && <>
-        <label className="text-xs text-gray-500">{t.periodo}
-          <select value={periodo} onChange={e => { setPeriodo(e.target.value); if (e.target.value !== 'outro') setDatas(datas(e.target.value)) }} className={`${campo} block text-gray-900`}>
-            {Object.entries(t.periodos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
-          </select>
-        </label>
-        <label className="text-xs text-gray-500">{t.de}<input type="date" value={de} max={ate} onChange={e => { if (e.target.value && e.target.value <= ate) { setPeriodo('outro'); setDatas([e.target.value, ate]) } }} className={`${campo} block text-gray-900`} /></label>
-        <label className="text-xs text-gray-500">{t.ate}<input type="date" value={ate} min={de} onChange={e => { if (e.target.value >= de) { setPeriodo('outro'); setDatas([de, e.target.value]) } }} className={`${campo} block text-gray-900`} /></label>
+        {camposPeriodo}
         {escolher('tipoCliente', t.f_cliente, [['B2C', tl.particular], ['B2B', tl.empresarial]])}
         {aba === 'leads' ? (
           <>
