@@ -13,6 +13,7 @@ import { camposDoGrupo } from '@/lib/crm/campos'
 import { horasBloqueadas } from '@/lib/crm/disponibilidade'
 import { emVoucher, faturas, porFaturar } from '@/lib/crm/faturacao'
 import { mudarParticipantes } from '@/lib/crm/participantes'
+import { packsDaReserva } from '@/lib/crm/packs'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -46,6 +47,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       // O que ainda não está em nenhuma fatura
       porFaturar: { bruto: totais(resto).bruto - emVoucher(resto), emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
       historico,
+      packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
       listaCheckins: ((reserva as any)?.clients ?? []).map((c: any) => ({

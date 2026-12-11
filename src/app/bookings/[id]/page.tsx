@@ -14,6 +14,7 @@ import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
+import PainelPacks, { type Packs } from './PainelPacks'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
@@ -36,6 +37,7 @@ type Booking = ValoresBooking & {
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
   responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
+  barAbertoInicio?: string; bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
 }
 type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
@@ -62,6 +64,7 @@ export default function PaginaBooking() {
   const [porFaturar, setPorFaturar] = useState<PorFaturar>({ bruto: 0, emFalta: 0, linhas: [] })
   const [mudanca, setMudanca] = useState<Participantes | null>(null) // o que aconteceu ao mudar o nº de pessoas
   const [checkins, setCheckins] = useState(0)
+  const [packs, setPacks] = useState<Packs>({})
   const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
   const [estadoPagina, setEstadoPagina] = useState<'a_carregar' | 'ok' | 'nao_encontrada'>('a_carregar')
   const [aEditar, setAEditar] = useState(false)
@@ -77,6 +80,7 @@ export default function PaginaBooking() {
     setPorFaturar(j.porFaturar)
     setHistorico(j.historico)
     setCheckins(j.checkins)
+    setPacks(j.packs ?? {})
     setListaCheckins(j.listaCheckins ?? [])
     setEstadoPagina('ok')
   }, [id])
@@ -190,6 +194,7 @@ export default function PaginaBooking() {
       ) : (
         <>
         <PainelMensagens id={id} mensagens={b.mensagens ?? []} aoMudar={carregar} />
+        {!['cancelled', 'no_show'].includes(b.estado) && <PainelPacks id={id} packs={packs} inicio={b.barAbertoInicio} bebidas={b.bebidasPacks ?? []} aoMudar={carregar} />}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-4">
             {b.encomenda?.id ? <PainelEncomenda e={b.encomenda} /> : null}

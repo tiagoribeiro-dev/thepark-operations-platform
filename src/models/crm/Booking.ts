@@ -45,6 +45,23 @@ const MensagemSchema = new Schema(
   { _id: true },
 )
 
+// Bebidas servidas do bar aberto ou do pack de bebidas: já pagas no pack, saem do stock do Cloudware sem fatura.
+// stock: a_tirar -> saiu | nao_controla (o produto lá não tem stock) | falhou
+export const PACKS_BEBIDAS = ['bar-aberto', 'bebidas'] as const
+const BebidaSchema = new Schema(
+  {
+    pack: { type: String, enum: PACKS_BEBIDAS, required: true },
+    produto: { type: Schema.Types.ObjectId, ref: 'Produto' },
+    posId: Number,
+    nome: { type: String, maxlength: 150 },
+    quantidade: { type: Number, min: 1, max: 1000 },
+    data: { type: Date, default: Date.now },
+    stock: { type: String, default: 'a_tirar' },
+    utilizador: { id: String, nome: String },
+  },
+  { _id: true },
+)
+
 // Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças; linhas e pagamentos = o que está nela
 const FaturaSchema = new Schema(
   {
@@ -80,6 +97,8 @@ const BookingSchema = new Schema(
     descontoCentimos: { type: Number, min: 0, default: 0 },
     pagamentos: { type: [PagamentoSchema], default: [] },
     mensagens: { type: [MensagemSchema], default: [] },
+    barAbertoInicio: { type: Date }, // carregou-se em "Começar bar aberto"
+    bebidasPacks: { type: [BebidaSchema], default: [] },
 
     // Encomenda do site (WooCommerce) que criou esta Booking
     encomenda: {

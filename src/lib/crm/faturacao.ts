@@ -154,6 +154,37 @@ export async function criarProdutoPos(p: NovoPos) {
   }
 }
 
+/** Tira (remove) ou repõe (add) no stock do Cloudware, sem fatura: as bebidas dos packs já foram pagas.
+ *  Devolve, por id de lá, como ficou: saiu (ou voltou), nao_controla (lá não tem stock) ou falhou. */
+export async function mexerStock(itens: { posId?: number; quantidade: number }[], tipo: 'remove' | 'add', obs: string) {
+  const estado: Record<number, 'saiu' | 'nao_controla' | 'falhou'> = {}
+  let loja: { id: number } | undefined
+  let produtos: ProdutoPos[] = []
+  if (temChave()) {
+    try {
+      const [lojas, lista] = await Promise.all([pos<{ id: number; status: string }[]>('stores/'), produtosPos()])
+      loja = lojas?.find(l => l.status === 'on')
+      produtos = lista
+    } catch (e) {
+      console.error('Erro ao ler o Cloudware para o stock:', e)
+    }
+  }
+  for (const i of itens) {
+    if (!i.posId) continue
+    const p = produtos.find(x => x.id === i.posId)
+    if (p && !p.stock_control) { estado[i.posId] = 'nao_controla'; continue }
+    if (!loja || !p) { estado[i.posId] = 'falhou'; continue }
+    try {
+      await pos('products/stocks/', { method: 'POST', body: JSON.stringify({ product_id: i.posId, type: tipo, amount: i.quantidade, store_id: loja.id, obs: obs.slice(0, 200) }) })
+      estado[i.posId] = 'saiu'
+    } catch (e) {
+      console.error('Erro ao mexer no stock do Cloudware:', e)
+      estado[i.posId] = 'falhou'
+    }
+  }
+  return estado
+}
+
 type Dados = {
   booking: any
   ligacoes: Record<string, number> // id da linha -> id do produto no Cloudware
