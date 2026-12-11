@@ -26,7 +26,7 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'menu-no-cake', nome: 'Menu de aniversário sem bolo', categoria: 'food', precoCentimos: 450, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'menu-own', nome: 'Taxa de ocupação — lanche próprio', categoria: 'food', precoCentimos: 200, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'bebidas', nome: 'Pack de bebidas', categoria: 'drinks', precoCentimos: 349, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
-  { codigo: 'bar-aberto', nome: '1 hora de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
+  { codigo: 'bar-aberto', nome: '2 horas de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
   { codigo: 'coffee-break', nome: 'Coffee Break', categoria: 'food', precoCentimos: 1367, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas', nome: 'Almoço Sandochas', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas-vegan', nome: 'Sandochas Vegan', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
