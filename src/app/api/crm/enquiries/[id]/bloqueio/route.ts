@@ -10,6 +10,8 @@ import { mudancaDeFase, tituloEnquiry } from '@/lib/crm/enquiries'
 import { ocupacao } from '@/lib/crm/disponibilidade'
 import { enviarPreReserva, origemDoSite } from '@/lib/crm/preReserva'
 import { arrumar, campoLivre, duracao, hhmm, lerCampos, minutos, preReservaNoCaminho, verHora } from '@/lib/crm/campos'
+import { linhasDosItens } from '@/lib/crm/linhas'
+import { totais } from '@/lib/crm/precos'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,9 +20,12 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 const MAX_DIAS = 60
 
-const resumo = (b: any) => (b ? `${b.data} ${b.hora}${b.minutos ? `–${hhmm(minutos(b.hora) + b.minutos)}` : ''}${b.campos?.length ? ` · campos ${b.campos.join(', ')}` : ''} · ${b.pessoas}p · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
+const resumo = (b: any) => (b ? `${b.data} ${b.hora}${b.minutos ? `–${hhmm(minutos(b.hora) + b.minutos)}` : ''}${b.campos?.length ? ` · campos ${b.campos.join(', ')}` : ''} · ${b.pessoas}p${b.linhas?.length ? ` · ${b.linhas.length} produtos, ${(totais(b).bruto / 100).toFixed(2)} €` : ''} · até ${new Date(b.ate).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon' })}` : null)
+// Para ver se os produtos mudaram (e o cliente tem de confirmar outra vez)
+const assinatura = (linhas: any[] = []) => JSON.stringify(linhas.map(l => [String(l.produto), l.quantidade, l.precoCentimos, l.descontoCentimos]))
 
-// POST { data, hora, minutos, campos, pessoas, dias, email, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// POST { data, hora, minutos, campos, pessoas, dias, itens, email, forcar } -> pré-reserva: bloqueia os campos durante "dias" e passa a lead a Slot blocked.
+// itens = [{ produtoId, quantidade, descontoCentimos }]: o que o cliente vê com preços na página do botão do email.
 // email = mandar ao cliente o email com o botão para aceitar. Devolve { ok, email: 'enviado' | 'falhou' | '' }.
 // minutos = quanto tempo ficam ocupados (0 = 45 min por ronda); campos = quais (vazio = os que estiverem livres).
 // Repetir muda a hora ou o prazo. 409 'pre_reserva' se já há outra pré-reserva nessas horas; 409 'ocupado' se os campos não estão livres ou o grupo não cabe de uma vez (forcar = bloquear na mesma).
@@ -51,10 +56,13 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!cabe && b.forcar !== true) return NextResponse.json({ error: 'ocupado', livres }, { status: 409 })
 
     const autor = quem(sessao)
-    // Mudar o dia, a hora ou as pessoas obriga o cliente a aceitar outra vez; mudar só o prazo não
+    const lidas = b.itens?.length ? await linhasDosItens(b.itens, autor) : []
+    if (!lidas) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+    const linhas = lidas.map(({ produto, nome, quantidade, precoCentimos, taxaIva, descontoCentimos }) => ({ produto, nome, quantidade, precoCentimos, taxaIva, descontoCentimos }))
+    // Mudar o dia, a hora, as pessoas ou os produtos obriga o cliente a confirmar outra vez; mudar só o prazo não
     const ja = antes.bloqueio
-    const aceiteEm = ja && ja.data === b.data && ja.hora === b.hora && (ja.minutos ?? 0) === dura && ja.pessoas === pessoas ? ja.aceiteEm : undefined
-    const bloqueio = { token: ja?.token ?? randomBytes(16).toString('hex'), dias, ...(aceiteEm ? { aceiteEm } : {}), data: b.data, hora: b.hora, ...(dura ? { minutos: dura } : {}), ...(campos.length ? { campos } : {}), pessoas, ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
+    const aceiteEm = ja && ja.data === b.data && ja.hora === b.hora && (ja.minutos ?? 0) === dura && ja.pessoas === pessoas && assinatura(ja.linhas) === assinatura(linhas) ? ja.aceiteEm : undefined
+    const bloqueio = { token: ja?.token ?? randomBytes(16).toString('hex'), dias, ...(aceiteEm ? { aceiteEm } : {}), data: b.data, hora: b.hora, ...(dura ? { minutos: dura } : {}), ...(campos.length ? { campos } : {}), pessoas, ...(linhas.length ? { linhas } : {}), ate: new Date(Date.now() + dias * 86_400_000), utilizador: autor }
     const fase = mudancaDeFase(antes, 'slots_blocked')
     const novo = { dataPretendida: b.data, horaPretendida: b.hora, pessoas }
     await Enquiry.updateOne(

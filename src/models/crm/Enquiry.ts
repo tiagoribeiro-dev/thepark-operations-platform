@@ -30,9 +30,12 @@ const EnquirySchema = new Schema(
     ultimoMovimento: { type: Date, default: Date.now }, // última vez que alguém da equipa mexeu na lead
 
     // Pré-reserva: estes campos de jogo ficam ocupados até "ate"; depois ficam livres sozinhos, a não ser que o cliente tenha aceitado.
-    // token = o que identifica a pré-reserva no botão "Aceito" do email
+    // token = o que identifica a pré-reserva no botão do email; linhas = os produtos que o cliente vê com preços antes de confirmar
     bloqueio: {
-      type: new Schema({ data: String, hora: String, minutos: Number, campos: { type: [Number], default: undefined }, pessoas: Number, dias: Number, ate: Date, token: String, aceiteEm: Date, utilizador: { id: String, nome: String } }, { _id: false }),
+      type: new Schema({
+        data: String, hora: String, minutos: Number, campos: { type: [Number], default: undefined }, pessoas: Number, dias: Number, ate: Date, token: String, aceiteEm: Date, utilizador: { id: String, nome: String },
+        linhas: { type: [new Schema({ produto: { type: Schema.Types.ObjectId, ref: 'Produto' }, nome: String, quantidade: Number, precoCentimos: Number, taxaIva: Number, descontoCentimos: Number }, { _id: false })], default: undefined },
+      }, { _id: false }),
       default: undefined,
     },
 

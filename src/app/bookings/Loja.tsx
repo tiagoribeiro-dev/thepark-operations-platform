@@ -31,6 +31,14 @@ export function useCarrinho(pessoasInicial = 1) {
   const [faturacao, setFaturacao] = useState<Faturacao>(null)
   const [minha, setMinha] = useState<{ base: number; escaloes: { de: number; percentagem: number }[] } | null>(null) // a comissão de quem está a vender
 
+  // Começar com produtos já escolhidos (ex. os da pré-reserva): espera que os produtos cheguem
+  const [porEncher, encher] = useState<{ produtoId: string; quantidade: number }[] | null>(null)
+  useEffect(() => {
+    if (!produtos || !porEncher) return
+    setItens(porEncher.flatMap(i => produtos.filter(p => p._id === i.produtoId).map(p => ({ produto: p, quantidade: i.quantidade, auto: false }))))
+    encher(null)
+  }, [produtos, porEncher])
+
   const lerStock = () => { fetch('/api/crm/produtos/stock').then(r => (r.ok ? r.json() : {})).then(setStock).catch(() => {}) }
   const lerComissao = () => { fetch('/api/crm/comissao').then(r => (r.ok ? r.json() : null)).then(setMinha).catch(() => {}) }
   useEffect(() => {
@@ -74,7 +82,7 @@ export function useCarrinho(pessoasInicial = 1) {
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
-    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, percentagem,
+    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, percentagem, encher,
   }
 }
 export type Carrinho = ReturnType<typeof useCarrinho>

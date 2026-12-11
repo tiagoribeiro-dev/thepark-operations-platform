@@ -97,6 +97,14 @@ function NovaReserva() {
       if (HORAS.includes(h)) marcarHora(h, e.bloqueio?.minutos || 0, e.bloqueio?.campos ?? [])
       if (e.bloqueio?.pessoas || e.pessoas) mudarPessoas(e.bloqueio?.pessoas || e.pessoas)
       if (CATEGORIA_POR_TIPO[e.tipoEvento]) setCategoria(CATEGORIA_POR_TIPO[e.tipoEvento])
+      // Os produtos que o cliente confirmou na pré-reserva, com o mesmo desconto
+      const linhas: { produto: string; quantidade: number; descontoCentimos?: number }[] = e.bloqueio?.linhas ?? []
+      if (linhas.length) carrinho.encher(linhas.map(l => ({ produtoId: String(l.produto), quantidade: l.quantidade })))
+      const desconto = linhas.reduce((s, l) => s + (l.descontoCentimos || 0), 0)
+      if (desconto) {
+        carrinho.setEmPercentagem(false)
+        carrinho.setDesconto((desconto / 100).toFixed(2).replace('.', ','))
+      }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lead])
