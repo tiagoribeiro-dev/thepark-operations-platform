@@ -1,5 +1,5 @@
-// Pré-reserva por email (só servidor): ao bloquear as horas, o cliente recebe um email com o botão "Aceito".
-// O botão abre /pre-reserva/<token>, onde ele confirma, e nós somos avisados.
+// Pré-reserva por email (só servidor): ao bloquear as horas, o cliente recebe um email com o botão "Ver e confirmar a pré-reserva".
+// O botão abre /pre-reserva/<token>, onde ele vê os produtos com preços e confirma, e nós somos avisados.
 import Atividade from '@/models/crm/Atividade'
 import EmailTemplate from '@/models/crm/EmailTemplate'
 import Enquiry from '@/models/crm/Enquiry'
@@ -24,7 +24,7 @@ Guardamos estas horas durante {{dias}}, até {{prazo}}. Se quiser avançar, carr
 
 {{botao}}
 
-Depois de aceitar, entramos em contacto consigo para tratar do resto. Se não tivermos resposta até lá, as horas voltam a ficar livres.
+Depois de confirmar, entramos em contacto consigo para tratar do resto. Se não tivermos resposta até lá, as horas voltam a ficar livres.
 
 Se tiver alguma dúvida, responda a este email.
 
@@ -46,7 +46,7 @@ We will hold this slot for {{dias}}, until {{prazo}}. If you would like to go ah
 
 {{botao}}
 
-Once you accept, we will get in touch to arrange the rest. If we do not hear from you by then, the slot will be released.
+Once you confirm, we will get in touch to arrange the rest. If we do not hear from you by then, the slot will be released.
 
 If you have any questions, just reply to this email.
 
@@ -63,17 +63,32 @@ export const modeloPreReserva = (idioma: 'pt' | 'en') =>
 
 const BOTAO = /\{\{\s*botao\s*\}\}/g
 
-/** Assunto, texto e HTML do email, com o botão que leva ao endereço. */
+// Os mesmos contactos do rodapé do site thepark.pt
+export const CONTACTOS = {
+  nome: 'The Park VR Porto',
+  morada: 'Rua D. João I, 316, Matosinhos, Porto',
+  email: 'porto@thepark.pt',
+  telefone: '+351 922 219 649',
+  mapa: 'https://thepark.pt/index.php/localizacao/',
+}
+export const BOTAO_PRE_RESERVA = { pt: 'Ver e confirmar a pré-reserva', en: 'Review and confirm' }
+
+const RODAPE_TEXTO = `--\n${CONTACTOS.nome}\n${CONTACTOS.morada}\n${CONTACTOS.email} · ${CONTACTOS.telefone}`
+const RODAPE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-top:1px solid #e5e7eb"><tr><td style="padding-top:12px;font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#6b7280">`
+  + `<b style="color:#374151">${CONTACTOS.nome}</b><br><a href="${CONTACTOS.mapa}" style="color:#6b7280">${CONTACTOS.morada}</a><br>`
+  + `<a href="mailto:${CONTACTOS.email}" style="color:#1c7c7a">${CONTACTOS.email}</a> · <a href="tel:${CONTACTOS.telefone.replace(/\s/g, '')}" style="color:#1c7c7a">${CONTACTOS.telefone}</a></td></tr></table>`
+
+/** Assunto, texto e HTML do email, com o botão que leva ao endereço e os nossos contactos no fim. */
 export function montarPreReserva(modelo: { assunto: string; corpo: string }, lead: any, url: string) {
-  const rotulo = idiomaDe(lead) === 'pt' ? 'Aceito' : 'I accept'
-  // Sem o botão, o cliente não tinha como aceitar
+  const rotulo = BOTAO_PRE_RESERVA[idiomaDe(lead)]
+  // Sem o botão, o cliente não tinha como confirmar
   const corpo = preencherTemplate(modelo.corpo.search(BOTAO) < 0 ? `${modelo.corpo}\n\n{{botao}}` : modelo.corpo, lead)
   // Em tabela, porque o Outlook não mostra bem botões feitos de outra maneira
   const botao = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#1c7c7a" style="border-radius:8px;mso-padding-alt:14px 36px"><a href="${url}" style="display:inline-block;padding:14px 36px;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;text-decoration:none">${rotulo}</a></td></tr></table>`
   return {
     assunto: preencherTemplate(modelo.assunto, lead),
-    texto: corpo.replace(BOTAO, `${rotulo}: ${url}`),
-    html: textoParaHtml(corpo).replace(BOTAO, botao),
+    texto: `${corpo.replace(BOTAO, `${rotulo}: ${url}`)}\n\n${RODAPE_TEXTO}`,
+    html: textoParaHtml(corpo).replace(BOTAO, botao) + RODAPE_HTML,
   }
 }
 

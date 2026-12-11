@@ -21,7 +21,7 @@ const TXT = {
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
     erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
     escolha: 'Escolha um modelo à esquerda ou crie um novo.',
-    pre_reserva: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Aceito".', botao: '[ Aceito ]',
+    pre_reserva: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]',
   },
   en: {
     titulo: 'Email Templates', novo: 'New Template', nome: 'Template name', idioma: 'Language', assunto: 'Subject',
@@ -29,7 +29,7 @@ const TXT = {
     campos: 'Click to insert a merge field:', previa: 'Preview (sample data)', guardado: 'Saved.',
     erro: 'Fill in the name, subject and body.', confirmar: 'Delete this template?', inativo: 'inactive',
     escolha: 'Pick a template on the left or create a new one.',
-    pre_reserva: 'This email is sent to the customer when a slot is held. {{botao}} is the "I accept" button.', botao: '[ I accept ]',
+    pre_reserva: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]',
   },
 }
 
