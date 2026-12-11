@@ -16,7 +16,7 @@ const pt = {
   l_funil: 'Funil', l_funil_nota: 'Quantas leads chegaram a cada fase (% de todas · % da fase anterior)',
   l_meses: 'Leads por mês', l_fases: 'Onde estão agora as leads do período', l_tempos: 'Dias que ficam em cada fase', l_tempos_nota: 'Média, pelas mudanças de fase registadas',
   l_paradas: 'Leads em aberto sem ninguém mexer', l_dias_mais: '{n} dias ou mais', l_dias_entre: '{a} a {b} dias', l_dias_um: '{n} dias', l_dias_zero: 'Hoje ou ontem',
-  l_lista_paradas: 'As mais paradas', l_data_passada: 'Em aberto, mas a data do jogo já passou', l_nenhuma: 'Nenhuma.',
+  l_lista_paradas: 'As mais paradas', l_data_passada: 'Em aberto, mas a data da experiência já passou', l_nenhuma: 'Nenhuma.',
   l_motivos: 'Porque se perderam', l_perdas_fase: 'Em que fase se perderam', l_origem: 'De onde vêm', l_evento: 'Tipo de evento', l_cliente: 'Empresas e particulares',
   l_responsavel: 'Por responsável', l_campanha: 'Campanhas', l_formulario: 'Formulários do site', l_semana: 'Dia da semana em que chegam', l_horas: 'Hora a que chegam',
   l_trabalho: 'O que cada pessoa fez', l_trabalho_nota: 'Chamadas, emails e tarefas no período',

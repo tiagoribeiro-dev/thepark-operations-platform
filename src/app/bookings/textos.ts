@@ -116,7 +116,7 @@ const pt = {
   w_email_mau: 'O email não parece válido.',
   w_procurar: 'Procurar produto (ex. mission, festa, menu, café...)', w_nada: 'Nenhum produto com "{q}".',
   w_por_pessoa: 'por pessoa', w_por_unidade: 'por unidade', w_a_combinar: 'Preço a combinar',
-  c_ok: 'Há lugar: {p} jogam em {c} campo(s).', c_rondas: 'Só há {l} campo(s) livre(s): jogam em {r} rondas.',
+  c_ok: 'Há lugar: {p} pessoas em {c} campo(s).', c_rondas: 'Só há {l} campo(s) livre(s): entram em {r} rondas.',
   c_cheio: 'Os 3 campos estão ocupados às {h}.', c_sugestoes: 'Horas com lugar:', c_mesmo_assim: 'Pode criar na mesma.',
   msg_titulo: 'Mensagens', msg_nova: 'Nova mensagem', msg_ph: 'Escreva algo importante sobre esta reserva (pedido do cliente, nº da fatura, ...)',
   msg_importante: 'Importante', msg_enviar: 'Guardar mensagem', msg_vazio: 'Sem mensagens.', msg_cliente: 'Cliente (no site)', msg_sistema: 'Sistema',

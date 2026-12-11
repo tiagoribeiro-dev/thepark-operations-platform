@@ -46,7 +46,7 @@ const INVENTADAS: [nome: string, canal: Canal, desde: number, fim: number, porDi
   ['Férias de verão', 'meta', 180, 95, 900, 30, 0.015, 2.3, 0.028, 0.32, 9800],
   ['Pesquisa: realidade virtual Porto', 'google_ads', 700, 0, 800, 54, 0.061, 1.1, 0.04, 0.36, 9500],
   ['Pesquisa: team building Porto', 'google_ads', 330, 0, 420, 86, 0.048, 1.1, 0.04, 0.3, 48000],
-  ['Vídeos: dentro do jogo', 'tiktok', 150, 0, 320, 18, 0.009, 4.2, 0.01, 0.24, 6200],
+  ['Vídeos: dentro da experiência', 'tiktok', 150, 0, 320, 18, 0.009, 4.2, 0.01, 0.24, 6200],
   ['Team building para empresas', 'linkedin', 260, 0, 500, 310, 0.006, 1.6, 0.085, 0.25, 65000],
 ]
 
