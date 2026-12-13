@@ -55,7 +55,7 @@ const ESTADOS: Record<string, string> = {
 type Linha = { produto_id?: number; nome?: string; quantidade?: number; meta?: Record<string, string> }
 
 const txt = (v: unknown, max = 200) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '')
-const qtd = (l: Linha) => Math.min(10000, Math.max(1, Number(l.quantidade) || 1))
+const qtd = (l: Linha) => Math.min(10000, Math.max(1, Number(l.meta?.['Participantes']) || Number(l.quantidade) || 1)) // Pack Família: 1 linha, 4 pessoas
 const dataDe = (l: Linha) => (/^\d{4}-\d{2}-\d{2}$/.test(l.meta?.['Data pretendida'] ?? '') ? l.meta!['Data pretendida'] : '')
 const horaDe = (l: Linha) => (/^\d{2}:\d{2}$/.test(l.meta?.['Hora pretendida'] ?? '') ? l.meta!['Hora pretendida'] : '')
 

@@ -77,7 +77,7 @@ export async function POST(req: Request) {
   const anulada = ANULADAS.includes(estadoWoo)
 
   // 1) Juntar as linhas por reserva (data + hora). Extras e menus sem data vão para a reserva anterior.
-  type Grupo = { data: string; hora: string; oferta: string; nomeOferta: string; pessoas: number; linhas: LinhaWoo[]; presente?: boolean }
+  type Grupo = { data: string; hora: string; oferta: string; nomeOferta: string; pack?: string; pessoas: number; linhas: LinhaWoo[]; presente?: boolean }
   const grupos: Grupo[] = []
   const presentes: LinhaWoo[] = []
   for (const l of (e.linhas as LinhaWoo[]).slice(0, 100)) {
@@ -92,10 +92,11 @@ export async function POST(req: Request) {
       let g = grupos.find(x => x.data === data && x.hora === hora)
       const nomeOferta = txt(m['Experiência / produto'], 150)
       if (!g) {
-        g = { data, hora, oferta: ofertaPeloNome(nomeOferta), nomeOferta, pessoas: 0, linhas: [] }
+        g = { data, hora, oferta: ofertaPeloNome(nomeOferta), nomeOferta, pack: txt(m['Pack'], 60), pessoas: 0, linhas: [] }
         grupos.push(g)
       }
-      g.pessoas = Math.max(g.pessoas, quantidade(l))
+      // O Pack Família é 1 linha para 4 pessoas: vem em "Participantes"
+      g.pessoas = Math.max(g.pessoas, Math.min(1000, Math.floor(Number(m['Participantes'])) || quantidade(l)))
       g.linhas.push(l)
     } else if (grupos.length) {
       grupos[grupos.length - 1].linhas.push(l)
@@ -153,7 +154,7 @@ export async function POST(req: Request) {
         const cod = codigo(g, l)
         return {
           produto: cod ? produtos.get(cod) : undefined,
-          nome: txt((j === 0 && g.nomeOferta) || l.nome, 150) || 'Produto do site',
+          nome: txt((j === 0 && g.nomeOferta && (g.pack ? `${g.pack} — ${g.nomeOferta}` : g.nomeOferta)) || l.nome, 150) || 'Produto do site',
           quantidade: quantidade(l),
           precoCentimos: preco(l),
           taxaIva: g.presente ? 23 : taxa(centimos(l.total), centimos(l.iva)), // o site vende o cartão sem IVA à parte; no Cloudware é a 23%
@@ -179,7 +180,7 @@ export async function POST(req: Request) {
           numero: g.presente ? await proximoNumero('VND', 6) : await proximoNumero('BKN', 10),
           estado: g.presente ? 'completed' : paga ? 'booked' : 'provisional',
           tipo: g.presente ? 'sale' : tipo, origem: 'website', data: g.data, hora: g.hora, horas, pessoas: g.pessoas,
-          descricao: (g.presente ? linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ') : `${g.pessoas}x ${g.nomeOferta || linhas[0].nome}`).slice(0, 500),
+          descricao: (g.presente ? linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', ') : `${g.pessoas}x ${g.nomeOferta || linhas[0].nome}${g.pack ? ` (${g.pack})` : ''}`).slice(0, 500),
           cliente, nomeCliente: [nome, apelido].filter(Boolean).join(' ').slice(0, 160),
           emailCliente: email, telefoneCliente: txt(c.telefone, 30), tipoCliente: empresa ? 'B2B' : 'B2C',
           empresa: dadosFatura,
