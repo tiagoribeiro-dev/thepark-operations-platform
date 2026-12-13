@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
+import { waitUntil } from '@vercel/functions'
 import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente, origemDoEndereco } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico } from '@/lib/crm/historico'
 import { chaveCerta } from '@/lib/crm/segredo'
+import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 
 export const dynamic = 'force-dynamic'
 
@@ -48,6 +50,18 @@ function data(texto: string): string {
   const pt = texto.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/)
   return pt ? `${pt[3]}-${pt[2].padStart(2, '0')}-${pt[1].padStart(2, '0')}` : ''
 }
+
+// Resposta automática a quem preencheu (o site trata o visitante por "tu")
+const recebemos = (nome: string) => `Olá ${nome},
+
+Obrigado pelo teu contacto. Recebemos o teu pedido e a nossa equipa já está a tratar dele. Respondemos-te o mais depressa possível.
+
+Se quiseres acrescentar alguma coisa, basta responder a este email.
+
+Este email não confirma nenhuma reserva.
+
+Até breve,
+Equipa The Park VR Porto`
 
 const txt = (v: unknown, max = 2000) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '')
 
@@ -131,6 +145,11 @@ export async function POST(req: Request) {
       referenciaExterna,
     })
     await registarHistorico('enquiry', String(enquiry._id), 'criado', SITE)
+    // Depois de responder ao site: o email fica na conversa da lead e a resposta do cliente também lá chega (vai com o nº ENQ)
+    if (d.email) {
+      waitUntil(enviarEmailDaLead(enquiry, SITE, { para: d.email, assunto: 'Recebemos o teu pedido - The Park VR Porto', texto: recebemos(d.nome) }, { contacto: false })
+        .catch(e => console.error('Lead criada, mas o email ao cliente falhou:', e?.message ?? e)))
+    }
     return NextResponse.json({ ok: true, numero: enquiry.numero }, { status: 201 })
   } catch (e: any) {
     if (e?.code === 11000) return NextResponse.json({ ok: true, duplicado: true })

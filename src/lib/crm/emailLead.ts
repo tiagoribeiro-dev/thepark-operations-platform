@@ -5,11 +5,12 @@ import { enviarEmail } from '@/lib/crm/email'
 import { marcarMovimento } from '@/lib/crm/enquiries'
 import { assuntoComNumero } from '@/lib/crm/templates'
 
-/** Envia o email e guarda-o na conversa da lead. */
+/** Envia o email e guarda-o na conversa da lead. Um email automático (contacto: false) não conta como contacto da equipa. */
 export async function enviarEmailDaLead(
   lead: { _id: unknown; numero: string },
   autor: { id: string; nome: string },
   { templateId, ...m }: Parameters<typeof enviarEmail>[0] & { templateId?: string },
+  { contacto = true } = {},
 ) {
   const entidadeId = String(lead._id)
   const assunto = assuntoComNumero(m.assunto, lead.numero)
@@ -33,6 +34,7 @@ export async function enviarEmailDaLead(
     utilizador: autor,
     templateId,
   })
+  if (!contacto) return
   await Atividade.create({ entidade: 'enquiry', entidadeId, tipo: 'email', assunto: assunto.slice(0, 200), concluida: true, utilizador: autor })
   await marcarMovimento(entidadeId, true)
 }
