@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: The Park CRM
- * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos) e as reservas do WooCommerce para a plataforma The Park.
- * Version: 1.6.0
+ * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park.
+ * Version: 1.7.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -91,17 +91,9 @@ add_action('fluentform_submission_inserted', 'thepark_crm_enviar', 10, 3);
 // A plataforma cria uma Booking por cada data+hora e não duplica se a mesma encomenda chegar outra vez.
 // ---------------------------------------------------------------------------
 
-function thepark_crm_enviar_encomenda($orderId)
+/** Linhas da encomenda como a plataforma as lê (a meta que começa por "_" é interna do WooCommerce) */
+function thepark_crm_linhas($order)
 {
-    $config = thepark_crm_config();
-    if (!$config || !function_exists('wc_get_order')) {
-        return;
-    }
-    $order = wc_get_order($orderId);
-    if (!$order) {
-        return;
-    }
-
     $linhas = [];
     foreach ($order->get_items() as $item) {
         $meta = [];
@@ -121,6 +113,20 @@ function thepark_crm_enviar_encomenda($orderId)
             'meta' => $meta,
         ];
     }
+    return $linhas;
+}
+
+function thepark_crm_enviar_encomenda($orderId)
+{
+    $config = thepark_crm_config();
+    if (!$config || !function_exists('wc_get_order')) {
+        return;
+    }
+    $order = wc_get_order($orderId);
+    if (!$order) {
+        return;
+    }
+    $linhas = thepark_crm_linhas($order);
 
     // Fatura com NIF: os campos que o cliente preenche no checkout
     $fatura = function ($campo) use ($order) {
@@ -186,6 +192,85 @@ function thepark_crm_estado_encomenda($orderId, $de, $para)
     }
 }
 add_action('woocommerce_order_status_changed', 'thepark_crm_estado_encomenda', 20, 3);
+
+// ---------------------------------------------------------------------------
+// Reservas por concluir: quem escreve o email no checkout e não paga.
+// De hora a hora, as encomendas paradas há mais de 1 hora (e menos de 1 dia) vão para a plataforma,
+// que cria uma lead e manda ao cliente um email de lembrete. Cada encomenda só vai uma vez.
+// ---------------------------------------------------------------------------
+
+function thepark_crm_carrinhos()
+{
+    $config = thepark_crm_config();
+    if (!$config || !function_exists('wc_get_orders')) {
+        return;
+    }
+    $agora = time();
+    $paradas = wc_get_orders([
+        'status' => ['wc-checkout-draft', 'wc-pending', 'wc-failed'],
+        'date_modified' => ($agora - DAY_IN_SECONDS) . '...' . ($agora - HOUR_IN_SECONDS),
+        'limit' => 30,
+    ]);
+    foreach ($paradas as $order) {
+        $email = $order->get_billing_email();
+        $criada = $order->get_date_created();
+        // Só as do site (as que a equipa cria no wp-admin ficam de fora), com email, e só uma vez cada
+        if (!$email || !$criada || $order->get_meta('_thepark_lembrete') || !in_array($order->get_created_via(), ['checkout', 'store-api'], true)) {
+            continue;
+        }
+        // Se entretanto pagou noutra encomenda, não se lembra nada
+        $pagou = wc_get_orders([
+            'billing_email' => $email,
+            'status' => ['wc-processing', 'wc-completed', 'wc-on-hold'],
+            'date_created' => '>=' . $criada->getTimestamp(),
+            'limit' => 1,
+            'return' => 'ids',
+        ]);
+        if (!$pagou) {
+            $resposta = wp_remote_post($config[0] . '/api/integracoes/wordpress/carrinho', [
+                'timeout' => 20,
+                'headers' => [
+                    'Content-Type' => 'application/json',
+                    'X-ThePark-Secret' => $config[1],
+                ],
+                'body' => wp_json_encode([
+                    'id' => (int) $order->get_id(),
+                    'numero' => (string) $order->get_order_number(),
+                    'estado' => $order->get_status(),
+                    'total' => (float) $order->get_total(),
+                    'cliente' => [
+                        'nome' => $order->get_billing_first_name(),
+                        'apelido' => $order->get_billing_last_name(),
+                        'email' => $email,
+                        'telefone' => $order->get_billing_phone(),
+                        'empresa' => $order->get_billing_company(),
+                    ],
+                    'linhas' => thepark_crm_linhas($order),
+                ]),
+            ]);
+            // Se a plataforma não respondeu, tenta-se outra vez daqui a 1 hora
+            if (is_wp_error($resposta) || wp_remote_retrieve_response_code($resposta) >= 500) {
+                error_log('[The Park CRM] Reserva por concluir ' . $order->get_id() . ' não foi: ' . (is_wp_error($resposta) ? $resposta->get_error_message() : wp_remote_retrieve_response_code($resposta)));
+                continue;
+            }
+        }
+        $order->update_meta_data('_thepark_lembrete', $pagou ? 'pagou noutra' : gmdate('c'));
+        $order->save_meta_data();
+    }
+}
+add_action('thepark_crm_carrinhos', 'thepark_crm_carrinhos');
+
+// Corre de hora a hora no Action Scheduler do WooCommerce (Ferramentas > Ações agendadas, grupo thepark-crm)
+add_action('admin_init', function () {
+    if (function_exists('as_has_scheduled_action') && !as_has_scheduled_action('thepark_crm_carrinhos')) {
+        as_schedule_recurring_action(time() + 600, HOUR_IN_SECONDS, 'thepark_crm_carrinhos', [], 'thepark-crm');
+    }
+});
+register_deactivation_hook(__FILE__, function () {
+    if (function_exists('as_unschedule_all_actions')) {
+        as_unschedule_all_actions('thepark_crm_carrinhos');
+    }
+});
 
 // ---------------------------------------------------------------------------
 // Horas livres: a página Reservar pergunta à plataforma em que horas o grupo já não cabe.
