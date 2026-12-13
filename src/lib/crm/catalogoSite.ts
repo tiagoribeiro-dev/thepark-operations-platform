@@ -36,7 +36,7 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'visitas-estudo', nome: 'Visita de Estudo — escolas e ATL', categoria: 'school', precoCentimos: 1600, taxaIva: 23, duracaoMinutos: 90, porPessoa: true },
   { codigo: 'sala-reuniao', nome: 'Sala de Reunião — dia', categoria: 'room', precoCentimos: 6500, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
   { codigo: 'sala-formacao', nome: 'Sala de Formação — dia', categoria: 'room', precoCentimos: 15000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
-  { codigo: 'coworking', nome: 'Coworking — dia', categoria: 'room', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
+  { codigo: 'coworking', nome: 'Coworking — hora', categoria: 'room', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
   { codigo: 'cartao-presente', nome: 'Cartão presente', categoria: 'gift_card', precoCentimos: 2250, taxaIva: 23, duracaoMinutos: 0, porPessoa: false },
   { codigo: 'free-try-out', nome: 'Free try-out', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
 ]
