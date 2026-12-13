@@ -18,12 +18,12 @@ const SITE = { id: '', nome: 'Website' }
 const FORMULARIOS: Record<number, { nome: string; rotulos: Record<string, string> }> = {
   3: {
     nome: 'Contactos do website',
-    rotulos: { nome: 'Nome', email: 'Email', telefone: 'Telefone', assunto: 'Assunto', message: 'Mensagem' },
+    rotulos: { nome: 'Nome', apelido: 'Apelido', email: 'Email', telefone: 'Telefone', assunto: 'Assunto', message: 'Mensagem' },
   },
   4: {
     nome: 'Empresas, eventos e escolas',
     rotulos: {
-      nome: 'Nome', email: 'Email', telefone: 'Telefone', organizacao: 'Empresa ou instituição', categoria: 'Tipo de evento',
+      nome: 'Nome', apelido: 'Apelido', email: 'Email', telefone: 'Telefone', organizacao: 'Empresa ou instituição', categoria: 'Tipo de evento',
       data_pretendida: 'Data pretendida', participantes: 'Nº Participantes', message: 'Mensagem',
     },
   },
@@ -67,12 +67,15 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: 'Formulário desconhecido' }, { status: 400 })
   }
 
-  // O Fluent Forms guarda o nome como names[first_name]
+  // O Fluent Forms guarda o nome como names[first_name] e names[last_name].
+  // Sem apelido (formulário antigo, com "Nome completo"): a primeira palavra é o nome e o resto o apelido.
   const c = b.campos
-  const nomeCompleto = txt(c.names?.first_name ?? c.names ?? c.nome, 160)
-  const [nome, ...resto] = nomeCompleto.split(/\s+/)
+  const escrito = txt(c.names?.first_name ?? c.names ?? c.nome, 160)
+  const apelido = txt(c.names?.last_name, 160)
+  const [primeira, ...resto] = escrito.split(/\s+/)
   const campos: Record<string, string> = {
-    nome: nomeCompleto,
+    nome: apelido ? escrito : primeira,
+    apelido: apelido || resto.join(' '),
     email: txt(c.email, 200),
     telefone: txt(c.telefone, 30),
     assunto: txt(c.assunto, 200),
@@ -94,8 +97,8 @@ export async function POST(req: Request) {
   const { origem, campanha } = origemDoEndereco(pagina)
 
   const v = validarEnquiry({
-    nome: nome || '?',
-    apelido: resto.join(' '),
+    nome: campos.nome || '?',
+    apelido: campos.apelido,
     email: campos.email,
     telefone: campos.telefone,
     tipoCliente: campos.organizacao ? 'B2B' : 'B2C',
