@@ -96,6 +96,7 @@ EnquirySchema.index({ 'bloqueio.token': 1 }, { sparse: true })
 EnquirySchema.index({ cliente: 1 })
 EnquirySchema.index({ porVer: 1 }, { sparse: true })
 EnquirySchema.index({ email: 1 })
+EnquirySchema.index({ 'responsavel.id': 1 }) // vista "minhas" e quem não é gestor
 EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 
 const Enquiry = models.Enquiry || model('Enquiry', EnquirySchema)

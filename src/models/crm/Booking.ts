@@ -156,6 +156,8 @@ BookingSchema.index({ estado: 1, data: 1 })
 BookingSchema.index({ cliente: 1 })
 BookingSchema.index({ enquiry: 1 })
 BookingSchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
+BookingSchema.index({ 'encomenda.id': 1 }, { sparse: true }) // encomendas do site
+BookingSchema.index({ 'pagamentos.data': 1 }) // dashboards: pagamentos do período
 
 const Booking = models.Booking || model('Booking', BookingSchema)
 export default Booking

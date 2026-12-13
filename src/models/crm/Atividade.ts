@@ -23,6 +23,7 @@ const AtividadeSchema = new Schema(
 AtividadeSchema.index({ entidade: 1, entidadeId: 1, createdAt: -1 })
 AtividadeSchema.index({ tipo: 1, concluida: 1, dataLimite: 1 })
 AtividadeSchema.index({ 'responsavel.id': 1, concluida: 1 })
+AtividadeSchema.index({ createdAt: -1 }) // dashboards
 
 const Atividade = models.Atividade || model('Atividade', AtividadeSchema)
 export default Atividade

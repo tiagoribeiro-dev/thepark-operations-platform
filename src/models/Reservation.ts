@@ -80,6 +80,10 @@ ReservationSchema.virtual('totalPax').get(function () {
 ReservationSchema.set('toJSON', { virtuals: true });
 ReservationSchema.set('toObject', { virtuals: true });
 
+// Disponibilidade, dashboards e importação procuram por dia; a ficha do cliente por email
+ReservationSchema.index({ date: 1, startTime: 1 })
+ReservationSchema.index({ 'clients.email': 1 })
+
 // 🔥 ESTA É A PARTE IMPORTANTE:
 // Se o modelo já existir na memória (cache), apagamo-lo para forçar o Mongoose a usar o novo Schema
 if (mongoose.models.Reservation) {
