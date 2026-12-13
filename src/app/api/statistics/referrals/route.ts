@@ -16,7 +16,7 @@ export async function GET() {
         // Trazemos apenas os campos necessários para ser mais leve
         const reservations = await Reservation.find({
             "clients.0": { $exists: true }
-        }).select('customerName clients');
+        }).select('customerName clients.email').lean();
 
         // 2. Processar dados em memória (mais flexível que agregação complexa)
         const referralMap = new Map<string, Set<string>>();

@@ -17,7 +17,7 @@ export async function GET() {
     // Buscar todas as reservas que tenham clientes
     const allReservations = await Reservation.find({
       "clients.0": { $exists: true }
-    }).sort({ createdAt: -1 });
+    }).select('date datetime eventType clients').sort({ createdAt: -1 }).lean();
 
     const clientsMap = new Map<string, any>();
 

@@ -55,7 +55,7 @@ export async function GET(req: Request) {
             ...dateFilter
         };
 
-        const reservations = await Reservation.find(query);
+        const reservations = await Reservation.find(query).select('clients.city').lean();
 
         // Processar e contar
         const statsMap: Record<string, number> = {};
