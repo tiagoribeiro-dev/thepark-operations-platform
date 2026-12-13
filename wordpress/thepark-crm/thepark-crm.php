@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park.
- * Version: 1.7.0
+ * Version: 1.8.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -342,7 +342,8 @@ function thepark_crm_confirmar_lugares($erros)
             continue; // os menus e extras vão com a reserva
         }
         $k = $linha['tp_date'] . ' ' . $linha['tp_time'];
-        $reservas[$k] = [$linha['tp_date'], $linha['tp_time'], (string) ($linha['tp_offer'] ?? ''), ($reservas[$k][3] ?? 0) + (int) $linha['quantity']];
+        // O Pack Família é 1 linha para 4 pessoas (tp_pessoas)
+        $reservas[$k] = [$linha['tp_date'], $linha['tp_time'], (string) ($linha['tp_offer'] ?? ''), ($reservas[$k][3] ?? 0) + (int) ($linha['tp_pessoas'] ?? $linha['quantity'])];
     }
     foreach ($reservas as [$data, $hora, $oferta, $pessoas]) {
         if (in_array($hora, thepark_crm_horas_cheias($data, $pessoas, $oferta, !$aPagar), true)) {
@@ -480,6 +481,45 @@ add_action('woocommerce_email_footer', function ($email = null) {
         echo '<p style="text-align:center">Válido até ' . date('d/m/Y', strtotime($prazo)) . '.</p>';
     }
 }, 5);
+
+// ---------------------------------------------------------------------------
+// Mudar a reserva: o cliente pode mudar o dia, a hora ou juntar pessoas até 48h antes, numa página da plataforma.
+// O link leva o nº da encomenda assinado com a chave (a plataforma faz a mesma conta para o confirmar).
+
+/** Link para mudar as reservas desta encomenda, ou '' se não tiver reservas pagas */
+function thepark_crm_link_alterar($order)
+{
+    $config = thepark_crm_config();
+    if (!$config || !is_object($order) || !$order->is_paid()) {
+        return '';
+    }
+    foreach ($order->get_items() as $item) {
+        if ($item->get_meta('Data pretendida')) {
+            $id = (int) $order->get_id();
+            return $config[0] . '/reserva/' . $id . '-' . substr(hash_hmac('sha256', 'alterar:' . $id, $config[1]), 0, 32);
+        }
+    }
+    return '';
+}
+add_action('woocommerce_email_after_order_table', function ($order, $paraAdmin = false, $texto = false) {
+    $link = $paraAdmin ? '' : thepark_crm_link_alterar($order);
+    if (!$link) {
+        return;
+    }
+    if ($texto) {
+        echo "\nPrecisas de mudar o dia, a hora ou juntar pessoas? Podes fazê-lo até 48 horas antes:\n" . esc_url_raw($link) . "\n";
+        return;
+    }
+    echo '<p style="margin:24px 0 8px">Precisas de mudar o dia, a hora ou juntar pessoas? Podes fazê-lo até 48 horas antes.</p>'
+        . '<p style="margin:0 0 24px"><a href="' . esc_url($link) . '" style="display:inline-block;padding:12px 20px;background:#f9ed32;color:#20203f;font-weight:700;border-radius:10px;text-decoration:none">Mudar a reserva</a></p>';
+}, 20, 3);
+// Na página de obrigado e em "A minha conta"
+add_action('woocommerce_order_details_after_order_table', function ($order) {
+    $link = thepark_crm_link_alterar($order);
+    if ($link) {
+        echo '<p class="thepark-mudar-reserva" style="margin:20px 0">Precisas de mudar o dia, a hora ou juntar pessoas? <a href="' . esc_url($link) . '" style="font-weight:700">Mudar a reserva</a> (até 48 horas antes).</p>';
+    }
+});
 
 function thepark_crm_lista_cartoes($codigo)
 {
