@@ -17,6 +17,7 @@ export default function Empresas() {
   const [erro, setErro] = useState(false)
   const [q, setQ] = useState('')
   const [nova, setNova] = useState(false)
+  const [mostrar, setMostrar] = useState(100) // com milhares de empresas, desenhar todas tornava a pesquisa lenta
 
   useEffect(() => {
     fetch('/api/crm/empresas').then(r => (r.ok ? r.json() : Promise.reject())).then(j => setEmpresas(j.empresas)).catch(() => setErro(true))
@@ -49,7 +50,7 @@ export default function Empresas() {
           <tbody className="divide-y divide-gray-100">
             {visiveis.length === 0 ? (
               <tr><td colSpan={4} className="px-4 py-8 text-center text-gray-400">{erro ? t.crm_error : !empresas ? t.crm_loading : t.crm_no_companies}</td></tr>
-            ) : visiveis.map(e => (
+            ) : visiveis.slice(0, mostrar).map(e => (
               <tr key={e._id} className="hover:bg-gray-50">
                 <td className="px-4 py-2"><Link href={`/crm/empresas/${e._id}`} className="text-park-700 hover:underline font-medium">{e.nome}</Link></td>
                 <td className="px-4 py-2 text-gray-700">{e.nif}</td>
@@ -59,6 +60,11 @@ export default function Empresas() {
             ))}
           </tbody>
         </table>
+        {visiveis.length > mostrar && (
+          <button onClick={() => setMostrar(m => m + 100)} className="w-full py-3 text-sm text-park-700 hover:bg-gray-50 border-t border-gray-100">
+            {t.crm_show_more} ({visiveis.length - mostrar})
+          </button>
+        )}
       </div>
     </div>
   )
