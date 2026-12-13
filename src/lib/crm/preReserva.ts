@@ -79,8 +79,7 @@ const RODAPE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" 
   + `<a href="mailto:${CONTACTOS.email}" style="color:#1c7c7a">${CONTACTOS.email}</a> · <a href="tel:${CONTACTOS.telefone.replace(/\s/g, '')}" style="color:#1c7c7a">${CONTACTOS.telefone}</a></td></tr></table>`
 
 /** Assunto, texto e HTML do email, com o botão que leva ao endereço e os nossos contactos no fim. */
-export function montarPreReserva(modelo: { assunto: string; corpo: string }, lead: any, url: string) {
-  const rotulo = BOTAO_PRE_RESERVA[idiomaDe(lead)]
+export function montarPreReserva(modelo: { assunto: string; corpo: string }, lead: any, url: string, rotulo = BOTAO_PRE_RESERVA[idiomaDe(lead)]) {
   // Sem o botão, o cliente não tinha como confirmar
   const corpo = preencherTemplate(modelo.corpo.search(BOTAO) < 0 ? `${modelo.corpo}\n\n{{botao}}` : modelo.corpo, lead)
   // Em tabela, porque o Outlook não mostra bem botões feitos de outra maneira

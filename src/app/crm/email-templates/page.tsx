@@ -14,6 +14,9 @@ const EXEMPLO = {
   pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { hora: '10:00', minutos: 120, dias: 3, ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' },
 }
 
+// Emails que saem sozinhos: a explicação, o botão e (no carrinho) a lista do que o cliente escolheu
+type Usos = Record<string, { nota: string; botao: string; reserva?: string }>
+
 const TXT = {
   pt: {
     titulo: 'Modelos de email', novo: 'Novo modelo', nome: 'Nome do modelo', idioma: 'Idioma', assunto: 'Assunto',
@@ -21,7 +24,10 @@ const TXT = {
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
     erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
     escolha: 'Escolha um modelo à esquerda ou crie um novo.',
-    pre_reserva: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]',
+    usos: {
+      pre_reserva: { nota: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]' },
+      carrinho: { nota: 'Este email é enviado sozinho 1 hora depois de alguém começar uma reserva no site e não pagar. O {{reserva}} é o que escolheu e o {{botao}} é o botão "Concluir a reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
+    } as Usos,
   },
   en: {
     titulo: 'Email Templates', novo: 'New Template', nome: 'Template name', idioma: 'Language', assunto: 'Subject',
@@ -29,7 +35,10 @@ const TXT = {
     campos: 'Click to insert a merge field:', previa: 'Preview (sample data)', guardado: 'Saved.',
     erro: 'Fill in the name, subject and body.', confirmar: 'Delete this template?', inativo: 'inactive',
     escolha: 'Pick a template on the left or create a new one.',
-    pre_reserva: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]',
+    usos: {
+      pre_reserva: { nota: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]' },
+      carrinho: { nota: 'This email is sent 1 hour after someone starts a booking on the website and does not pay. {{reserva}} is what they chose and {{botao}} is the "Concluir a reserva" button. Our address, email and phone always go at the end.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
+    } as Usos,
   },
 }
 
@@ -40,6 +49,7 @@ export default function EmailTemplates() {
   const [atual, setAtual] = useState<Template | null>(null)
   const [aviso, setAviso] = useState('')
   const corpoRef = useRef<HTMLTextAreaElement>(null)
+  const uso = atual?.uso ? t.usos[atual.uso] : undefined
 
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/email-templates')
@@ -120,7 +130,7 @@ export default function EmailTemplates() {
         ) : (
           <div className="space-y-4">
             {aviso && <p className="text-sm bg-park-50 text-park-800 border border-park-100 rounded-md px-3 py-2">{aviso}</p>}
-            {atual.uso && <p className="text-sm bg-amber-50 text-amber-900 rounded-md px-3 py-2">{t.pre_reserva}</p>}
+            {uso && <p className="text-sm bg-amber-50 text-amber-900 rounded-md px-3 py-2">{uso.nota}</p>}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <label className="block sm:col-span-2">
                 <span className="block text-xs font-medium text-gray-600 mb-1">{t.nome}</span>
@@ -141,7 +151,7 @@ export default function EmailTemplates() {
             <div>
               <p className="text-xs text-gray-600 mb-1">{t.campos}</p>
               <div className="flex flex-wrap gap-1.5">
-                {[...CAMPOS_TEMPLATE, ...(atual.uso ? [{ campo: 'botao', descricao: t.botao }] : [])].map(c => (
+                {[...CAMPOS_TEMPLATE, ...(uso ? [{ campo: 'botao', descricao: uso.botao }] : []), ...(uso?.reserva ? [{ campo: 'reserva', descricao: uso.reserva }] : [])].map(c => (
                   <button key={c.campo} type="button" title={c.descricao} onClick={() => inserir(c.campo)} className="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700 hover:bg-park-100">
                     {`{{${c.campo}}}`}
                   </button>
@@ -163,7 +173,7 @@ export default function EmailTemplates() {
               <p className="px-3 py-1.5 text-xs text-gray-500 border-b border-gray-200 bg-gray-50">{t.previa}</p>
               <div className="p-3 text-sm">
                 <p className="font-semibold text-gray-900">{preencherTemplate(atual.assunto, EXEMPLO)}</p>
-                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, t.botao)}</p>
+                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}')}</p>
               </div>
             </div>
 
