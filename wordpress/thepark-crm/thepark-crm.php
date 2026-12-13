@@ -214,8 +214,13 @@ function thepark_crm_carrinhos()
     foreach ($paradas as $order) {
         $email = $order->get_billing_email();
         $criada = $order->get_date_created();
+        $mexida = $order->get_date_modified();
         // Só as do site (as que a equipa cria no wp-admin ficam de fora), com email, e só uma vez cada
         if (!$email || !$criada || $order->get_meta('_thepark_lembrete') || !in_array($order->get_created_via(), ['checkout', 'store-api'], true)) {
+            continue;
+        }
+        // Parada há mais de 1 hora e há menos de 1 dia (confirma o filtro de cima: uma reserva antiga nunca recebe o lembrete)
+        if (!$mexida || $mexida->getTimestamp() > $agora - HOUR_IN_SECONDS || $mexida->getTimestamp() < $agora - DAY_IN_SECONDS) {
             continue;
         }
         // Se entretanto pagou noutra encomenda, não se lembra nada
