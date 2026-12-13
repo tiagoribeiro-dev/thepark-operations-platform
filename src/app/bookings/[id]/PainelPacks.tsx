@@ -1,27 +1,36 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking } from '../textos'
 import { useCarrinho, EscolherProdutos, postJSON, type Produto } from '../Loja'
 
-// Bar aberto (conta o tempo) e pack de bebidas (conta as bebidas): o que se serve fica na reserva e sai do stock.
+// Bar aberto (conta o tempo, com pausas) e pack de bebidas (conta as bebidas): o que se serve fica na reserva e sai do stock.
 export type Packs = { barAberto?: { pessoas: number; minutos: number }; bebidas?: { maximo: number } }
+type BarEstado = { inicio?: string; minutos?: number; pausa?: string; pausadoMs?: number }
 type Pack = 'bar-aberto' | 'bebidas'
 type Bebida = { _id: string; pack: Pack; nome: string; quantidade: number; data: string; stock: string; utilizador?: { nome?: string } }
 
 const hora = (d: number | string) => new Date(d).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
 const tempo = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, '0') : ''}`)
 const soma = (l: { quantidade: number }[]) => l.reduce((s, x) => s + x.quantidade, 0)
+/** 5400000 -> "1:30:00" */
+const relogio = (ms: number) => {
+  const s = Math.max(0, Math.ceil(ms / 1000))
+  return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+}
+const DURACOES = [30, 60, 90, 120, 150, 180]
 const soBebidas = (p: Produto) => !['bar-aberto', 'bebidas'].includes(p.codigo ?? '')
 const botao = 'w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold disabled:opacity-40'
 
-export default function PainelPacks({ id, packs, inicio, bebidas, aoMudar }: { id: string; packs: Packs; inicio?: string; bebidas: Bebida[]; aoMudar: () => Promise<void> }) {
+export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: { id: string; packs: Packs; barEstado: BarEstado; bebidas: Bebida[]; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const [aRegistar, setARegistar] = useState<Pack | null>(null)
   const [aviso, setAviso] = useState('')
+  const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 120)
+  const [aEnviar, setAEnviar] = useState(false)
   const [agora, setAgora] = useState(() => Date.now())
   useEffect(() => {
-    const i = setInterval(() => setAgora(Date.now()), 30_000)
+    const i = setInterval(() => setAgora(Date.now()), 1000)
     return () => clearInterval(i)
   }, [])
 
@@ -29,12 +38,16 @@ export default function PainelPacks({ id, packs, inicio, bebidas, aoMudar }: { i
   const pack = packs.bebidas
   if (!bar && !pack) return null
 
-  const comecar = async () => {
-    if (!confirm(t.bar_confirmar.replace('{f}', hora(Date.now() + bar!.minutos * 60_000)))) return
+  const enviar = async (corpo: object) => {
     setAviso('')
-    const r = await postJSON(`/api/crm/bookings/${id}/bebidas`, { comecar: true }).catch(() => null)
+    setAEnviar(true)
+    const r = await postJSON(`/api/crm/bookings/${id}/bebidas`, corpo).catch(() => null)
     if (!r?.ok) setAviso(t.erro)
     await aoMudar()
+    setAEnviar(false)
+  }
+  const comecar = () => {
+    if (confirm(t.bar_confirmar.replace('{f}', hora(Date.now() + duracao * 60_000)))) enviar({ comecar: true, minutos: duracao })
   }
   const anular = async (x: Bebida) => {
     if (!confirm(`${t.pk_anular_confirmar.replace('{q}', String(x.quantidade)).replace('{nome}', x.nome)}${x.stock === 'saiu' ? ` ${t.pk_volta_stock}` : ''}`)) return
@@ -46,8 +59,12 @@ export default function PainelPacks({ id, packs, inicio, bebidas, aoMudar }: { i
   }
 
   const doPack = (p: Pack) => bebidas.filter(x => x.pack === p)
-  const ini = inicio ? new Date(inicio).getTime() : 0
-  const fim = bar ? ini + bar.minutos * 60_000 : 0
+  // O tempo em pausa não conta: restante = duração - (tempo desde o início - pausas)
+  const ini = barEstado.inicio ? new Date(barEstado.inicio).getTime() : 0
+  const pausa = barEstado.pausa ? new Date(barEstado.pausa).getTime() : 0
+  const parado = (barEstado.pausadoMs ?? 0) + (pausa ? agora - pausa : 0)
+  const restante = ini ? (barEstado.minutos ?? bar?.minutos ?? 0) * 60_000 - (agora - ini - parado) : 0
+  const fim = agora + restante // se não houver mais pausas
   const servidasPack = soma(doPack('bebidas'))
   const faltam = pack ? pack.maximo - servidasPack : 0
 
@@ -61,12 +78,25 @@ export default function PainelPacks({ id, packs, inicio, bebidas, aoMudar }: { i
               <span className="text-sm text-gray-600">{t.bar_info.replace('{n}', String(bar.pessoas)).replace('{d}', tempo(bar.minutos))}</span>
             </div>
             {!ini ? (
-              <button type="button" onClick={comecar} className={`${botao} py-4 text-lg bg-amber-400 text-gray-900 hover:bg-amber-300`}>{t.bar_comecar}</button>
-            ) : agora < fim ? (
-              <p className="rounded-xl bg-emerald-50 text-emerald-800 px-4 py-3 font-medium">
-                {t.bar_decorre.replace('{i}', hora(ini)).replace('{f}', hora(fim))}{' '}
-                <strong>{t.bar_faltam.replace('{t}', tempo(Math.min(bar.minutos, Math.ceil((fim - agora) / 60_000))))}</strong>
-              </p>
+              <div className="flex items-end gap-2">
+                <label className="block">
+                  <span className="block text-xs font-medium text-gray-600 mb-1">{t.bar_duracao}</span>
+                  <select value={duracao} onChange={e => setDuracao(Number(e.target.value))} className="rounded-2xl border border-gray-300 bg-white px-3 py-4 text-lg">
+                    {(DURACOES.includes(bar.minutos) ? DURACOES : [...DURACOES, bar.minutos].sort((a, b) => a - b)).map(m => <option key={m} value={m}>{tempo(m)}</option>)}
+                  </select>
+                </label>
+                <button type="button" onClick={comecar} disabled={aEnviar} className={`${botao} flex-1 py-4 text-lg bg-amber-400 text-gray-900 hover:bg-amber-300`}>
+                  {aEnviar ? t.p_a_guardar : t.bar_comecar}
+                </button>
+              </div>
+            ) : restante > 0 ? (
+              <div className={`rounded-xl px-4 py-3 ${pausa ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+                <p className="text-4xl font-bold tabular-nums">{relogio(restante)}</p>
+                <p className="text-sm font-medium">{pausa ? t.bar_pausado.replace('{p}', hora(pausa)) : t.bar_decorre.replace('{i}', hora(ini)).replace('{f}', hora(fim))}</p>
+                <button type="button" onClick={() => enviar(pausa ? { retomar: true } : { pausar: true })} disabled={aEnviar} className={`${botao} mt-3 bg-white border-2 border-current hover:bg-gray-50`}>
+                  {aEnviar ? t.p_a_guardar : pausa ? <><PlayIcon className="h-5 w-5" />{t.bar_retomar}</> : <><PauseIcon className="h-5 w-5" />{t.bar_pausar}</>}
+                </button>
+              </div>
             ) : (
               <p className="rounded-xl bg-gray-100 text-gray-700 px-4 py-3 font-medium">{t.bar_acabou.replace('{f}', hora(fim)).replace('{i}', hora(ini))}</p>
             )}

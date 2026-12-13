@@ -98,6 +98,9 @@ const BookingSchema = new Schema(
     pagamentos: { type: [PagamentoSchema], default: [] },
     mensagens: { type: [MensagemSchema], default: [] },
     barAbertoInicio: { type: Date }, // carregou-se em "Começar bar aberto"
+    barAbertoMinutos: { type: Number }, // duração escolhida ao começar (sem isto, a do produto)
+    barAbertoPausa: { type: Date }, // em pausa desde esta hora
+    barAbertoPausadoMs: { type: Number }, // tempo das pausas que já acabaram (não conta para o bar aberto)
     bebidasPacks: { type: [BebidaSchema], default: [] },
 
     // Encomenda do site (WooCommerce) que criou esta Booking

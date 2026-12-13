@@ -37,7 +37,8 @@ type Booking = ValoresBooking & {
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
   responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
-  barAbertoInicio?: string; bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
+  barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
+  bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
 }
 type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
@@ -194,7 +195,7 @@ export default function PaginaBooking() {
       ) : (
         <>
         <PainelMensagens id={id} mensagens={b.mensagens ?? []} aoMudar={carregar} />
-        {!['cancelled', 'no_show'].includes(b.estado) && <PainelPacks id={id} packs={packs} inicio={b.barAbertoInicio} bebidas={b.bebidasPacks ?? []} aoMudar={carregar} />}
+        {!['cancelled', 'no_show'].includes(b.estado) && <PainelPacks id={id} packs={packs} barEstado={{ inicio: b.barAbertoInicio, minutos: b.barAbertoMinutos, pausa: b.barAbertoPausa, pausadoMs: b.barAbertoPausadoMs }} bebidas={b.bebidasPacks ?? []} aoMudar={carregar} />}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-4">
             {b.encomenda?.id ? <PainelEncomenda e={b.encomenda} /> : null}
