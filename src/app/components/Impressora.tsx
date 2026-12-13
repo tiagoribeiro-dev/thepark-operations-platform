@@ -68,6 +68,6 @@ export function useImpressora(ativa: boolean, tentativa = 0) {
 
 /** Em todas as páginas menos nas dos clientes (e na própria /impressora, que já o faz). */
 export default function Impressora() {
-  useImpressora(!/^\/(checkin|pre-reserva|impressora)/.test(usePathname()))
+  useImpressora(!/^\/(checkin|pre-reserva|reserva\/|impressora)/.test(usePathname()))
   return null
 }

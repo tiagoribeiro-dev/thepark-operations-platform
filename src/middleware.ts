@@ -11,12 +11,13 @@ export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl
 
   const isLoginPage = pathname === '/'
-  // Rotas públicas (checkin, e a página onde o cliente aceita a pré-reserva)
+  // Rotas públicas (checkin, a página onde o cliente aceita a pré-reserva e a de mudar a reserva do site)
   // /api/entrar: os nomes para o ecrã de entrada
   // /impressora: a janela que imprime no balcão; não tem sessão, tem a sua própria chave (ver api/impressora)
   // /api/integracoes: chamadas do site WordPress, protegidas por chave secreta (não por sessão)
   const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin') ||
     pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/') ||
+    pathname.startsWith('/reserva/') || pathname.startsWith('/api/reserva/') || // o cliente do site muda a reserva (link assinado)
     pathname === '/api/entrar' || pathname === '/impressora'
 
   // --- REGRAS ---
