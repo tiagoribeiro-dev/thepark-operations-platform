@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
 import { useSession } from 'next-auth/react'
-import { eGestor } from '@/lib/permissoes'
+import { eGestor, normalizarRole } from '@/lib/permissoes'
 import AvisoLeads from './AvisoLeads'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
@@ -29,12 +29,21 @@ function ListaEnquiries() {
   const t = useTextosEnquiry()
   const router = useRouter()
   const params = useSearchParams()
-  const gestor = eGestor(useSession().data?.user?.role)
+  const role = useSession().data?.user?.role
+  const gestor = eGestor(role)
+  const admin = normalizarRole(role) === 'admin'
   const q = params.get('q') ?? ''
   const fase = params.get('fase') ?? ''
   const origem = params.get('origem') ?? ''
   const vista = params.get('vista') ?? 'abertas'
   const pagina = Math.max(1, parseInt(params.get('pagina') ?? '1') || 1)
+  const FILTROS_EXTRA = ['criadaDe', 'criadaAte', 'experienciaDe', 'experienciaAte', 'responsavel'] as const
+  const extra = Object.fromEntries(FILTROS_EXTRA.map(k => [k, params.get(k) ?? ''])) as Record<(typeof FILTROS_EXTRA)[number], string>
+  const chaveExtra = JSON.stringify(extra)
+  const [equipa, setEquipa] = useState<{ id: string; name: string; crm?: boolean }[]>([])
+  useEffect(() => {
+    if (admin) fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa).catch(() => {})
+  }, [admin])
 
   const [dados, setDados] = useState<Resposta | null>(null)
   const [aCarregar, setACarregar] = useState(true)
@@ -54,11 +63,11 @@ function ListaEnquiries() {
 
   useEffect(() => {
     setACarregar(true)
-    fetch(`/api/crm/enquiries?${new URLSearchParams({ q, fase, origem, vista, pagina: String(pagina) })}`)
+    fetch(`/api/crm/enquiries?${new URLSearchParams({ q, fase, origem, vista, pagina: String(pagina), ...JSON.parse(chaveExtra) })}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [q, fase, origem, vista, pagina, versao])
+  }, [q, fase, origem, vista, pagina, versao, chaveExtra])
 
   const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas, apagadas: t.vista_apagadas }
   const vistas = gestor ? [...VISTAS, 'apagadas' as const] : VISTAS
@@ -81,7 +90,7 @@ function ListaEnquiries() {
       </div>
 
       {/* Vistas (como as "list views" do Salesforce) + filtros */}
-      <div className="p-4 flex flex-wrap gap-3 border-b border-gray-200 items-center">
+      <div className="p-4 flex flex-wrap gap-3 items-center">
         <div className="flex rounded-md border border-gray-300 overflow-hidden text-sm">
           {vistas.map(v => (
             <button
@@ -109,6 +118,26 @@ function ListaEnquiries() {
             className="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-park-500"
           />
         </form>
+      </div>
+      <div className="px-4 pb-4 -mt-1 flex flex-wrap gap-x-5 gap-y-2 border-b border-gray-200 items-center text-sm text-gray-700">
+        {([['criada', t.f_criada], ['experiencia', t.f_experiencia]] as const).map(([k, nome]) => (
+          <span key={k} className="flex items-center gap-1.5">
+            {nome}
+            <input type="date" value={extra[`${k}De`]} max={extra[`${k}Ate`] || undefined} onChange={e => irPara({ [`${k}De`]: e.target.value, pagina: '' })} aria-label={`${nome}: de`} className="px-2 py-1 border border-gray-300 rounded-md" />
+            {t.f_ate}
+            <input type="date" value={extra[`${k}Ate`]} min={extra[`${k}De`] || undefined} onChange={e => irPara({ [`${k}Ate`]: e.target.value, pagina: '' })} aria-label={`${nome}: ${t.f_ate}`} className="px-2 py-1 border border-gray-300 rounded-md" />
+          </span>
+        ))}
+        {admin && (
+          <select value={extra.responsavel} onChange={e => irPara({ responsavel: e.target.value, pagina: '' })} aria-label={t.f_resp_todos} className="px-3 py-1.5 border border-gray-300 rounded-md">
+            <option value="">{t.f_resp_todos}</option>
+            <option value="nenhum">{t.f_resp_nenhum}</option>
+            {equipa.filter(e => e.crm !== false).map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
+          </select>
+        )}
+        {Object.values(extra).some(Boolean) && (
+          <button type="button" onClick={() => irPara({ ...Object.fromEntries(FILTROS_EXTRA.map(k => [k, ''])), pagina: '' })} className="text-park-700 font-semibold hover:underline">{t.f_limpar}</button>
+        )}
       </div>
 
       <div className="overflow-x-auto">

@@ -9,6 +9,8 @@ import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { equipaCrm, leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
+import { eAdmin } from '@/lib/permissoesServidor'
+import { inicio } from '@/lib/crm/alterarReserva'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +19,7 @@ const POR_PAGINA = 25
 const DIAS_PARADA = 3
 
 // GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
+//   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -38,6 +41,14 @@ export async function GET(req: Request) {
   const origem = p.get('origem') ?? ''
   if ((ORIGENS_ENQUIRY as readonly string[]).includes(origem)) filtro.origem = origem
   if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
+  const dia = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(p.get(k) ?? '') ? p.get(k)! : '')
+  const [criadaDe, criadaAte, expDe, expAte] = [dia('criadaDe'), dia('criadaAte'), dia('experienciaDe'), dia('experienciaAte')]
+  // Dias de Lisboa: "até" inclui o dia todo
+  const diaSeguinte = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
+  if (criadaDe || criadaAte) filtro.createdAt = { ...(criadaDe ? { $gte: inicio(criadaDe, '00:00') } : {}), ...(criadaAte ? { $lt: inicio(diaSeguinte(criadaAte), '00:00') } : {}) }
+  if (expDe || expAte) filtro.dataPretendida = { $gt: '', ...(expDe ? { $gte: expDe } : {}), ...(expAte ? { $lte: expAte } : {}) }
+  const responsavel = (p.get('responsavel') ?? '').slice(0, 50)
+  if (responsavel && eAdmin(sessao)) filtro['responsavel.id'] = responsavel === 'nenhum' ? { $in: [null, ''] } : responsavel
   if (q) {
     filtro.$and = q.split(/\s+/).map(s => {
       const r = new RegExp(escaparRegex(s), 'i')
