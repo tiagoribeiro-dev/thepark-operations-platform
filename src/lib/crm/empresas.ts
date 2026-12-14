@@ -1,7 +1,7 @@
 // Empresas onde trabalham as pessoas das contas (só servidor).
 import mongoose from 'mongoose'
 import Cliente from '@/models/crm/Cliente'
-import Empresa from '@/models/crm/Empresa'
+import Empresa, { limparNif } from '@/models/crm/Empresa'
 import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
 import { escaparRegex, type DadosCliente, type DadosEmpresa } from './clientes'
 import { tituloEnquiry } from './enquiries'
@@ -18,11 +18,14 @@ export async function copiarParaPessoas(e: any, nomeAntigo = e.nome) {
   if (nomeAntigo !== e.nome) await Enquiry.updateMany({ cliente: { $in: await Cliente.distinct('_id', { empresaId: e._id }) }, empresa: nomeAntigo }, { $set: { empresa: e.nome } })
 }
 
-/** A empresa com este nome (maiúsculas não contam): encontra-a ou cria-a. O que vier preenchido completa o que ela já tem.
+/** Encontra a empresa ou cria-a. O NIF é a chave: com NIF encontra-se por ele (e fica com o nome que já tinha),
+ *  ou pelo nome se essa ainda não tem NIF; sem NIF, só pelo nome (maiúsculas não contam). O que vier preenchido completa o que ela já tem.
  *  Devolve o que se grava na conta da pessoa. */
 export async function ligarEmpresa(dados: Partial<DadosEmpresa> & { nome: string }, autor: Autor) {
-  const { nome, ...resto } = Object.fromEntries(Object.entries(dados).filter(([, v]) => v)) as DadosEmpresa
-  const existe = await Empresa.findOneAndUpdate({ nome: mesmoNome(nome) }, { $set: resto }, { new: true, runValidators: true })
+  const { nome, ...resto } = Object.fromEntries(Object.entries({ ...dados, nif: limparNif(dados.nif) }).filter(([, v]) => v)) as DadosEmpresa
+  const opcoes = { new: true, runValidators: true }
+  const existe = (resto.nif ? await Empresa.findOneAndUpdate({ nif: resto.nif }, { $set: resto }, opcoes) : null)
+    ?? (await Empresa.findOneAndUpdate({ nome: mesmoNome(nome), ...(resto.nif ? { nif: { $in: ['', null] } } : {}) }, { $set: resto }, opcoes))
   if (existe) await copiarParaPessoas(existe)
   const e = existe ?? (await Empresa.create({ nome, ...resto, criadoPor: autor }))
   return { empresaId: e._id, empresa: copia(e) }

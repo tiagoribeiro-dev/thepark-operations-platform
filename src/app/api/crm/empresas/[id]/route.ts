@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
 import Cliente from '@/models/crm/Cliente'
-import Empresa from '@/models/crm/Empresa'
+import Empresa, { limparNif } from '@/models/crm/Empresa'
 import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
@@ -48,6 +48,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     if (await Empresa.exists({ nome: mesmoNome(dados.nome), _id: { $ne: params.id } })) return NextResponse.json({ error: 'empresa_existe' }, { status: 409 })
+    if (limparNif(dados.nif) && (await Empresa.exists({ nif: limparNif(dados.nif), _id: { $ne: params.id } }))) return NextResponse.json({ error: 'nif_existe' }, { status: 409 })
     const antes: any = await Empresa.findByIdAndUpdate(params.id, { $set: dados }, { runValidators: true }).lean()
     if (!antes) return naoExiste()
     await copiarParaPessoas({ _id: antes._id, ...dados }, antes.nome)

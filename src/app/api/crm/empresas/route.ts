@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import Cliente from '@/models/crm/Cliente'
-import Empresa from '@/models/crm/Empresa'
+import Empresa, { limparNif } from '@/models/crm/Empresa'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestorCrm } from '@/lib/permissoesServidor'
 import { lerEmpresa } from '@/lib/crm/clientes'
@@ -36,6 +36,7 @@ export async function POST(req: Request) {
   try {
     await ligarBD()
     if (await Empresa.exists({ nome: mesmoNome(dados.nome) })) return NextResponse.json({ error: 'empresa_existe' }, { status: 409 })
+    if (limparNif(dados.nif) && (await Empresa.exists({ nif: limparNif(dados.nif) }))) return NextResponse.json({ error: 'nif_existe' }, { status: 409 })
     const { empresaId } = await ligarEmpresa(dados, quem(sessao))
     return NextResponse.json({ _id: String(empresaId) }, { status: 201 })
   } catch (e) {

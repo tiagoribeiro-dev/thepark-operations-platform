@@ -38,7 +38,7 @@ export function NomeEmpresa({ valor, aoMudar }: { valor: string; aoMudar: (nome:
 }
 
 /** NIF, morada e email da empresa. */
-export default function CamposEmpresa({ v, aoMudar }: { v: DadosEmpresa; aoMudar: (e: DadosEmpresa) => void }) {
+export default function CamposEmpresa({ v, aoMudar, semNif }: { v: DadosEmpresa; aoMudar: (e: DadosEmpresa) => void; semNif?: boolean }) {
   const { language } = useLanguage()
   const t = translations[language]
   const caixa = (k: keyof DadosEmpresa, label: string, maxLength: number) => (
@@ -48,7 +48,7 @@ export default function CamposEmpresa({ v, aoMudar }: { v: DadosEmpresa; aoMudar
   )
   return (
     <>
-      {caixa('nif', t.crm_company_vat, 30)}
+      {!semNif && caixa('nif', t.crm_company_vat, 30)}
       {caixa('email', t.crm_company_email, 200)}
       {caixa('morada', t.crm_company_address, 300)}
       {caixa('codigoPostal', t.crm_postcode, 20)}
