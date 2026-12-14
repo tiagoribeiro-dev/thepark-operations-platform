@@ -1,22 +1,22 @@
 // Roles e "quadrados" (botões do portal) que cada pessoa pode ver e usar.
 // Partilhado entre o browser, as APIs e o middleware: não importar aqui nada só de servidor.
 
-export type Role = 'admin' | 'manager' | 'host'
-export const ROLES: Role[] = ['host', 'manager', 'admin']
+export type Role = 'admin' | 'manager' | 'marketing' | 'host'
+export const ROLES: Role[] = ['host', 'marketing', 'manager', 'admin']
 
 /** Converte a role guardada na base de dados. 'employee' (o nome antigo) passa a 'host'. */
 export function normalizarRole(role: unknown): Role {
-  if (role === 'admin' || role === 'manager' || role === 'host') return role
+  if (ROLES.includes(role as Role)) return role as Role
   return 'host' // 'employee' antigo ou sem role
 }
 
-/** Admins e managers não fazem turnos: não aparecem no horário, nas trocas nem nas horas. */
+/** Admins, managers e marketing não fazem turnos: não aparecem no horário, nas trocas nem nas horas. */
 export function foraDoHorario(role: unknown) {
   return normalizarRole(role) !== 'host'
 }
 
-/** Admins e managers veem e distribuem todas as leads; os funcionários só veem as suas. */
-export const eGestor = (role: unknown) => normalizarRole(role) !== 'host'
+/** Admins e managers veem e distribuem todas as leads; os outros (Host, Marketing) só veem as suas. */
+export const eGestor = (role: unknown) => ['admin', 'manager'].includes(normalizarRole(role))
 
 /** No CRM os funcionários só têm o Início e as Leads: as outras páginas são para admins e managers. */
 export const crmSoGestores = (pathname: string) => /^\/crm\/(?!leads(\/|$))/.test(pathname)
@@ -87,6 +87,7 @@ export function normalizarPermissoes(lista: unknown): Quadrado[] {
 export function podeVer(role: unknown, permissoes: unknown, quadrado: Quadrado): boolean {
   if (normalizarRole(role) === 'admin') return true
   if (QUADRADOS_BASE.includes(quadrado)) return true
+  if (quadrado === 'marketing' && normalizarRole(role) === 'marketing') return true // a página de Marketing vem com a role
   return normalizarPermissoes(permissoes).includes(quadrado)
 }
 

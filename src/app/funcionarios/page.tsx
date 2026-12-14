@@ -51,9 +51,9 @@ export default function FuncionariosPage(): JSX.Element {
     setEmployees(l => l.map(e => (e.id === emp.id ? { ...e, temPin: false } : e)))
   }
 
-  const nomeRole = (r: Role) => (r === 'admin' ? t.role_admin : r === 'manager' ? t.role_manager : t.role_host)
+  const nomeRole = (r: Role) => ({ admin: t.role_admin, manager: t.role_manager, marketing: t.role_marketing, host: t.role_host })[r]
   const corRole = (r: Role) =>
-    r === 'admin' ? 'bg-park-600 text-white' : r === 'manager' ? 'bg-park-100 text-park-800' : 'bg-gray-100 text-gray-700'
+    ({ admin: 'bg-park-600 text-white', manager: 'bg-park-100 text-park-800', marketing: 'bg-amber-100 text-amber-800', host: 'bg-gray-100 text-gray-700' })[r]
   const nomeQuadrado: Record<Quadrado, string> = {
     reservas: t.manage_reservations,
     checkin: t.checkin_daily,
