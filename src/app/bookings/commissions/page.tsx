@@ -13,7 +13,7 @@ import Equipa, { PlanoComissoes } from './Equipa'
 
 type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number }
 type Mes = { mes: string; base: number; valor: number }
-type Minha = Mes & { itens: Venda[]; ano: Mes[]; percentagens: Record<string, number> } // as percentagens que valem nesse mês
+type Minha = Mes & { itens: Venda[]; ano: Mes[]; escalao: number; percentagens: Record<string, number> } // a linha do plano e as percentagens desse mês
 
 const ICONES: Record<string, typeof ArrowPathIcon> = { experiencias: ICONE.experience, festas: ICONE.kids_party, teambuilding: ICONE.teambuilding, play_again: ArrowPathIcon, bar: ShoppingCartIcon, fora: NoSymbolIcon }
 const perc = (n: number) => `${String(n).replace('.', ',')}%`
@@ -90,7 +90,7 @@ export default function Comissoes() {
             </table>
           </section>
         </div>
-        {!admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes /></section>}
+        {!admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes linha={minha.escalao} /></section>}
       </>}
     </div>
   )

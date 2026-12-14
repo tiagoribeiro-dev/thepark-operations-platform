@@ -8,37 +8,36 @@ import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { getEmployeeById, getEmployees } from '@/lib/employeeService'
 import { quem } from '@/lib/crm/historico'
 import { diaLisboa } from '@/lib/crm/estatisticas'
-import { CATEGORIAS_COMISSAO, anoDeComissoes, outroMes, vendasPagas, type Percentagens } from '@/lib/crm/comissoes'
+import { CATEGORIAS_COMISSAO, anoDeComissoes, outroMes, vendasDoParkPorMes, vendasPagas, type Percentagens } from '@/lib/crm/comissoes'
 
 export const dynamic = 'force-dynamic'
 
 const MES = /^20\d{2}-(0[1-9]|1[0-2])$/
 const falha = (error: string, status: number) => NextResponse.json({ error }, { status })
 
-/** Vendas pagas desde o início do ano e as percentagens de cada pessoa, mês a mês. Sem pessoa = da equipa toda. */
+/** Vendas pagas desde o início do ano (todas: o total do The Park decide a linha do plano) e as percentagens de cada pessoa, mês a mês. Sem pessoa = da equipa toda. */
 async function dadosDoAno(mes: string, pessoa?: string) {
   const ano = mes.slice(0, 4)
   const [bookings, produtos, comissoes]: any[] = await Promise.all([
     // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
-    Booking.find({
-      'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) },
-      ...(pessoa ? { $or: [{ 'responsavel.id': pessoa }, { 'linhas.utilizador.id': pessoa }] } : {}),
-    }).select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
+    Booking.find({ 'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) } }).select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
     Produto.find().select('categoria codigo semComissao').lean(),
     Comissao.find({ mes: { $gte: outroMes(`${ano}-01`, -1), $lte: `${ano}-12` }, ...(pessoa ? { pessoa } : {}) }).lean(),
   ])
   const porId = new Map(produtos.map((x: any) => [String(x._id), x]))
   const vendas = vendasPagas(bookings, produto => porId.get(String(produto)) as any)
-  return (id: string) => {
+  const doPark = vendasDoParkPorMes(bookings)
+  const de = (id: string) => {
     const proprias: Record<string, Percentagens> = Object.fromEntries(comissoes.filter((c: any) => c.pessoa === id).map((c: any) => [c.mes, c.percentagens ?? {}]))
     const minhas = vendas.filter(v => v.pessoa === id)
-    return { proprias, vendas: minhas, ano: anoDeComissoes(ano, minhas, proprias) }
+    return { proprias, vendas: minhas, ano: anoDeComissoes(ano, minhas, proprias, doPark) }
   }
+  return { doPark, de }
 }
 
 // GET ?mes=AAAA-MM -> a comissão de quem pergunta (nunca a dos outros), as vendas do mês e o ano mês a mês; sem mes é o atual.
-// percentagens = as que valem nesse mês; proprias = as que o admin mudou só para essa pessoa (o carrinho precisa delas).
-// GET ?mes=AAAA-MM&equipa=1 -> o mês e o ano de toda a gente (só admin)
+// percentagens = as que valem nesse mês. O total do The Park não vai (só o admin o vê), só a linha do plano (escalao).
+// GET ?mes=AAAA-MM&equipa=1 -> { total do The Park no mês, pessoas: o mês e o ano de toda a gente } (só admin)
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -50,8 +49,8 @@ export async function GET(req: Request) {
   try {
     await ligarBD()
     if (equipa) {
-      const [pessoas, de] = await Promise.all([getEmployees(), dadosDoAno(mes)])
-      return NextResponse.json(pessoas.map(({ id, name }) => {
+      const [pessoas, { doPark, de }] = await Promise.all([getEmployees(), dadosDoAno(mes)])
+      return NextResponse.json({ total: doPark[mes] ?? 0, pessoas: pessoas.map(({ id, name }) => {
         const d = de(id)
         const esteMes = d.ano.find(m => m.mes === mes)!
         return {
@@ -59,11 +58,11 @@ export async function GET(req: Request) {
           base: esteMes.base, bases: esteMes.bases,
           outrosMeses: d.ano.reduce((s, m) => s + (m.mes === mes ? 0 : m.valor), 0), // o que ganhou nos outros meses do ano
         }
-      }))
+      }) })
     }
     const eu = quem(sessao).id
-    const d = (await dadosDoAno(mes, eu))(eu)
-    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), proprias: d.proprias[mes] ?? {}, itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
+    const d = (await dadosDoAno(mes, eu)).de(eu)
+    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
   } catch (e) {
     console.error('Erro na comissão:', e)
     return falha('Erro', 500)

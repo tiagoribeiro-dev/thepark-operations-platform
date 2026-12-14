@@ -2,7 +2,7 @@
 import assert from 'node:assert'
 import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 // Ranking para os horários: 3 h a mais para o 1º, 0 para o último; sem vendas não entra
@@ -44,8 +44,9 @@ assert.deepStrictEqual([ganho({ festas: 50000, bar: 100000 }, ec), ganho({ festa
 assert.deepStrictEqual([categoriaDaLinha({ codigo: 'play-again', categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'drinks' }, 'teambuilding'), categoriaDaLinha({ categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'school' }, 'school'), categoriaDaLinha(undefined, 'sale'), categoriaDaLinha({ categoria: 'food', semComissao: true }, 'kids_party')], ['play_again', 'bar', 'festas', 'experiencias', 'bar', 'fora'])
 // O plano: sobe aos 12 500 € e aos 25 000 €; o que o admin muda a uma pessoa ganha ao plano, mesmo 0
 assert.deepStrictEqual([percentagensDoMes(1_249_999).bar, percentagensDoMes(1_250_000).bar, percentagensDoMes(2_500_000).play_again, percentagensDoMes(0, { bar: 0 }).bar], [5, 10, 35, 0])
-// O que não dá comissão conta para o escalão: 13 000 € de menus e 100 € de bar -> 10% dos 100 €
-assert.deepStrictEqual(anoDeComissoes('2026', [{ mes: '2026-12', tipo: 'fora', base: 1_300_000 }, { mes: '2026-12', tipo: 'bar', base: 10000 }], {})[11].valor, 1000)
+// A linha do plano vem do que o The Park vendeu: 13 000 € -> 10% dos 100 € de bar
+const comPark = anoDeComissoes('2026', [{ mes: '2026-12', tipo: 'fora', base: 5000 }, { mes: '2026-12', tipo: 'bar', base: 10000 }], {}, { '2026-12': 1_300_000 })[11]
+assert.deepStrictEqual([comPark.base, comPark.escalao, comPark.valor], [15000, 1, 1000])
 
 // Comissões: cada produto é de quem o vendeu, sem IVA, e só a parte paga no mês
 const reserva = {
@@ -59,10 +60,12 @@ assert.deepStrictEqual(vendas('a', '2026-12'), [['festas', 10000]])
 assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
 assert.deepStrictEqual(vendas('b', '2026-11'), [])
 // As percentagens só valem no mês em que foram postas
-const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': { festas: 5 } })
+const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': { festas: 5 } }, {})
 assert.deepStrictEqual([ano2026.length, ano2026[11].base, ano2026[11].percentagens.festas, ano2026[11].percentagens.bar, ano2026[11].valor], [12, 10000, 5, 5, 500])
 // Num mês sem percentagens próprias vale o plano (5% até 12 500 €)
-assert.equal(anoDeComissoes('2027', pagas.filter(x => x.pessoa === 'a'), { '2026-12': ec })[0].valor, 500)
+assert.equal(anoDeComissoes('2027', pagas.filter(x => x.pessoa === 'a'), { '2026-12': ec }, {})[0].valor, 500)
+// O total do The Park conta todas as linhas pagas, de quem for: 200 € de festa + 20 € de bar, metade em cada mês
+assert.deepStrictEqual(vendasDoParkPorMes([reserva]), { '2026-12': 11000, '2027-01': 11000 })
 assert.deepStrictEqual([outroMes('2026-12', 1), outroMes('2027-01', -1)], ['2027-01', '2026-12'])
 
 // Pagar com vários métodos: o que não se escreve é o resto

@@ -13,16 +13,16 @@ export type ProdutoComissao = { categoria?: string; codigo?: string; semComissao
 export type TipoVenda = CategoriaComissao | 'fora'
 export type Bases = Partial<Record<TipoVenda, number>>
 
-/** O plano da casa, sobre o valor sem IVA: as percentagens sobem com tudo o que a pessoa vendeu no mês. */
+/** O plano da casa, sobre o valor sem IVA: as percentagens de toda a gente sobem com o que o The Park vendeu no mês (tudo). */
 export const PLANO_COMISSOES: { ate: number; percentagens: Required<Percentagens> }[] = [
   { ate: 1_250_000, percentagens: { experiencias: 5, festas: 5, teambuilding: 5, play_again: 25, bar: 5 } },
   { ate: 2_500_000, percentagens: { experiencias: 10, festas: 10, teambuilding: 10, play_again: 30, bar: 10 } },
   { ate: Infinity, percentagens: { experiencias: 15, festas: 15, teambuilding: 15, play_again: 35, bar: 15 } },
 ]
 
-/** As percentagens de uma pessoa num mês: as do escalão a que chegou, menos as que o admin mudou só para ela. */
-export const percentagensDoMes = (vendido: number, proprias: Percentagens = {}): Required<Percentagens> => ({
-  ...PLANO_COMISSOES.find(e => vendido < e.ate)!.percentagens,
+/** As percentagens de uma pessoa num mês: as do escalão a que o The Park chegou, menos as que o admin mudou só para ela. */
+export const percentagensDoMes = (vendidoPark: number, proprias: Percentagens = {}): Required<Percentagens> => ({
+  ...PLANO_COMISSOES.find(e => vendidoPark < e.ate)!.percentagens,
   ...proprias,
 })
 
@@ -87,15 +87,31 @@ export function rankingDeVendas(vendido: Record<string, number>, horas = 3) {
     .sort((a, b) => a.lugar - b.lugar)
 }
 
-/** O ano de uma pessoa, mês a mês: o que vendeu (no total e em cada tipo), as percentagens desse mês e o que ganhou.
- *  proprias = as percentagens que o admin mudou só para essa pessoa, por mês. */
-export function anoDeComissoes(ano: string, vendas: { mes: string; tipo: string; base: number }[], proprias: Record<string, Percentagens>) {
+/** O que o The Park vendeu (tudo, de toda a gente, sem IVA) e os clientes pagaram, mês a mês: decide a linha do plano. */
+export function vendasDoParkPorMes(bookings: any[]) {
+  const total: Record<string, number> = {}
+  for (const b of bookings) {
+    const t = totais(b)
+    if (t.bruto <= 0) continue
+    const liquido = totais({ linhas: b.linhas }).liquido
+    for (const p of b.pagamentos) {
+      const mes = diaLisboa(p.data).slice(0, 7)
+      total[mes] = (total[mes] ?? 0) + (liquido * p.valorCentimos) / (t.bruto + t.descontoGeral)
+    }
+  }
+  return Object.fromEntries(Object.entries(total).map(([mes, v]) => [mes, Math.round(v)]))
+}
+
+/** O ano de uma pessoa, mês a mês: o que vendeu (no total e em cada tipo), a linha do plano, as percentagens desse mês e o que ganhou.
+ *  proprias = as percentagens que o admin mudou só para essa pessoa, por mês; doPark = vendasDoParkPorMes. */
+export function anoDeComissoes(ano: string, vendas: { mes: string; tipo: string; base: number }[], proprias: Record<string, Percentagens>, doPark: Record<string, number>) {
   return Array.from({ length: 12 }, (_, i) => {
     const mes = outroMes(`${ano}-01`, i)
     const bases: Bases = {}
     for (const v of vendas) if (v.mes === mes) bases[v.tipo as TipoVenda] = (bases[v.tipo as TipoVenda] ?? 0) + v.base
     const base = Object.values(bases).reduce((s, x) => s + x, 0)
-    const percentagens = percentagensDoMes(base, proprias[mes])
-    return { mes, base, bases, percentagens, valor: ganho(bases, percentagens) }
+    const escalao = PLANO_COMISSOES.findIndex(e => (doPark[mes] ?? 0) < e.ate)
+    const percentagens = percentagensDoMes(doPark[mes] ?? 0, proprias[mes])
+    return { mes, base, bases, escalao, percentagens, valor: ganho(bases, percentagens) }
   })
 }
