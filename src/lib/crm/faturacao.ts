@@ -219,10 +219,11 @@ type Dados = {
   nome: string
   modo: 'normal' | 'tests'
   formato: string // do talão
+  atendente?: string // quem faturou no Office (o "Operador" é o dono da chave do Cloudware)
 }
 
 /** Corpo da fatura-recibo, ou o motivo (em português) por que não se pode emitir. */
-export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa, nif, nome, modo: m, formato }: Dados): { corpo: object } | { erro: string } {
+export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa, nif, nome, modo: m, formato, atendente }: Dados): { corpo: object } | { erro: string } {
   const t = totais(b)
   if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
@@ -258,7 +259,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   }
 
   // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
-  const notas = [b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+  const notas = [atendente && `Atendido por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
 
   return {
     corpo: {

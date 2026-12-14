@@ -63,7 +63,7 @@ export async function faturarReserva(id: string, p: Pedido): Promise<{ doc: Doc;
     let doc = await procurarFatura(resto.numero)
     const formato = await formatoTalao()
     if (!doc) {
-      const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif: p.nif, nome: p.nome, modo: m, formato })
+      const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif: p.nif, nome: p.nome, modo: m, formato, atendente: p.utilizador.id ? p.utilizador.nome : '' })
       if ('erro' in r) {
         await soltar()
         return { erro: r.erro, status: 400 }
