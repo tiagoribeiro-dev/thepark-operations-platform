@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park.
- * Version: 1.8.0
+ * Version: 1.9.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -160,6 +160,8 @@ function thepark_crm_enviar_encomenda($orderId)
                 'email' => $order->get_billing_email(),
                 'telefone' => $order->get_billing_phone(),
                 'empresa' => $order->get_billing_company(),
+                // A caixa "receber novidades e promoções" do checkout (functions.php): '1', '0' ou '' nas encomendas antigas
+                'novidades' => (string) $order->get_meta('_wc_other/thepark/novidades'),
                 'fatura' => !$fatura('with-nif') ? null : [
                     'nif' => $fatura('nif'),
                     'pais' => $fatura('country'),

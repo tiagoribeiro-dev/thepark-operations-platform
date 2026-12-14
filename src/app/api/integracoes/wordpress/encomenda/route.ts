@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { waitUntil } from '@vercel/functions'
 import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
+import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { sincronizarReserva } from '@/lib/crm/bookings'
 import { ligarCliente } from '@/lib/crm/enquiries'
@@ -124,6 +125,8 @@ export async function POST(req: Request) {
       'website',
       SITE,
     )
+    // A caixa "receber novidades e promoções" do checkout: '1' marcada, '0' tirada, vazio = encomenda antiga (não mexe)
+    if (cliente && ['0', '1'].includes(String(c.novidades ?? ''))) await Cliente.updateOne({ _id: cliente }, { $set: { aceitaMarketing: String(c.novidades) === '1' } })
     const encomenda = {
       id,
       numero: txt(e.numero, 30) || String(id),
