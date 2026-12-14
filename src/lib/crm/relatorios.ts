@@ -53,7 +53,7 @@ Relatório
   - "texto": parágrafos curtos que explicam o que os números querem dizer, sem os repetir todos.
 - Acaba com um bloco de texto sobre o que fazer a seguir só se os dados apontarem para ações concretas.
 - Frases simples, sem Markdown. Números à portuguesa (1.234,50 €; 12,5%).
-- Troca os códigos por nomes: experience = experiência, kids_party = festa de aniversário, teambuilding = team building, school = escola/ATL, room_rental = aluguer de sala, sale = venda ao balcão, walk_in = ao balcão, enquiry = lead, cash = dinheiro, card = cartão, transfer = transferência, stripe = online, B2B = empresas, B2C = particulares. As fases das leads ficam em inglês em qualquer língua: New, Contacted, Offer sent, Slot blocked, Booked, Invoiced, Lost.
+- Troca os códigos por nomes: experience = experiência, kids_party = festa de aniversário, teambuilding = team building, school = escola/ATL, room_rental = aluguer de sala, sale = venda ao balcão, walk_in = ao balcão, whatsapp = WhatsApp, enquiry = lead, cash = dinheiro, card = cartão, transfer = transferência, stripe = online, B2B = empresas, B2C = particulares. As fases das leads ficam em inglês em qualquer língua: New, Contacted, Offer sent, Slot blocked, Booked, Invoiced, Lost.
 
 Só fazes relatórios com estes dados. Se o pedido for outra coisa, diz isso no resumo e deixa "blocos" vazio.`
 

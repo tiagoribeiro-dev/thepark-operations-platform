@@ -190,7 +190,7 @@ const pt = {
     experience: 'Experiência', kids_party: 'Festa de aniversário',
     teambuilding: 'Team Building', school: 'Escola / ATL', room_rental: 'Aluguer de sala', other: 'Outro', sale: 'Venda',
   } as Record<string, string>,
-  origens: { website: 'Website', phone: 'Telefone', email: 'Email', walk_in: 'Ao balcão', enquiry: 'Lead', other: 'Outro' } as Record<string, string>,
+  origens: { website: 'Website', phone: 'Telefone', whatsapp: 'WhatsApp', email: 'Email', walk_in: 'Ao balcão', enquiry: 'Lead', other: 'Outro' } as Record<string, string>,
   metodos: { cash: 'Dinheiro', card: 'Cartão', mbway: 'MB WAY', transfer: 'Transferência', stripe: 'Online (Stripe)', voucher: 'Voucher / Gift card', other: 'Outro' } as Record<string, string>,
   // Products
   p_no_cloudware: 'Criar também no Cloudware', p_cat_cloudware: 'Categoria no Cloudware', p_tem_stock: 'Tem stock', p_stock_inicial: 'Stock inicial',
@@ -435,7 +435,7 @@ const en: typeof pt = {
   pagina: 'Page {p} of {n}', tirar: 'Remove', hist_criou: '{u} created the booking', hist_alterou: '{u} changed',
   hist_apagou: '{u} deleted the booking', sem_historico: 'No changes.', sim: 'Yes', nao: 'No',
   tipos: { experience: 'Experience', kids_party: 'Birthday party', teambuilding: 'Team Building', school: 'School', room_rental: 'Room rental', other: 'Other', sale: 'Sale' },
-  origens: { website: 'Website', phone: 'Phone', email: 'Email', walk_in: 'Walk-in', enquiry: 'Lead', other: 'Other' },
+  origens: { website: 'Website', phone: 'Phone', whatsapp: 'WhatsApp', email: 'Email', walk_in: 'Walk-in', enquiry: 'Lead', other: 'Other' },
   metodos: { cash: 'Cash', card: 'Card', mbway: 'MB WAY', transfer: 'Bank transfer', stripe: 'Online (Stripe)', voucher: 'Voucher / Gift card', other: 'Other' },
   p_no_cloudware: 'Also create in Cloudware', p_cat_cloudware: 'Cloudware category', p_tem_stock: 'Has stock', p_stock_inicial: 'Initial stock',
   p_criado: '"{n}" created.', p_criado_pos: '"{n}" created here and in Cloudware.', p_stock_falhou: 'But the stock was not saved: set it in Cloudware.',

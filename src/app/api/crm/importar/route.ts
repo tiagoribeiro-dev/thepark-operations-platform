@@ -90,6 +90,7 @@ function origem(v: unknown, lead: boolean) {
   if (lead && t.includes('linkedin')) return 'linkedin'
   if (lead && t.includes('cold')) return 'cold_lead'
   if (t.includes('web') || t.includes('online') || t.includes('site')) return 'website'
+  if (!lead && t.includes('whats')) return 'whatsapp'
   if (t.includes('phone') || t.includes('telef')) return 'phone'
   if (t.includes('mail')) return 'email'
   if (t.includes('walk') || t.includes('balcao') || t.includes('loja')) return 'walk_in'
