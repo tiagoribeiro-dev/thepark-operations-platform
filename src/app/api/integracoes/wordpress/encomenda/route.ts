@@ -6,6 +6,7 @@ import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { sincronizarReserva } from '@/lib/crm/bookings'
 import { ligarCliente } from '@/lib/crm/enquiries'
+import { mudancasConsentimento } from '@/lib/crm/clientes'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico } from '@/lib/crm/historico'
 import { chaveCerta } from '@/lib/crm/segredo'
@@ -127,7 +128,13 @@ export async function POST(req: Request) {
     )
     // A caixa "receber novidades e promoções" do checkout (vem desmarcada): só quem a marca passa a aceitar.
     // Não a marcar não tira um "sim" dado antes; para deixar de receber há o link em cada email.
-    if (cliente && String(c.novidades ?? '') === '1') await Cliente.updateOne({ _id: cliente }, { $set: { aceitaMarketing: true } })
+    // Marcar é sempre uma prova nova (com o texto que a pessoa viu), mesmo que já aceitasse; e anula um "não contactar" antigo
+    if (cliente && String(c.novidades ?? '') === '1') {
+      const antes: any = await Cliente.findById(cliente).select('naoContactar').lean()
+      const depois = { aceitaMarketing: true, naoContactar: false }
+      const provas = mudancasConsentimento({ naoContactar: antes?.naoContactar }, depois, 'site', SITE, txt(c.novidades_texto, 1000))
+      await Cliente.updateOne({ _id: cliente }, { $set: depois, $push: { consentimentos: { $each: provas } } })
+    }
     const encomenda = {
       id,
       numero: txt(e.numero, 30) || String(id),

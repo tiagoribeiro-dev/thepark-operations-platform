@@ -7,7 +7,7 @@ import Historico from '@/models/crm/Historico'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestorCrm, eAdmin } from '@/lib/permissoesServidor'
-import { validarCliente } from '@/lib/crm/clientes'
+import { validarCliente, mudancasConsentimento } from '@/lib/crm/clientes'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
@@ -82,7 +82,12 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const unset: Record<string, 1> = {}
     if (!dados.email) { delete novo.email; unset.email = 1 }
     if (!dados.empresa) { delete novo.empresa; delete novo.empresaId; unset.empresa = unset.empresaId = 1 }
-    await Cliente.updateOne({ _id: params.id }, { $set: novo, ...(Object.keys(unset).length ? { $unset: unset } : {}) }, { runValidators: true })
+    const provas = mudancasConsentimento(antes, dados, 'manual', autor)
+    await Cliente.updateOne({ _id: params.id }, {
+      $set: novo,
+      ...(Object.keys(unset).length ? { $unset: unset } : {}),
+      ...(provas.length ? { $push: { consentimentos: { $each: provas } } } : {}),
+    }, { runValidators: true })
 
     const campos = Object.keys(dados).concat('email', 'empresa')
     const pick = (o: any) => Object.fromEntries(campos.map(k => [k, o?.[k]]))

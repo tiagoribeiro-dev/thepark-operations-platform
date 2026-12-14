@@ -21,6 +21,9 @@ export type DadosCliente = {
   funcao: string
   idioma: string
   aceitaMarketing: boolean
+  aceitaSms: boolean
+  aceitaWhatsapp: boolean
+  naoContactar: boolean
   notas: string
   empresa?: DadosEmpresa
 }
@@ -51,7 +54,11 @@ export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined 
     cidade: txt(b.cidade, 80),
     funcao: txt(b.funcao, 100),
     idioma: IDIOMAS.includes(b.idioma) ? b.idioma : 'pt',
-    aceitaMarketing: b.aceitaMarketing === true,
+    // Quem pediu para não receber fica sem nenhum canal
+    aceitaMarketing: b.naoContactar !== true && b.aceitaMarketing === true,
+    aceitaSms: b.naoContactar !== true && b.aceitaSms === true,
+    aceitaWhatsapp: b.naoContactar !== true && b.aceitaWhatsapp === true,
+    naoContactar: b.naoContactar === true,
     notas: txt(b.notas, 5000),
   }
   if (email) {
@@ -62,6 +69,16 @@ export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined 
   const empresa = lerEmpresa(b.empresa)
   if (empresa.nome) dados.empresa = empresa
   return { dados }
+}
+
+const CANAIS = { email: 'aceitaMarketing', sms: 'aceitaSms', whatsapp: 'aceitaWhatsapp', nao_contactar: 'naoContactar' } as const
+
+/** A prova de cada consentimento que mudou entre antes e depois (só os campos que vêm em "depois"), para juntar a "consentimentos". */
+export function mudancasConsentimento(antes: any, depois: Record<string, unknown>, origem: 'manual' | 'site' | 'importacao', por: { id: string; nome: string }, texto = '') {
+  const em = new Date()
+  return Object.entries(CANAIS)
+    .filter(([, campo]) => campo in depois && !!antes?.[campo] !== !!depois[campo])
+    .map(([canal, campo]) => ({ canal, aceita: !!depois[campo], em, origem, texto: texto.slice(0, 1000), por }))
 }
 
 /** Texto do utilizador para usar dentro de uma RegExp sem perigo. */

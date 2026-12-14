@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestorCrm, exigirQuadrado } from '@/lib/permissoesServidor'
-import { validarCliente, escaparRegex } from '@/lib/crm/clientes'
+import { validarCliente, escaparRegex, mudancasConsentimento } from '@/lib/crm/clientes'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
@@ -64,7 +64,7 @@ export async function POST(req: Request) {
     if (v.dados.email && (await Cliente.exists({ email: v.dados.email }))) return NextResponse.json({ error: 'email_existe' }, { status: 409 })
     const autor = quem(sessao)
     const dados = await comEmpresa(v.dados, autor)
-    const cliente = await Cliente.create({ ...dados, origem: 'manual', criadoPor: autor })
+    const cliente = await Cliente.create({ ...dados, origem: 'manual', criadoPor: autor, consentimentos: mudancasConsentimento({}, dados, 'manual', autor) })
     await registarHistorico('cliente', String(cliente._id), 'criado', autor)
     await passarParaLeads(String(cliente._id), dados, autor, corpo.lead)
     return NextResponse.json({ _id: String(cliente._id) }, { status: 201 })

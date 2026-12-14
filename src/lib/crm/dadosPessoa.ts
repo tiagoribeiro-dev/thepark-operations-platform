@@ -61,7 +61,7 @@ export async function anonimizarPessoa(id: string, autor: { id: string; nome: st
   await Promise.all([
     Cliente.updateOne({ _id: id }, {
       $set: {
-        nome: ANON, aceitaMarketing: false, anonimizado: { em: new Date(), por: autor },
+        nome: ANON, aceitaMarketing: false, aceitaSms: false, aceitaWhatsapp: false, anonimizado: { em: new Date(), por: autor },
         ...vazio(['apelido', 'telefone', 'dataNascimento', 'nif', 'morada', 'codigoPostal', 'cidade', 'funcao', 'notas']),
       },
       $unset: { email: 1, empresa: 1, empresaId: 1, consentimentos: 1, naoContactar: 1 },

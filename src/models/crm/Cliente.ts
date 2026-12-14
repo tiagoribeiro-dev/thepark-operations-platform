@@ -33,7 +33,23 @@ const ClienteSchema = new Schema(
     cidade: { type: String, trim: true, maxlength: 80, default: '' },
     funcao: { type: String, trim: true, maxlength: 100, default: '' }, // o que faz na empresa
     idioma: { type: String, enum: ['pt', 'en', 'es', 'fr', 'nl'], default: 'pt' },
+    // Marketing por canal (aceitaMarketing = email). naoContactar: pediu para não receber nada, o que desliga os 3.
+    // consentimentos = a prova de cada mudança (quando, de onde, o texto que a pessoa viu e quem marcou); só se junta, nunca se apaga
     aceitaMarketing: { type: Boolean, default: false },
+    aceitaSms: { type: Boolean, default: false },
+    aceitaWhatsapp: { type: Boolean, default: false },
+    naoContactar: { type: Boolean, default: false },
+    consentimentos: {
+      type: [new Schema({
+        canal: { type: String, enum: ['email', 'sms', 'whatsapp', 'nao_contactar'] },
+        aceita: Boolean,
+        em: Date,
+        origem: { type: String, enum: ['manual', 'site', 'importacao'] },
+        texto: { type: String, maxlength: 1000, default: '' },
+        por: { id: String, nome: String },
+      }, { _id: false })],
+      default: undefined,
+    },
     // Onde trabalha: a empresa e uma cópia dos dados dela (as contas antigas só têm a cópia)
     empresaId: { type: Schema.Types.ObjectId, ref: 'Empresa' },
     empresa: { type: EmpresaSchema, default: undefined },

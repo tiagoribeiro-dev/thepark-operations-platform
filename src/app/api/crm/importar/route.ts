@@ -6,7 +6,7 @@ import Contador from '@/models/crm/Contador'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
-import { validarCliente } from '@/lib/crm/clientes'
+import { validarCliente, mudancasConsentimento } from '@/lib/crm/clientes'
 import { comEmpresa } from '@/lib/crm/empresas'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { validarBooking, sincronizarReserva } from '@/lib/crm/bookings'
@@ -140,7 +140,7 @@ async function importarAccount(l: Linha, autor: Autor): Promise<'criado' | 'exis
   const d = v.dados
   const existe = d.email ? await Cliente.exists({ email: d.email }) : await Cliente.exists({ nome: d.nome, apelido: d.apelido, telefone: d.telefone })
   if (existe) return 'existia'
-  await Cliente.create({ ...(await comEmpresa(d, autor)), origem: 'importacao', criadoPor: autor })
+  await Cliente.create({ ...(await comEmpresa(d, autor)), origem: 'importacao', criadoPor: autor, consentimentos: mudancasConsentimento({}, d, 'importacao', autor) })
   return 'criado'
 }
 

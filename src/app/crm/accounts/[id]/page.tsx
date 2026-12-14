@@ -19,7 +19,9 @@ type Visita = { _id: string; data: string; tipo: string }
 const rotuloCampo = (t: T, campo: string) =>
   ({
     tipo: t.crm_type, nome: t.crm_first_name, apelido: t.crm_last_name, email: t.crm_email, telefone: t.crm_phone,
-    dataNascimento: t.crm_dob, cidade: t.crm_city, idioma: t.crm_language, aceitaMarketing: t.crm_marketing, notas: t.crm_notes,
+    dataNascimento: t.crm_dob, cidade: t.crm_city, idioma: t.crm_language, notas: t.crm_notes,
+    aceitaMarketing: `${t.crm_marketing} · ${t.crm_mk_email}`, aceitaSms: `${t.crm_marketing} · ${t.crm_mk_sms}`,
+    aceitaWhatsapp: `${t.crm_marketing} · ${t.crm_mk_whatsapp}`, naoContactar: t.crm_mk_blocked,
     nif: t.crm_vat, morada: t.crm_address, codigoPostal: t.crm_postcode, funcao: t.crm_role,
     'empresa.nome': t.crm_company_name, 'empresa.nif': t.crm_company_vat, 'empresa.email': t.crm_company_email,
     'empresa.morada': t.crm_company_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
@@ -27,6 +29,58 @@ const rotuloCampo = (t: T, campo: string) =>
 
 const IDIOMAS: Record<string, string> = { pt: 'Português', en: 'English', es: 'Español', fr: 'Français', nl: 'Nederlands' }
 const mostrar = (t: T, v: unknown) => (v === true ? t.crm_yes : v === false ? t.crm_no : v == null || v === '' ? '—' : String(v))
+
+type Prova = { canal: string; aceita: boolean; em: string; origem: string; texto?: string; por?: { nome?: string } }
+
+/** Marketing por canal: o estado de cada um e a prova (quando, de onde, o texto que a pessoa viu). */
+function Consentimentos({ cliente, t }: { cliente: any; t: T }) {
+  const provas: Prova[] = [...(cliente.consentimentos ?? [])].reverse() // a mais recente primeiro
+  const ultima = (canal: string) => provas.find(p => p.canal === canal)
+  const como = (p: Prova) =>
+    [
+      new Date(p.em).toLocaleString('pt-PT'),
+      p.origem === 'site' ? t.crm_mk_site : p.origem === 'importacao' ? t.crm_mk_import : t.crm_mk_manual.replace('{u}', p.por?.nome || '—'),
+      p.texto && `«${p.texto}»`,
+    ].filter(Boolean).join(' · ')
+  const canais = [['email', 'aceitaMarketing', t.crm_mk_email], ['sms', 'aceitaSms', t.crm_mk_sms], ['whatsapp', 'aceitaWhatsapp', t.crm_mk_whatsapp]] as const
+  const bloqueio = ultima('nao_contactar')
+  return (
+    <div className="mt-4 border-t border-gray-100 pt-4">
+      <p className="text-xs text-gray-500 mb-2">{t.crm_marketing}</p>
+      {cliente.naoContactar && (
+        <p className="mb-2 rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800">
+          {t.crm_mk_blocked}{bloqueio && ` · ${como(bloqueio)}`}
+        </p>
+      )}
+      <ul className="space-y-1 text-sm text-gray-900">
+        {canais.map(([canal, campo, nome]) => {
+          const p = ultima(canal)
+          return (
+            <li key={canal}>
+              <span className="font-medium">{nome}:</span> {cliente[campo] ? t.crm_mk_yes : t.crm_mk_no}
+              <span className="text-gray-500">{p ? ` · ${como(p)}` : cliente[campo] ? ` · ${t.crm_mk_no_proof}` : ''}</span>
+            </li>
+          )
+        })}
+      </ul>
+      {provas.length > 0 && (
+        <details className="mt-2 text-xs text-gray-600">
+          <summary className="cursor-pointer">{t.crm_mk_history} ({provas.length})</summary>
+          <ul className="mt-1 space-y-1">
+            {provas.map((p, i) => (
+              <li key={i}>
+                {p.canal === 'nao_contactar'
+                  ? p.aceita ? t.crm_mk_blocked : t.crm_mk_unblocked
+                  : `${canais.find(c => c[0] === p.canal)?.[2] ?? p.canal}: ${p.aceita ? t.crm_mk_gave : t.crm_mk_withdrew}`}
+                {' · '}{como(p)}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  )
+}
 
 export default function DetalheCliente() {
   const { id } = useParams<{ id: string }>()
@@ -136,7 +190,6 @@ export default function DetalheCliente() {
     [t.crm_city, cliente.cidade],
     [t.crm_dob, cliente.dataNascimento ? dataPT(cliente.dataNascimento) : ''],
     [t.crm_language, IDIOMAS[cliente.idioma] ?? cliente.idioma],
-    [t.crm_marketing, cliente.aceitaMarketing],
     [t.crm_col_source, nomeOrigem(t, cliente.origem)],
     [t.crm_last_visit, cliente.ultimaVisita ? new Date(cliente.ultimaVisita).toLocaleDateString('pt-PT') : ''],
     [t.crm_col_created, new Date(cliente.createdAt).toLocaleString('pt-PT')],
@@ -214,6 +267,7 @@ export default function DetalheCliente() {
                   <p className="text-sm text-gray-900 whitespace-pre-wrap">{cliente.notas}</p>
                 </div>
               )}
+              <Consentimentos cliente={cliente} t={t} />
               {!anonimizada && <EmpresaDaPessoa cliente={cliente} aoMudar={carregar} />}
             </>
           )}

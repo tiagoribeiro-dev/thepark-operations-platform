@@ -21,13 +21,16 @@ export type ValoresCliente = {
   funcao: string
   idioma: string
   aceitaMarketing: boolean
+  aceitaSms: boolean
+  aceitaWhatsapp: boolean
+  naoContactar: boolean
   notas: string
   empresa: DadosEmpresa
 }
 
 export const CLIENTE_VAZIO: ValoresCliente = {
   tipo: 'B2C', nome: '', apelido: '', email: '', telefone: '', dataNascimento: '', nif: '', morada: '', codigoPostal: '', cidade: '',
-  funcao: '', idioma: 'pt', aceitaMarketing: false, notas: '', empresa: EMPRESA_VAZIA,
+  funcao: '', idioma: 'pt', aceitaMarketing: false, aceitaSms: false, aceitaWhatsapp: false, naoContactar: false, notas: '', empresa: EMPRESA_VAZIA,
 }
 
 /** Converte o que vem da API para os valores do formulário (campos em falta ficam vazios). */
@@ -126,10 +129,27 @@ export default function FormCliente({
         {existe && <p className="mt-2 text-xs text-park-800">{t.crm_company_known}</p>}
       </fieldset>
 
-      <label className="flex items-center gap-2 text-sm text-gray-700">
-        <input type="checkbox" checked={v.aceitaMarketing} onChange={e => mudar('aceitaMarketing', e.target.checked)} className="h-4 w-4 accent-park-600" />
-        {t.crm_marketing}
-      </label>
+      {/* Marketing por canal: marcar aqui fica registado como "à mão" com o nome de quem marcou */}
+      <fieldset>
+        <legend className="font-semibold text-gray-800 mb-2">{t.crm_marketing}</legend>
+        <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-gray-700">
+          {(['aceitaMarketing', 'aceitaSms', 'aceitaWhatsapp'] as const).map(k => (
+            <label key={k} className={`flex items-center gap-2 ${v.naoContactar ? 'opacity-50' : ''}`}>
+              <input type="checkbox" checked={v[k]} disabled={v.naoContactar} onChange={e => mudar(k, e.target.checked)} className="h-4 w-4 accent-park-600" />
+              {{ aceitaMarketing: t.crm_mk_email, aceitaSms: t.crm_mk_sms, aceitaWhatsapp: t.crm_mk_whatsapp }[k]}
+            </label>
+          ))}
+          <label className="flex items-center gap-2 text-red-700">
+            <input
+              type="checkbox"
+              checked={v.naoContactar}
+              onChange={e => setV(a => ({ ...a, naoContactar: e.target.checked, ...(e.target.checked ? { aceitaMarketing: false, aceitaSms: false, aceitaWhatsapp: false } : {}) }))}
+              className="h-4 w-4 accent-red-600"
+            />
+            {t.crm_mk_block}
+          </label>
+        </div>
+      </fieldset>
 
       <Campo label={t.crm_notes}>
         <textarea value={v.notas} onChange={e => mudar('notas', e.target.value)} maxLength={5000} rows={3} className={campo} />

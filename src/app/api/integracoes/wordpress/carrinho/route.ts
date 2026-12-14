@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import EmailTemplate from '@/models/crm/EmailTemplate'
 import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
+import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -132,7 +133,8 @@ export async function POST(req: Request) {
 
     // O lembrete ao cliente: se não sair, a lead fica na mesma e diz porquê
     let email = false
-    if (d.email && configEmail()) {
+    // Quem pediu para não receber marketing não recebe o lembrete
+    if (d.email && configEmail() && !(await Cliente.exists({ email: d.email, naoContactar: true }))) {
       try {
         const modelo = await EmailTemplate.findOneAndUpdate(
           { uso: 'carrinho', idioma: 'pt' },
