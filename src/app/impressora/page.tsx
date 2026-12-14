@@ -170,7 +170,8 @@ export default function PaginaImpressoras() {
             {e.programa && !descarregado && <p role="status" className="rounded-xl bg-amber-50 text-amber-800 px-4 py-3">O programa está fechado. Ligue o computador das impressoras, ou descarregue-o outra vez.</p>}
             <ol className="list-decimal pl-5 space-y-2 text-gray-700">
               <li>No computador da receção (Windows, ligado à rede das impressoras), descarregue o programa.</li>
-              <li>Abra a pasta das transferências, carregue com o botão direito em <b>impressoras-the-park</b> e escolha <b>Executar com o PowerShell</b>. Se o Windows perguntar, diga que sim.</li>
+              <li>Abra a pasta das transferências, carregue com o botão direito em <b>impressoras-the-park</b> (o mais recente) e escolha <b>Executar com o PowerShell</b>. Se aparecer um aviso de segurança, escreva <b>R</b> e carregue em Enter.</li>
+              <li>A janela diz «instalado» e fecha-se: o programa fica a correr escondido e abre sozinho sempre que o computador liga, sem perguntar nada.</li>
               <li>Volte aqui: esta página avança sozinha.</li>
             </ol>
             <button onClick={instalar} className={botao}>{descarregado ? 'Descarregar outra vez' : 'Descarregar o programa'}</button>
