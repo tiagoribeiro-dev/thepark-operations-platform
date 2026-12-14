@@ -50,4 +50,11 @@ assert.deepStrictEqual([6, 7].map(pessoas => bate([meia], { hora: '10:00', pesso
 assert.deepStrictEqual([[1], [1, 2], [3]].map(campos => bate([meia], { hora: '10:00', pessoas: 6, campos })), [false, true, true])
 assert.strictEqual(bate([meia, { hora: '10:00', pessoas: 6, campos: [1] }], { hora: '10:00', pessoas: 2 }), true) // o que sobrava já tem gente
 assert.strictEqual(bate([meia], { hora: '09:00', pessoas: 6, campos: [2], minutos: 120 }), true)
+// Horas fechadas (página Slots): os campos fechados não deixam marcar, nem no Office nem no site
+const fechado = { hora: '14:00', minutos: 120, pessoas: 12, campos: [1, 2], fechado: true }
+assert.deepStrictEqual([4, 7].map(pessoas => bate([fechado], { hora: '15:00', pessoas })), [false, true]) // sobra o campo 3
+assert.strictEqual(bate([fechado], { hora: '15:00', pessoas: 2, campos: [1] }), true)
+assert.strictEqual(bate([fechado], { hora: '16:00', pessoas: 18 }), false) // já reabriu
+const todos = { ...fechado, pessoas: 18, campos: [1, 2, 3] }
+assert.deepStrictEqual(['13:15', '13:30', '15:45', '16:00'].filter(h => horasCheias([todos], 2).includes(h)), ['13:30', '15:45'])
 console.log('ok')

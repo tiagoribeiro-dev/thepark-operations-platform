@@ -118,7 +118,7 @@ export async function POST(req: Request) {
 
     // As horas de uma pré-reserva só se usam a partir da lead dela (ou depois de as libertar)
     const bloqueada = await horasBloqueadas(d, { lead: enquiry ? String(enquiry._id) : '' })
-    if (bloqueada) return NextResponse.json({ error: 'pre_reserva', nome: bloqueada.nome }, { status: 409 })
+    if (bloqueada) return NextResponse.json({ error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }, { status: 409 })
 
     const linhas = corpo.itens ? await linhasDosItens(corpo.itens, autor, d.hora) : []
     const p = corpo.pagamento ? lerPagamentos(corpo.pagamento, autor) : null

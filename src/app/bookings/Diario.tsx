@@ -25,7 +25,7 @@ export const ICONE: Record<string, typeof CakeIcon> = {
   experience: SparklesIcon, kids_party: CakeIcon, teambuilding: BriefcaseIcon,
   school: AcademicCapIcon, room_rental: BuildingOffice2Icon, other: TicketIcon,
 }
-type Fora = { hora: string; nome: string; pessoas: number; minutos?: number; campos?: number[]; preReserva?: boolean; bookNow?: string; lead?: string; ate?: string; aceite?: boolean }
+type Fora = { hora: string; nome: string; pessoas: number; minutos?: number; campos?: number[]; preReserva?: boolean; fechado?: boolean; bookNow?: string; lead?: string; ate?: string; aceite?: boolean }
 const inativa = (b: Linha) => b.estado === 'cancelled' || b.estado === 'no_show'
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
@@ -100,6 +100,7 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const ativas = doDia.filter(b => !inativa(b))
   const pre = fora.filter(o => o.preReserva)
   const bookNow = fora.filter(o => o.bookNow)
+  const fechos = fora.filter(o => o.fechado)
   const contar = [...ativas, ...bookNow.map(o => ({ tipo: o.bookNow!, pessoas: o.pessoas }))]
   const canceladas = doDia.filter(inativa)
   const stats = [
@@ -220,6 +221,19 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
           <h2 className="flex items-center gap-2 font-semibold text-gray-800 mb-1"><CalendarDaysIcon className="h-5 w-5" />{t.k_booknow}</h2>
           <ul className="text-sm text-gray-700">
             {bookNow.map((o, i) => <li key={i}><b>{o.hora}</b> · {o.nome} · {t.tipos[o.bookNow!]} · {t.pessoas_n.replace('{n}', String(o.pessoas))}</li>)}
+          </ul>
+        </section>
+      )}
+      {fechos.length > 0 && (
+        <section className="rounded-2xl border border-gray-300 bg-gray-100 p-4 text-sm text-gray-800">
+          <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4" />{t.s_fechado_dia}</p>
+          <ul className="mt-1">
+            {fechos.map((o, i) => (
+              <li key={i}>
+                <b>{(o.minutos ?? 0) >= 1440 ? t.s_dia_todo : `${o.hora}–${minutos(o.hora) + (o.minutos ?? 0) >= 1440 ? '24:00' : hhmm(minutos(o.hora) + (o.minutos ?? 0))}`}</b>
+                {' · '}{o.campos?.length === 3 ? t.s_todos : o.campos?.map(c => t.s_campo.replace('{n}', String(c))).join(', ')} · {o.nome}
+              </li>
+            ))}
           </ul>
         </section>
       )}

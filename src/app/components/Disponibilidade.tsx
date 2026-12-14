@@ -5,7 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { HORAS } from './SeletorHora'
 import { CAMPOS, SESSAO_MIN, arrumar, campoLivre, camposDoGrupo, hhmm, minutos, verHora } from '@/lib/crm/campos'
 
-type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[] }
+type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; fechado?: boolean; minutos?: number; campos?: number[] }
 
 const TXT = {
   pt: { campo: 'Campo', campos: 'Campos', livre: 'Livre', das: 'Das', as: 'às', arrastar: 'Arraste para mudar a hora', esticar: 'Arraste para mudar a hora de fim', passou: 'O dia já acabou.', ocupado: 'Ocupado', dia: 'Escolher outro dia', aCarregar: 'A carregar...', erro: 'Não foi possível ver a disponibilidade.', pre: 'pré-reserva', pessoas: '{n} pessoas' },
@@ -199,7 +199,7 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
                   const o = b.reserva
                   const quando = `${o.hora}–${hhmm(b.ate)}`
                   const sitio = lugar(b.ini, b.ate)
-                  const cor = b.aMais ? 'left-1/2 right-0 bg-red-100 border border-red-300 text-red-900' : o.preReserva ? 'inset-x-0 bg-amber-100 border border-dashed border-amber-500 text-amber-900' : 'inset-x-0 bg-gray-300 text-gray-800'
+                  const cor = b.aMais ? 'left-1/2 right-0 bg-red-100 border border-red-300 text-red-900' : o.fechado ? 'inset-x-0 bg-gray-700 text-white' : o.preReserva ? 'inset-x-0 bg-amber-100 border border-dashed border-amber-500 text-amber-900' : 'inset-x-0 bg-gray-300 text-gray-800'
                   return (
                     <div key={i} style={sitio} title={[quando, o.nome, t.pessoas.replace('{n}', String(o.pessoas)), o.preReserva && t.pre].filter(Boolean).join(' · ')} className={`absolute overflow-hidden rounded-lg px-1.5 py-0.5 text-[11px] leading-tight ${cor}`}>
                       {/* só o que cabe inteiro */}

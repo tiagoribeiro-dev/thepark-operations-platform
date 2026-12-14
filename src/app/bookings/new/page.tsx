@@ -62,7 +62,7 @@ function NovaReserva() {
   const marcarHora = (h: string, d: number, c: number[]) => { setHora(h); setDuracao(d); setCamposDela(c) }
   const [origem, setOrigem] = useState<string>('walk_in')
   const [sugestoes, setSugestoes] = useState<ClienteCRM[]>([])
-  const [doDia, setDoDia] = useState<(Ocupacao & { nome: string; preReserva?: boolean })[] | null>(null)
+  const [doDia, setDoDia] = useState<(Ocupacao & { nome: string; preReserva?: boolean; fechado?: boolean })[] | null>(null)
   const [sinal, setSinal] = useState<{ como: '%' | 'pessoas' | '€'; valor: string }>({ como: '%', valor: '' }) // quanto paga agora; vazio = tudo
   const [mensagem, setMensagem] = useState('')
   const [aConfirmar, setAConfirmar] = useState(false)
@@ -161,6 +161,7 @@ function NovaReserva() {
   const campos = !soSala && doDia ? verHora(doDia, hora, pessoas, duracao || undefined) : null
   // As horas de uma pré-reserva estão bloqueadas: aqui nem se pode criar na mesma
   const bloqueada = !soSala && doDia ? preReservaNoCaminho(doDia, { hora, pessoas, minutos: duracao || undefined, campos: camposDela }) : undefined
+  const motivoBloqueio = bloqueada && (bloqueada.fechado ? t.k_fechada : t.k_bloqueada.replace('{n}', bloqueada.nome))
   const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00', duracao || undefined) : []
   const emailMau = !!email.trim() && !EMAIL.test(email.trim())
   const clienteOk = nome.trim() && telefone.trim() && email.trim() && !emailMau
@@ -184,7 +185,7 @@ function NovaReserva() {
         ...(paga ? { pagamento: { partes: pag.pagamentos, nota: agora < total ? `${t.k_sinal} ${sinalTexto}` : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
-      if (!r.ok) throw new Error(j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
+      if (!r.ok) throw new Error(j.error === 'fechado' ? t.k_fechada : j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
       if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
       if (paga && pag.saiJa) {
@@ -202,7 +203,7 @@ function NovaReserva() {
   // Cada passo só deixa avançar quando está completo
   const falta = (p: number) =>
     p === 0
-      ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : comFesta && pessoas < MIN_FESTA ? t.k_min_festa : !data || !hora ? t.data_hora : bloqueada ? t.k_bloqueada.replace('{n}', bloqueada.nome) : ''
+      ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : comFesta && pessoas < MIN_FESTA ? t.k_min_festa : !data || !hora ? t.data_hora : motivoBloqueio ? motivoBloqueio : ''
       : p === 1 ? (clienteOk ? '' : emailMau ? t.w_email_mau : t.w_falta_cliente)
       : paga ? pag.falta : ''
   // Vai para o passo p se os anteriores estiverem completos (p = 3: acabar)
@@ -305,7 +306,7 @@ function NovaReserva() {
               )}
               {campos && (bloqueada || campos.rondas !== 1) && (
                 <div className={`rounded-xl px-3 py-2 text-sm ${campos.rondas && !bloqueada ? 'bg-amber-50 text-amber-900' : 'bg-red-50 text-red-800'}`}>
-                  <p className="font-medium">{bloqueada ? t.k_bloqueada.replace('{n}', bloqueada.nome) : campos.rondas ? t.c_rondas.replace('{l}', String(campos.livres)).replace('{r}', String(campos.rondas)) : t.c_cheio.replace('{h}', hora)}</p>
+                  <p className="font-medium">{motivoBloqueio ? motivoBloqueio : campos.rondas ? t.c_rondas.replace('{l}', String(campos.livres)).replace('{r}', String(campos.rondas)) : t.c_cheio.replace('{h}', hora)}</p>
                   {livres.length > 0 && (
                     <p className="mt-1 flex flex-wrap items-center gap-1">
                       <span>{t.c_sugestoes}</span>

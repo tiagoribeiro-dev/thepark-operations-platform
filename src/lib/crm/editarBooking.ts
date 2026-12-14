@@ -27,7 +27,7 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
   if (estaFaturada(antes) && d.descontoCentimos !== (antes.descontoCentimos ?? 0)) return [409, { error: 'faturada' }]
 
   const bloqueada = lugar(d) === lugar(antes) ? null : await horasBloqueadas(d, { lead: String(antes.enquiry ?? ''), booking: id })
-  if (bloqueada) return [409, { error: 'pre_reserva', nome: bloqueada.nome }]
+  if (bloqueada) return [409, { error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }]
 
   const novo: Record<string, unknown> = { ...d }
   if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos

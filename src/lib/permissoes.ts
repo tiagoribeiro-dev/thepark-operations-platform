@@ -22,7 +22,7 @@ export const eGestor = (role: unknown) => ['admin', 'manager'].includes(normaliz
 export const crmSoGestores = (pathname: string) => /^\/crm\/(?!leads(\/|$))/.test(pathname)
 
 /** Nas Bookings, os Produtos (preços, stock, categorias) também são só para admins e managers. */
-export const bookingsSoGestores = (pathname: string) => /^\/bookings\/products(\/|$)/.test(pathname)
+export const bookingsSoGestores = (pathname: string) => /^\/bookings\/(products|slots)(\/|$)/.test(pathname)
 
 // Todos os quadrados do portal
 export type Quadrado =

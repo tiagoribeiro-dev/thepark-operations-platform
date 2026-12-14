@@ -59,7 +59,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
       if (confirm(t.pre_ocupado.replace('{n}', String(j.livres)))) return bloquear(true)
       return
     }
-    if (!r?.ok) return setErro(j?.error === 'pre_reserva' ? t.pre_outra.replace('{n}', j.nome) : t.erro)
+    if (!r?.ok) return setErro(j?.error === 'fechado' ? t.pre_fechada : j?.error === 'pre_reserva' ? t.pre_outra.replace('{n}', j.nome) : t.erro)
     setMudados(false)
     if (j.email === 'falhou') setErro(t.pre_email_falhou)
     if (j.email === 'enviado') {

@@ -3,7 +3,7 @@ import Link from 'next/link'
 import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon, GiftIcon, PrinterIcon } from '@heroicons/react/24/outline'
+import { CalendarDaysIcon, ClockIcon, ListBulletIcon, CubeIcon, PlusIcon, ShoppingCartIcon, TagIcon, BanknotesIcon, GiftIcon, PrinterIcon, LockClosedIcon } from '@heroicons/react/24/outline'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
 import BotaoSair from '@/app/components/BotaoSair'
@@ -19,6 +19,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
     { href: '/bookings', nome: t.hoje, icone: ClockIcon, ativo: pathname === '/bookings' },
     { href: '/bookings/calendar', nome: t.nav_diario, icone: CalendarDaysIcon, ativo: pathname.startsWith('/bookings/calendar') },
     { href: '/bookings/list', nome: t.nav_lista, icone: ListBulletIcon, ativo: pathname.startsWith('/bookings/list') },
+    { href: '/bookings/slots', nome: t.s_titulo, icone: LockClosedIcon, ativo: pathname.startsWith('/bookings/slots') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
     { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
     { href: '/bookings/gift-cards', nome: t.gc_titulo, icone: GiftIcon, ativo: pathname.startsWith('/bookings/gift-cards') },

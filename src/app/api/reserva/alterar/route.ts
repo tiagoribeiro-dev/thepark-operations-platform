@@ -33,7 +33,7 @@ export async function POST(req: Request) {
     // Noutro dia ou hora os campos escolhidos pela equipa já não valem
     // forcar: o lugar já se viu acima, com as regras do site
     const [status, r] = await editarBooking(String(b._id), { data, hora, pessoas, forcar: true, ...(mudaLugar ? { campos: [] } : {}) }, CLIENTE_SITE)
-    if (status !== 200) return NextResponse.json({ error: r.error === 'pre_reserva' ? 'cheio' : r.error }, { status })
+    if (status !== 200) return NextResponse.json({ error: r.error === 'pre_reserva' || r.error === 'fechado' ? 'cheio' : r.error }, { status })
     const emFalta = Number((r.participantes as any)?.emFalta ?? 0)
     const texto = `O cliente mudou a reserva no site: de ${dia(b.data)} às ${b.hora}, ${b.pessoas} pessoas, para ${dia(data)} às ${hora}, ${pessoas} pessoas.${emFalta > 0 ? ` Falta pagar ${eur(emFalta)} no dia.` : ''}`
     await Booking.updateOne({ _id: b._id }, { $push: { mensagens: { texto, tipo: 'sistema', importante: true, utilizador: CLIENTE_SITE } } })
