@@ -194,6 +194,11 @@ function RegistarBebidas({ id, pack, limite, aoFechar, aoRegistar }: { id: strin
       <div className="w-full max-w-6xl h-[92vh] bg-gray-50 rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200">
           <h2 className="text-lg font-bold text-gray-900">{t.pk_registar} · {pack === 'bar-aberto' ? t.bar_titulo : t.pk_titulo}</h2>
+          {limite !== undefined && (
+            <span role="status" className={`ml-auto mr-2 px-3 py-1 rounded-full text-sm font-bold ${acima ? 'bg-red-100 text-red-700' : 'bg-park-50 text-park-800'}`}>
+              {t.pk_faltam.replace('{n}', String(Math.max(0, limite - n)))}
+            </span>
+          )}
           <button type="button" onClick={aoFechar} aria-label={t.cancelar} className="p-2 rounded-full text-gray-500 hover:bg-gray-100"><XMarkIcon className="h-6 w-6" /></button>
         </div>
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
