@@ -31,7 +31,8 @@ export async function POST(req: Request) {
     if ((await horasCheiasSem(data, pessoas, String(b._id))).includes(hora)) return NextResponse.json({ error: 'cheio' }, { status: 409 })
 
     // Noutro dia ou hora os campos escolhidos pela equipa já não valem
-    const [status, r] = await editarBooking(String(b._id), { data, hora, pessoas, ...(mudaLugar ? { campos: [] } : {}) }, CLIENTE_SITE)
+    // forcar: o lugar já se viu acima, com as regras do site
+    const [status, r] = await editarBooking(String(b._id), { data, hora, pessoas, forcar: true, ...(mudaLugar ? { campos: [] } : {}) }, CLIENTE_SITE)
     if (status !== 200) return NextResponse.json({ error: r.error === 'pre_reserva' ? 'cheio' : r.error }, { status })
     const emFalta = Number((r.participantes as any)?.emFalta ?? 0)
     const texto = `O cliente mudou a reserva no site: de ${dia(b.data)} às ${b.hora}, ${b.pessoas} pessoas, para ${dia(data)} às ${hora}, ${pessoas} pessoas.${emFalta > 0 ? ` Falta pagar ${eur(emFalta)} no dia.` : ''}`

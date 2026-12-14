@@ -2,7 +2,7 @@ import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_EMISSAO } from './bookings'
 import { camposDoGrupo } from './campos'
-import { horasBloqueadas } from './disponibilidade'
+import { cabeNosCampos, horasBloqueadas } from './disponibilidade'
 import { porFaturar } from './faturacao'
 import { mudarParticipantes } from './participantes'
 import { registarHistorico, diferencas } from './historico'
@@ -33,6 +33,11 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
   if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos
   if (d.estado === 'cancelled' && antes.estado !== 'cancelled') novo.dataCancelamento = new Date()
   const mudouPessoas = antes.tipo !== 'sale' && d.pessoas !== (antes.pessoas ?? 0)
+  // Com mais pessoas pode já não haver campos livres àquela hora: a equipa confirma (forcar) ou desiste
+  const temLugar = !mudouPessoas || d.pessoas < (antes.pessoas ?? 0) || (await cabeNosCampos(d, { lead: String(antes.enquiry ?? ''), booking: id }))
+  if (!temLugar && corpo.forcar !== true) return [409, { error: 'sem_espaco' }]
+  // Há lugar: os campos escolhidos à mão já não chegam, fica com os livres que precisar
+  if (mudouPessoas && temLugar && d.campos.length > 0 && d.campos.length < camposDoGrupo(d.pessoas).campos) novo.campos = []
   let mudanca = { linhas: antes.linhas, nomes: [] as string[], sobram: 0 }
   if (mudouPessoas) {
     const porPessoa = await Produto.find({ _id: { $in: antes.linhas.map((l: any) => l.produto).filter(Boolean) }, porPessoa: true }).lean<any[]>()
@@ -63,7 +68,7 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
     participantes: {
       de: antes.pessoas ?? 0, para: d.pessoas, emFalta: totais(depois).emFalta, sobram: mudanca.sobram,
       semProdutos: antes.linhas.length > 0 && !mudanca.nomes.length,
-      campos: precisam > camposDoGrupo(antes.pessoas || 1).campos || (d.campos.length > 0 && precisam > d.campos.length) ? precisam : 0,
+      campos: temLugar ? 0 : precisam,
     },
   }]
 }

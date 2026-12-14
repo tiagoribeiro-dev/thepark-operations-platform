@@ -35,6 +35,7 @@ export function mensagemErroBooking(t: TextosBooking, erro: string) {
   if (erro === 'obrigatorio') return t.obrigatorio
   if (erro === 'data_hora') return t.data_hora
   if (erro === 'pre_reserva') return t.k_bloqueada_x
+  if (erro === 'sem_espaco') return t.sem_espaco
   return t.erro
 }
 

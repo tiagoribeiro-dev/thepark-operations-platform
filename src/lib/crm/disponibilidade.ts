@@ -2,7 +2,7 @@
 import Booking from '@/models/crm/Booking'
 import Enquiry from '@/models/crm/Enquiry'
 import Reservation from '@/models/Reservation'
-import { preReservaNoCaminho } from './campos'
+import { cabe, preReservaNoCaminho } from './campos'
 
 export type Ocupado = { hora: string; pessoas: number; nome: string; preReserva?: boolean; minutos?: number; campos?: number[]; bookNow?: string; lead?: string; ate?: Date; aceite?: boolean; demo?: boolean }
 
@@ -43,6 +43,13 @@ export async function horasBloqueadas(b: any, sem: { lead?: string; booking?: st
   if (!JOGAM.includes(b.tipo) || ['cancelled', 'no_show'].includes(b.estado) || !HORA.test(b.hora)) return null
   const doDia = (await ocupacao(b.data, b.data, sem.lead, sem.booking))[b.data] ?? []
   return preReservaNoCaminho(doDia, { hora: b.hora, pessoas: b.pessoas, minutos: b.horasMarcadas ? b.horas * 60 : undefined, campos: b.campos }) ?? null
+}
+
+/** O grupo cabe todo nos campos à hora dele? Sem contar com a própria reserva e a lead de onde veio. */
+export async function cabeNosCampos(b: any, sem: { lead?: string; booking?: string } = {}) {
+  if (!JOGAM.includes(b.tipo) || ['cancelled', 'no_show'].includes(b.estado) || !HORA.test(b.hora)) return true
+  const doDia = (await ocupacao(b.data, b.data, sem.lead, sem.booking))[b.data] ?? []
+  return cabe(doDia, b.hora, b.pessoas)
 }
 
 /** Pré-reservas de hoje em diante, por data. acabou = o cliente não respondeu a tempo e as horas já estão livres. */
