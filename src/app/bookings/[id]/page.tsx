@@ -587,6 +587,14 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   for (const p of b.pagamentos) if (p.fatura) aMao.set(p.fatura, (aMao.get(p.fatura) ?? 0) + p.valorCentimos)
   const tudoAMao = !faturas.length && aMao.size > 0 && b.pagamentos.every(p => p.fatura || p.valorCentimos < 0)
   const linhas = b.linhas.filter(l => l.precoCentimos > 0 && resto.linhas.includes(l._id))
+  // Do Cloudware: cada fatura com os recibos e as notas de crédito que lhe pertencem
+  const [docs, setDocs] = useState<DocReserva[]>([])
+  const chaveDocs = [...faturas.map(f => f.id), ...Array.from(aMao.keys())].join()
+  useEffect(() => {
+    if (!chaveDocs) return setDocs([])
+    fetch(`${url}?docs=1`).then(r => (r.ok ? r.json() : null)).then(j => j?.docs && setDocs(j.docs)).catch(() => {})
+  }, [chaveDocs, url])
+  const doc = (numero?: string) => docs.find(d => semEspacos(d.numero) === semEspacos(numero ?? ''))
   const emVoucher = b.pagamentos.reduce((s, p) => s + (p.metodo === 'voucher' ? p.valorCentimos : 0), 0) // não vai à fatura
 
   // Vindo do New Booking com a fatura recusada: mostra porquê e abre logo o formulário
@@ -641,14 +649,20 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   return (
     <Secao titulo={t.sec_fatura}>
       {Array.from(aMao, ([numero, valor]) => (
-        <p key={numero} className="mb-2 flex justify-between gap-3 text-sm">
-          <span className="font-bold text-gray-900">{numero}</span>
-          <span className="text-gray-700">{euros(valor)}</span>
-        </p>
+        <div key={numero} className="mb-2 text-sm">
+          <p className="flex flex-wrap items-center gap-3">
+            <TipoDoc numero={doc(numero)?.numero ?? numero} />
+            <span className="font-bold text-gray-900">{numero}</span>
+            <span className="text-gray-700 mr-auto">{euros(valor)}</span>
+            {doc(numero) && <a href={`${url}?pdf=${doc(numero)!.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>}
+          </p>
+          <Ligados d={doc(numero)} url={url} />
+        </div>
       ))}
       {faturas.map(f => (
         <div key={f.id} className="mb-3 text-sm">
           <p className="flex flex-wrap items-center gap-3">
+            <TipoDoc numero={f.numero} />
             <span className="text-lg font-bold text-gray-900">{f.numero}</span>
             {f.modo !== 'normal' && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
@@ -656,6 +670,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="text-park-700 hover:underline disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
           </p>
           <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
+          <Ligados d={doc(f.numero)} url={url} />
         </div>
       ))}
       {(faturas.length > 0 || d) && <div className="mb-3"><EscolherImpressora /></div>}
@@ -693,6 +708,36 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
       )}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
+  )
+}
+
+type DocLigado = { id: number; numero: string; total: string; anulado: boolean }
+type DocReserva = DocLigado & { ligados: DocLigado[] }
+const semEspacos = (n: string) => n.replace(/\s/g, '').toUpperCase()
+
+/** FR, FT, NC ou RG por extenso, tirado do início do número. */
+function TipoDoc({ numero }: { numero?: string }) {
+  const t = useTextosBooking()
+  const tipo = t.doc_tipos[(numero ?? '').trim().slice(0, 2).toUpperCase()]
+  return tipo ? <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold">{tipo}</span> : null
+}
+
+/** Os recibos e as notas de crédito ligados a uma fatura. */
+function Ligados({ d, url }: { d?: DocReserva; url: string }) {
+  const t = useTextosBooking()
+  if (!d?.ligados.length) return null
+  return (
+    <ul className="mt-1.5 ml-2 pl-3 border-l-2 border-gray-200 space-y-1">
+      {d.ligados.map(l => (
+        <li key={l.id} className="flex flex-wrap items-center gap-2">
+          <TipoDoc numero={l.numero} />
+          <span className={`font-semibold text-gray-900 ${l.anulado ? 'line-through' : ''}`}>{l.numero}</span>
+          {l.anulado && <span className="text-xs text-red-700">{t.doc_anulado}</span>}
+          <span className="text-gray-700 mr-auto">{euros(Math.round(Number(l.total) * 100))}</span>
+          <a href={`${url}?pdf=${l.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+        </li>
+      ))}
+    </ul>
   )
 }
 

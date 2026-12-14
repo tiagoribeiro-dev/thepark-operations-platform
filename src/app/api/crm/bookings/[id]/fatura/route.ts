@@ -6,7 +6,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { porNaFila } from '@/lib/crm/impressao'
 import { faturarReserva, ligacoesGuardadas } from '@/lib/crm/emitirFatura'
-import { temChave, modo, produtosPos, caixaDaReserva, pdfDocumento, faturas, porFaturar } from '@/lib/crm/faturacao'
+import { temChave, modo, produtosPos, caixaDaReserva, pdfDocumento, faturas, porFaturar, documentosDaReserva } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -14,7 +14,7 @@ export const maxDuration = 60
 type Ctx = { params: { id: string } }
 const falha = (error: string, status: number) => NextResponse.json({ error }, { status })
 
-// GET -> o que é preciso para faturar; GET ?pdf=<id> -> PDF dessa fatura
+// GET -> o que é preciso para faturar; GET ?docs=1 -> faturas, recibos e notas de crédito; GET ?pdf=<id> -> PDF de um deles
 export async function GET(req: Request, { params }: Ctx) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -25,8 +25,11 @@ export async function GET(req: Request, { params }: Ctx) {
     const b: any = await Booking.findById(params.id).lean()
     if (!b) return falha('nao_encontrado', 404)
     const pdf = new URL(req.url).searchParams.get('pdf')
+    if (new URL(req.url).searchParams.has('docs')) return NextResponse.json({ docs: await documentosDaReserva(b) })
     if (pdf) {
+      // Só documentos desta reserva: as faturas dela ou os recibos e notas de crédito ligados a elas
       const f = faturas(b, 'tests').find(x => String(x.id) === pdf)
+        ?? (await documentosDaReserva(b)).flatMap(d => [d, ...d.ligados.map(l => ({ ...l, modo: d.modo }))]).find(x => String(x.id) === pdf)
       if (!f) return falha('nao_encontrado', 404)
       const r = await pdfDocumento(f.id, f.modo)
       if (!r.ok || !r.headers.get('content-type')?.includes('pdf')) return falha('O Cloudware não devolveu o PDF.', 502)

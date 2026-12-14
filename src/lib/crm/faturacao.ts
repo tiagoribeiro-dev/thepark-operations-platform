@@ -66,6 +66,30 @@ export const lerTalao = (base64: string) => Buffer.from(base64, 'base64').toStri
 // As de teste levam TESTE na referência e nas notas, para ninguém as confundir com as verdadeiras
 const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${numero}` : numero)
 
+export type DocLigado = { id: number; numero: string; total: string; anulado: boolean }
+export type DocReserva = DocLigado & { modo: string; ligados: DocLigado[] }
+const semEspacos = (n: string) => n.replace(/\s/g, '').toUpperCase()
+
+/** Todos os documentos da reserva no Cloudware: as faturas (FR/FT, do Office ou escritas à mão nos pagamentos)
+ *  e, de cada uma, os recibos (RG) e as notas de crédito (NC) que o Cloudware lhe ligou. */
+export async function documentosDaReserva(b: any): Promise<DocReserva[]> {
+  const doOffice = faturas(b, 'tests').map((f: any) => ({ id: f.id as number, modo: f.modo as string }))
+  const aMao = Array.from(new Set<string>(b.pagamentos.map((p: any) => p.fatura).filter(Boolean)))
+  const achados = await Promise.all(aMao.map(async n => {
+    const d = (await pos<Documento[]>(`documents/?mode=normal&q=${encodeURIComponent(n)}`))?.find(x => semEspacos(x.number) === semEspacos(n))
+    return d && { id: d.id, modo: 'normal' }
+  }))
+  const lista = [...doOffice, ...achados].filter((x): x is { id: number; modo: string } => !!x?.id)
+  return Promise.all(lista.filter((x, i) => lista.findIndex(y => y.id === x.id) === i).map(async ({ id, modo: m }) => {
+    const d: any = await pos(`documents/${id}/?mode=${m}`)
+    const estado = (x: any) => (typeof x?.status === 'object' ? x.status?.id : x?.status) === 'A'
+    return {
+      id, modo: m, numero: d.number, total: d.amount_gross, anulado: estado(d),
+      ligados: (d.related_docs ?? []).map((r: any) => ({ id: r.id, numero: r.number, total: r.amount, anulado: estado(r) })),
+    }
+  }))
+}
+
 /** Fatura já emitida com esta referência (para nunca emitir duas vezes). */
 export async function procurarFatura(numero: string) {
   const ref = referencia(numero, modo())
