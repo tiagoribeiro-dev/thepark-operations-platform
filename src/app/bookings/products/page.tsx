@@ -1,7 +1,5 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
-import { useSession } from 'next-auth/react'
-import { normalizarRole } from '@/lib/permissoes'
 import { categoriaDaLinha } from '@/lib/crm/comissoes'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
@@ -39,7 +37,6 @@ export default function Products() {
   const [stockInicial, setStockInicial] = useState('')
   const [aGuardar, setAGuardar] = useState(false)
   const [aMudar, setAMudar] = useState('') // produto cuja comissão está a gravar
-  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
 
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/produtos')
@@ -311,7 +308,7 @@ export default function Products() {
           )}
           {aMostrar.length === 0 && <p className="text-sm text-gray-500">{t.w_nada.replace('{q}', busca)}</p>}
         </div>
-        <p className="px-4 pt-2 text-xs text-gray-600">{t.p_comissao_explica}{!admin && ` ${t.p_comissao_so_admin}`}</p>
+        <p className="px-4 pt-2 text-xs text-gray-600">{t.p_comissao_explica}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
@@ -352,7 +349,7 @@ export default function Products() {
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>
                   {COMISSOES.map(c => (
                     <td key={c} className="px-2 py-2 text-center bg-park-50/40" onClick={e => e.stopPropagation()}>
-                      <input type="checkbox" checked={categoriaDaLinha(p) === c} disabled={!admin || aMudar === p._id} onChange={() => mudarComissao(p, c)}
+                      <input type="checkbox" checked={categoriaDaLinha(p) === c} disabled={aMudar === p._id} onChange={() => mudarComissao(p, c)}
                         aria-label={`${p.nome}: ${t.k_cat_curto[c]}`} className="h-4 w-4 accent-park-600 disabled:opacity-50 cursor-pointer disabled:cursor-default" />
                     </td>
                   ))}

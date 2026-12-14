@@ -18,7 +18,7 @@ const ProdutoSchema = new Schema(
     desconto: { type: new Schema({ valor: Number, emPercentagem: Boolean, de: String, ate: String }, { _id: false }), default: undefined }, // só deste produto; contas em lib/crm/precos.ts
     stockMinimo: { type: Number, min: 0, max: 100_000 }, // abaixo disto avisa para comprar; vazio = não avisa
     ativo: { type: Boolean, default: true },
-    // Em que tipo de comissão conta (colunas em Produtos, só o admin muda); 'nenhuma' = não dá comissão; vazio = pela categoria (lib/crm/comissoes)
+    // Em que tipo de comissão conta (colunas em Produtos, mudam os gestores); 'nenhuma' = não dá comissão; vazio = pela categoria (lib/crm/comissoes)
     comissao: { type: String, enum: ['experiencias', 'festas', 'teambuilding', 'play_again', 'bar', 'nenhuma'] },
     subcategoria: { type: String, trim: true, maxlength: 80, default: '' }, // categoria no Cloudware (ex. Vinhos, Cerveja)
     posId: { type: Number }, // id do produto no Cloudware (faturação)

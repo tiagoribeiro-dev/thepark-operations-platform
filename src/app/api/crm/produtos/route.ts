@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import Booking from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
-import { eAdmin, exigirGestor, exigirQuadrado } from '@/lib/permissoesServidor'
+import { exigirGestor, exigirQuadrado } from '@/lib/permissoesServidor'
 import { nossasCategorias, validarProduto } from '@/lib/crm/produtos'
 import { temChave, criarProdutoPos, ErroPos } from '@/lib/crm/faturacao'
 
@@ -35,14 +35,13 @@ export async function GET(req: Request) {
 
 // POST { ...produto, pos?: { categoriaId, controlarStock, stock } } -> com pos, cria-o primeiro no Cloudware
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor(['bookings', 'crm'])
   if (erro) return erro
   const corpo = await req.json().catch(() => null)
   try {
     await ligarBD()
     const p = validarProduto(corpo, await nossasCategorias())
     if (!p) return NextResponse.json({ error: 'obrigatorio' }, { status: 400 })
-    if (!eAdmin(sessao)) delete p.comissao // a comissão de cada produto só o admin muda
     const novo = new Produto(p)
     let stockOk = true
     if (corpo.pos) {
