@@ -3,7 +3,7 @@
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
 import { cookies } from 'next/headers'
-import { getEmployeeForAuth, getEmployeeById, gravarPin } from '@/lib/employeeService'
+import { getEmployeeForAuth, gravarPin } from '@/lib/employeeService'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
 import bcrypt from 'bcryptjs'
 import { contarTentativa, ipDoPedido, ERRO_BLOQUEADO, ERRO_PIN_FRACO } from '@/lib/limiteLogin'
@@ -76,15 +76,14 @@ export const authOptions: NextAuthOptions = {
       }
       // Sessões antigas ou desatualizadas: volta a ler da base de dados
       if (token.id && (!token.atualizadoEm || Date.now() - token.atualizadoEm > ATUALIZAR_A_CADA_MS)) {
-        try {
-          const emp = await getEmployeeById(token.id)
-          if (emp) {
-            token.role = normalizarRole(emp.role)
-            token.permissions = normalizarPermissoes(emp.permissions)
-          }
+        // undefined = base de dados indisponível: mantém o que já tinha
+        const emp = await getEmployeeForAuth(token.id).catch(() => undefined)
+        // Funcionário apagado: o next-auth apaga o cookie e a sessão acaba logo (não espera que expire)
+        if (emp === null) throw new Error('funcionario_apagado')
+        if (emp) {
+          token.role = normalizarRole(emp.role)
+          token.permissions = normalizarPermissoes(emp.permissions)
           token.atualizadoEm = Date.now()
-        } catch {
-          // Base de dados indisponível: mantém o que já tinha
         }
       }
       token.role = normalizarRole(token.role)
