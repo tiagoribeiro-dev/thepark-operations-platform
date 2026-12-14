@@ -6,6 +6,7 @@ import { eGestor } from '@/lib/permissoes'
 import { imprimir, useImpressora } from '@/app/components/Impressora'
 import { sair } from '@/app/components/SairParado'
 import Voltar from '@/app/components/Voltar'
+import { EscolherImpressora } from '@/app/bookings/Loja'
 
 type Estado = { programa: boolean; ligada: boolean; lista: { ip: string; nome: string }[]; aProcurar: boolean; encontradas: string[] | null; falhou: string }
 
@@ -134,6 +135,12 @@ export default function PaginaImpressoras() {
                   </li>
                 ))}
               </ul>
+            )}
+            {e.lista.length > 1 && (
+              <div className="rounded-2xl bg-gray-50 p-3 space-y-2">
+                <p className="text-sm text-gray-600">Cada computador ou tablet escolhe onde saem os seus talões. Este fica com:</p>
+                <EscolherImpressora />
+              </div>
             )}
             {e.falhou && <p role="alert" className="text-sm text-red-700">A impressora {e.falhou} não respondeu. Veja se está ligada e na mesma rede deste computador.</p>}
 
