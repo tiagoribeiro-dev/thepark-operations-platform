@@ -10,6 +10,7 @@ import { normalizarRole } from '@/lib/permissoes'
 import { nomeOrigem, mensagemErro } from '@/app/crm/textos'
 import { useTextosEnquiry, corFase, dataPT } from '@/app/crm/leads/textos'
 import FormCliente, { paraValores, type ValoresCliente } from '../FormCliente'
+import EmpresaDaPessoa from './EmpresaDaPessoa'
 
 type T = (typeof translations)['pt']
 type Historico = { _id: string; acao: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[]; createdAt: string }
@@ -24,6 +25,7 @@ const rotuloCampo = (t: T, campo: string) =>
     'empresa.morada': t.crm_company_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
   } as Record<string, string>)[campo] ?? campo
 
+const IDIOMAS: Record<string, string> = { pt: 'Português', en: 'English', es: 'Español', fr: 'Français', nl: 'Nederlands' }
 const mostrar = (t: T, v: unknown) => (v === true ? t.crm_yes : v === false ? t.crm_no : v == null || v === '' ? '—' : String(v))
 
 export default function DetalheCliente() {
@@ -91,27 +93,26 @@ export default function DetalheCliente() {
     )
 
   const nomeCompleto = [cliente.nome, cliente.apelido].filter(Boolean).join(' ')
+  // Tudo o que temos da pessoa (a empresa vem à parte, em EmpresaDaPessoa)
   const detalhes: [string, unknown][] = [
+    [t.crm_first_name, cliente.nome],
+    [t.crm_last_name, cliente.apelido],
     [t.crm_type, cliente.tipo === 'B2B' ? t.crm_type_b2b : t.crm_type_b2c],
     [t.crm_email, cliente.email],
     [t.crm_phone, cliente.telefone],
     [t.crm_vat, cliente.nif],
-    [t.crm_address, [cliente.morada, cliente.codigoPostal, cliente.cidade].filter(Boolean).join(', ')],
-    [t.crm_dob, cliente.dataNascimento],
-    [t.crm_language, cliente.idioma],
+    [t.crm_address, cliente.morada],
+    [t.crm_postcode, cliente.codigoPostal],
+    [t.crm_city, cliente.cidade],
+    [t.crm_dob, cliente.dataNascimento ? dataPT(cliente.dataNascimento) : ''],
+    [t.crm_language, IDIOMAS[cliente.idioma] ?? cliente.idioma],
     [t.crm_marketing, cliente.aceitaMarketing],
     [t.crm_col_source, nomeOrigem(t, cliente.origem)],
+    [t.crm_last_visit, cliente.ultimaVisita ? new Date(cliente.ultimaVisita).toLocaleDateString('pt-PT') : ''],
     [t.crm_col_created, new Date(cliente.createdAt).toLocaleString('pt-PT')],
+    [t.crm_created_by, cliente.criadoPor?.nome],
   ]
   const empresa = cliente.empresa
-  if (empresa?.nome) {
-    detalhes.push(
-      [t.crm_role, cliente.funcao],
-      [t.crm_company_vat, empresa.nif],
-      [t.crm_company_email, empresa.email],
-      [t.crm_company_address, [empresa.morada, empresa.codigoPostal, empresa.cidade].filter(Boolean).join(', ')],
-    )
-  }
 
   return (
     <div className="space-y-4">
@@ -167,6 +168,7 @@ export default function DetalheCliente() {
                   <p className="text-sm text-gray-900 whitespace-pre-wrap">{cliente.notas}</p>
                 </div>
               )}
+              <EmpresaDaPessoa cliente={cliente} aoMudar={carregar} />
             </>
           )}
         </section>
