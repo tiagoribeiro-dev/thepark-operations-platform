@@ -11,6 +11,7 @@ import { validarCliente } from '@/lib/crm/clientes'
 import { leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { comEmpresa, passarParaLeads } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
+import { anonimizarPessoa, dadosDaPessoa } from '@/lib/crm/dadosPessoa'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,13 +19,22 @@ type Ctx = { params: { id: string } }
 const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> cliente + histórico + visitas (check-ins com o mesmo email)
-export async function GET(_req: Request, { params }: Ctx) {
+// ?exportar=1 -> ficheiro com tudo o que temos da pessoa (RGPD: pedido de acesso); fica no histórico quem exportou
+export async function GET(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirGestorCrm()
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
   try {
     await ligarBD()
+    if (new URL(req.url).searchParams.has('exportar')) {
+      const dados = await dadosDaPessoa(params.id)
+      if (!dados) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+      await registarHistorico('cliente', params.id, 'exportado', quem(sessao))
+      return new NextResponse(JSON.stringify(dados, null, 2), {
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="dados-${params.id}.json"` },
+      })
+    }
     const cliente: any = await Cliente.findById(params.id).lean()
     if (!cliente) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
@@ -83,6 +93,24 @@ export async function PATCH(req: Request, { params }: Ctx) {
     if (e?.code === 11000) return NextResponse.json({ error: 'email_existe' }, { status: 409 })
     console.error('Erro ao editar cliente CRM:', e)
     return NextResponse.json({ error: 'Erro ao editar cliente' }, { status: 500 })
+  }
+}
+
+// POST { acao: 'anonimizar' } -> só admin; não dá para desfazer
+export async function POST(req: Request, { params }: Ctx) {
+  const { sessao, erro } = await exigirGestorCrm()
+  if (erro) return erro
+  if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode anonimizar.' }, { status: 403 })
+  if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+  const corpo = await req.json().catch(() => null)
+  if (corpo?.acao !== 'anonimizar') return NextResponse.json({ error: 'acao_invalida' }, { status: 400 })
+  try {
+    await ligarBD()
+    if (!(await anonimizarPessoa(params.id, quem(sessao)))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    return NextResponse.json({ ok: true })
+  } catch (e) {
+    console.error('Erro ao anonimizar cliente CRM:', e)
+    return NextResponse.json({ error: 'Erro ao anonimizar' }, { status: 500 })
   }
 }
 

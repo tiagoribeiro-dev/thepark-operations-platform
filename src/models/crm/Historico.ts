@@ -6,7 +6,7 @@ const HistoricoSchema = new Schema(
   {
     entidade: { type: String, required: true }, // 'cliente', 'enquiry', 'reserva'...
     entidadeId: { type: String, required: true },
-    acao: { type: String, enum: ['criado', 'alterado', 'apagado'], required: true },
+    acao: { type: String, enum: ['criado', 'alterado', 'apagado', 'exportado', 'anonimizado'], required: true },
     alteracoes: [{ _id: false, campo: String, de: Schema.Types.Mixed, para: Schema.Types.Mixed }],
     utilizador: { id: String, nome: String },
   },

@@ -45,6 +45,8 @@ export default function DetalheCliente() {
   const [estado, setEstado] = useState<'a_carregar' | 'ok' | 'erro'>('a_carregar')
   const [erroTexto, setErroTexto] = useState('')
   const [aEditar, setAEditar] = useState(false)
+  const [aExportar, setAExportar] = useState(false)
+  const [aAnonimizar, setAAnonimizar] = useState(false)
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/crm/clientes/${id}`)
@@ -83,6 +85,34 @@ export default function DetalheCliente() {
     else alert(t.crm_error)
   }
 
+  // RGPD: o ficheiro com tudo o que temos da pessoa (fica no histórico quem o tirou)
+  const exportar = async () => {
+    setAExportar(true)
+    try {
+      const r = await fetch(`/api/crm/clientes/${id}?exportar=1`)
+      if (!r.ok) throw new Error()
+      const a = document.createElement('a')
+      a.href = URL.createObjectURL(await r.blob())
+      a.download = `dados-${id}.json`
+      a.click()
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+      await carregar()
+    } catch {
+      alert(t.crm_error)
+    } finally {
+      setAExportar(false)
+    }
+  }
+
+  const anonimizar = async () => {
+    if (!confirm(t.crm_anon_confirm)) return
+    setAAnonimizar(true)
+    const r = await fetch(`/api/crm/clientes/${id}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ acao: 'anonimizar' }) })
+    if (r.ok) await carregar()
+    else alert(t.crm_error)
+    setAAnonimizar(false)
+  }
+
   if (estado === 'a_carregar') return <p className="text-center text-gray-400 py-12">{t.crm_loading}</p>
   if (estado === 'erro')
     return (
@@ -113,6 +143,7 @@ export default function DetalheCliente() {
     [t.crm_created_by, cliente.criadoPor?.nome],
   ]
   const empresa = cliente.empresa
+  const anonimizada = cliente.anonimizado
 
   return (
     <div className="space-y-4">
@@ -135,8 +166,18 @@ export default function DetalheCliente() {
           )}
         </div>
         {!aEditar && (
+          <button onClick={exportar} disabled={aExportar} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-60 disabled:cursor-wait">
+            {aExportar ? t.crm_exporting : t.crm_export}
+          </button>
+        )}
+        {!aEditar && !anonimizada && (
           <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">
             {t.crm_edit}
+          </button>
+        )}
+        {isAdmin && !aEditar && !anonimizada && (
+          <button onClick={anonimizar} disabled={aAnonimizar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50 disabled:opacity-60 disabled:cursor-wait">
+            {aAnonimizar ? t.crm_anonymizing : t.crm_anonymize}
           </button>
         )}
         {isAdmin && !aEditar && (
@@ -145,6 +186,11 @@ export default function DetalheCliente() {
           </button>
         )}
       </div>
+      {anonimizada && (
+        <p role="status" className="rounded-lg border border-gray-300 bg-gray-100 px-4 py-3 text-sm text-gray-800">
+          {t.crm_anon_done.replace('{d}', new Date(anonimizada.em).toLocaleDateString('pt-PT')).replace('{u}', anonimizada.por?.nome || '—')}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* Detalhes / edição */}
@@ -168,7 +214,7 @@ export default function DetalheCliente() {
                   <p className="text-sm text-gray-900 whitespace-pre-wrap">{cliente.notas}</p>
                 </div>
               )}
-              <EmpresaDaPessoa cliente={cliente} aoMudar={carregar} />
+              {!anonimizada && <EmpresaDaPessoa cliente={cliente} aoMudar={carregar} />}
             </>
           )}
         </section>
@@ -226,7 +272,7 @@ export default function DetalheCliente() {
                     <li key={h._id} className="border-l-2 border-park-200 pl-3">
                       <p className="text-xs text-gray-500">{new Date(h.createdAt).toLocaleString('pt-PT')}</p>
                       <p className="text-gray-800">
-                        {h.acao === 'criado' ? t.crm_hist_created.replace('{u}', u) : h.acao === 'apagado' ? t.crm_hist_deleted.replace('{u}', u) : t.crm_hist_changed.replace('{u}', u)}
+                        {({ criado: t.crm_hist_created, apagado: t.crm_hist_deleted, exportado: t.crm_hist_exported, anonimizado: t.crm_hist_anonymized } as Record<string, string>)[h.acao]?.replace('{u}', u) ?? t.crm_hist_changed.replace('{u}', u)}
                       </p>
                       {h.alteracoes.map(a => (
                         <p key={a.campo} className="text-xs text-gray-600">

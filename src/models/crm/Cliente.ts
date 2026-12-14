@@ -41,6 +41,7 @@ const ClienteSchema = new Schema(
     notas: { type: String, maxlength: 5000, default: '' },
     ultimaVisita: { type: Date },
     criadoPor: { id: String, nome: String },
+    anonimizado: { type: new Schema({ em: Date, por: { id: String, nome: String } }, { _id: false }), default: undefined }, // RGPD: pediu para ser apagada
   },
   { timestamps: true, collection: 'crm_clientes' },
 )

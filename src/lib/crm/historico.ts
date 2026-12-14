@@ -27,7 +27,7 @@ export function diferencas(antes: Record<string, any>, depois: Record<string, an
 export async function registarHistorico(
   entidade: string,
   entidadeId: string,
-  acao: 'criado' | 'alterado' | 'apagado',
+  acao: 'criado' | 'alterado' | 'apagado' | 'exportado' | 'anonimizado',
   utilizador: Utilizador,
   alteracoes: { campo: string; de: unknown; para: unknown }[] = [],
 ) {
