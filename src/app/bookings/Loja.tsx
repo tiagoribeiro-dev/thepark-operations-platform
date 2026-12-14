@@ -4,7 +4,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
-import { comissao, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
+import { CATEGORIAS_COMISSAO, categoriaDaLinha, ganho, type Percentagens } from '@/lib/crm/comissoes'
+import { precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
 export type Produto = {
@@ -29,7 +30,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const [fora, setFora] = useState<string[]>([]) // produtos a que o desconto não se aplica
   const [codigo, setCodigo] = useState<Codigo | null>(null)
   const [faturacao, setFaturacao] = useState<Faturacao>(null)
-  const [minha, setMinha] = useState<{ base: number; escaloes: { de: number; percentagem: number }[] } | null>(null) // a comissão de quem está a vender
+  const [minha, setMinha] = useState<{ percentagens: Percentagens } | null>(null) // as percentagens de quem está a vender
 
   // Começar com produtos já escolhidos (ex. os da pré-reserva): espera que os produtos cheguem
   const [porEncher, encher] = useState<{ produtoId: string; quantidade: number }[] | null>(null)
@@ -77,12 +78,14 @@ export function useCarrinho(pessoasInicial = 1) {
   const conta = totais({ linhas: itens.map((x, i) => ({ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] })) })
   const paraGravar = itens.map((x, i) => ({ produtoId: x.produto._id, quantidade: x.quantidade, descontoCentimos: descontos[i] }))
   const limpar = () => { setItens([]); usarCodigo(null); setFora([]); lerStock(); lerComissao() }
-  // Quanto ganha quem vende: a percentagem do mês (já a contar com esta venda) sobre o valor sem IVA
-  const percentagem = minha ? comissao(minha.base + conta.liquido, minha.escaloes).percentagem : 0
+  // Quanto ganha quem vende: em cada tipo de venda, a percentagem do mês sobre o valor sem IVA
+  const bases: Percentagens = {}
+  itens.forEach((x, i) => { const c = categoriaDaLinha(x.produto); bases[c] = (bases[c] ?? 0) + totais({ linhas: [{ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] }] }).liquido })
+  const ganhoVenda = minha?.percentagens && CATEGORIAS_COMISSAO.length ? ganho(bases, minha.percentagens) : 0
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
-    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, percentagem, encher,
+    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, encher,
   }
 }
 export type Carrinho = ReturnType<typeof useCarrinho>
@@ -259,7 +262,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
 /** semComissao: ninguém ganha com isto (ex. autoconsumo) */
 export function ResumoCarrinho({ carrinho, semComissao = false }: { carrinho: Carrinho; semComissao?: boolean }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta, percentagem } = carrinho
+  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
 
@@ -354,11 +357,11 @@ export function ResumoCarrinho({ carrinho, semComissao = false }: { carrinho: Ca
         <span className="text-sm text-gray-500">Total</span>
         <span className="text-2xl font-bold text-gray-900">{euros(conta.bruto)}</span>
       </div>
-      {percentagem > 0 && conta.liquido > 0 && !semComissao && (
+      {ganhoVenda > 0 && !semComissao && (
         <p className="flex items-center gap-2 rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">
           <BanknotesIcon className="h-5 w-5" />
-          <span className="mr-auto">{t.k_vai_ganhar.replace('{p}', String(percentagem).replace('.', ','))}</span>
-          <b className="text-base">{euros(Math.round((conta.liquido * percentagem) / 100))}</b>
+          <span className="mr-auto">{t.k_vai_ganhar}</span>
+          <b className="text-base">{euros(ganhoVenda)}</b>
         </p>
       )}
     </div>

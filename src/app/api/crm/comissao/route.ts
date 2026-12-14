@@ -8,7 +8,7 @@ import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { getEmployeeById, getEmployees } from '@/lib/employeeService'
 import { quem } from '@/lib/crm/historico'
 import { diaLisboa } from '@/lib/crm/estatisticas'
-import { SEM_BAR, anoDeComissoes, outroMes, vendasPagas } from '@/lib/crm/comissoes'
+import { CATEGORIAS_COMISSAO, anoDeComissoes, outroMes, vendasPagas, type Percentagens } from '@/lib/crm/comissoes'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,21 +18,21 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 /** Vendas pagas desde o início do ano e as percentagens de cada pessoa, mês a mês. Sem pessoa = da equipa toda. */
 async function dadosDoAno(mes: string, pessoa?: string) {
   const ano = mes.slice(0, 4)
-  const [bookings, doBar, comissoes]: any[] = await Promise.all([
+  const [bookings, produtos, comissoes]: any[] = await Promise.all([
     // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
     Booking.find({
       'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) },
       ...(pessoa ? { $or: [{ 'responsavel.id': pessoa }, { 'linhas.utilizador.id': pessoa }] } : {}),
     }).select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
-    Produto.find({ categoria: { $nin: SEM_BAR } }).select('_id').lean(),
+    Produto.find().select('categoria codigo').lean(),
     Comissao.find({ mes: { $gte: outroMes(`${ano}-01`, -1), $lte: `${ano}-12` }, ...(pessoa ? { pessoa } : {}) }).lean(),
   ])
-  const bar = new Set(doBar.map((x: any) => String(x._id)))
-  const vendas = vendasPagas(bookings, produto => bar.has(String(produto)))
+  const porId = new Map(produtos.map((x: any) => [String(x._id), x]))
+  const vendas = vendasPagas(bookings, produto => porId.get(String(produto)) as any)
   return (id: string) => {
-    const escaloes = Object.fromEntries(comissoes.filter((c: any) => c.pessoa === id).map((c: any) => [c.mes, c.escaloes]))
+    const percentagens: Record<string, Percentagens> = Object.fromEntries(comissoes.filter((c: any) => c.pessoa === id).map((c: any) => [c.mes, c.percentagens ?? {}]))
     const minhas = vendas.filter(v => v.pessoa === id)
-    return { escaloes, vendas: minhas, ano: anoDeComissoes(ano, minhas, escaloes) }
+    return { percentagens, vendas: minhas, ano: anoDeComissoes(ano, minhas, percentagens) }
   }
 }
 
@@ -52,36 +52,37 @@ export async function GET(req: Request) {
       const [pessoas, de] = await Promise.all([getEmployees(), dadosDoAno(mes)])
       return NextResponse.json(pessoas.map(({ id, name }) => {
         const d = de(id)
+        const esteMes = d.ano.find(m => m.mes === mes)!
         return {
-          id, nome: name, escaloes: d.escaloes[mes] ?? [], anteriores: d.escaloes[outroMes(mes, -1)] ?? [],
-          base: d.ano.find(m => m.mes === mes)!.base,
+          id, nome: name, percentagens: d.percentagens[mes] ?? {}, anteriores: d.percentagens[outroMes(mes, -1)] ?? {},
+          base: esteMes.base, bases: esteMes.bases,
           outrosMeses: d.ano.reduce((s, m) => s + (m.mes === mes ? 0 : m.valor), 0), // o que ganhou nos outros meses do ano
         }
       }))
     }
     const eu = quem(sessao).id
     const d = (await dadosDoAno(mes, eu))(eu)
-    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), escaloes: d.escaloes[mes] ?? [], itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
+    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), percentagens: d.percentagens[mes] ?? {}, itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
   } catch (e) {
     console.error('Erro na comissão:', e)
     return falha('Erro', 500)
   }
 }
 
-// PUT { id, mes, escaloes: [{ de, percentagem }] } -> a percentagem de uma pessoa num mês (só admin); lista vazia = sem comissão
+// PUT { id, mes, percentagens: { experiencias, festas, teambuilding, play_again, bar } } -> as percentagens de uma pessoa num mês (só admin); vazio ou 0 = não ganha nesse tipo
 export async function PUT(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!eAdmin(sessao)) return falha('admin', 403)
   const b = await req.json().catch(() => null)
-  if (!mongoose.Types.ObjectId.isValid(b?.id) || !MES.test(b.mes) || !Array.isArray(b.escaloes) || b.escaloes.length > 20) return falha('invalido', 400)
-  const escaloes = b.escaloes.map((e: any) => ({ de: Math.round(Number(e?.de)), percentagem: Number(e?.percentagem) }))
-  if (escaloes.some((e: any) => !(e.de >= 0 && e.percentagem > 0 && e.percentagem <= 100))) return falha('invalido', 400)
+  if (!mongoose.Types.ObjectId.isValid(b?.id) || !MES.test(b.mes) || typeof b.percentagens !== 'object' || !b.percentagens) return falha('invalido', 400)
+  const lidas = CATEGORIAS_COMISSAO.map(c => [c, Number(b.percentagens[c] ?? 0)] as const)
+  if (lidas.some(([, v]) => !(v >= 0 && v <= 100))) return falha('invalido', 400)
+  const percentagens = Object.fromEntries(lidas.filter(([, v]) => v > 0))
   try {
     if (!(await getEmployeeById(b.id))) return falha('nao_encontrado', 404)
     await ligarBD()
-    escaloes.sort((x: any, y: any) => x.de - y.de)
-    await Comissao.updateOne({ _id: `${b.id}:${b.mes}` }, { $set: { pessoa: b.id, mes: b.mes, escaloes, alteradoPor: quem(sessao) } }, { upsert: true })
+    await Comissao.updateOne({ _id: `${b.id}:${b.mes}` }, { $set: { pessoa: b.id, mes: b.mes, percentagens, alteradoPor: quem(sessao) }, $unset: { escaloes: 1 } }, { upsert: true })
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('Erro ao gravar comissão:', e)

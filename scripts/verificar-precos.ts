@@ -1,8 +1,8 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
-import { comissao, descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
+import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { anoDeComissoes, outroMes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 // Ranking para os horários: 3 h a mais para o 1º, 0 para o último; sem vendas não entra
@@ -39,8 +39,9 @@ const g = totais({ linhas: [{ quantidade: 2, precoCentimos: 2250, taxaIva: 23 }]
 assert.deepStrictEqual([g.bruto, g.liquido, g.iva, g.descontoGeral], [4000, 3252, 748, 500])
 assert.equal(totais({}).bruto, 0)
 
-const ec = [{ de: 0, percentagem: 2 }, { de: 100000, percentagem: 3.5 }]
-assert.deepStrictEqual([50000, 100000, -500].map(b => comissao(b, ec).valor), [1000, 3500, 0])
+const ec = { festas: 2, bar: 3.5 }
+assert.deepStrictEqual([ganho({ festas: 50000, bar: 100000 }, ec), ganho({ festas: -500 }, ec), ganho({ experiencias: 1000 }, ec)], [4500, 0, 0])
+assert.deepStrictEqual([categoriaDaLinha({ codigo: 'play-again', categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'drinks' }, 'teambuilding'), categoriaDaLinha({ categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'school' }, 'school'), categoriaDaLinha(undefined, 'sale')], ['play_again', 'bar', 'festas', 'experiencias', 'bar'])
 
 // Comissões: cada produto é de quem o vendeu, sem IVA, e só a parte paga no mês
 const reserva = {
@@ -48,14 +49,14 @@ const reserva = {
   linhas: [{ quantidade: 10, precoCentimos: 2460, taxaIva: 23, nome: 'Festa' }, { quantidade: 2, precoCentimos: 1230, taxaIva: 23, nome: 'Fino', produto: 'fino', utilizador: { id: 'b' } }],
   pagamentos: [{ valorCentimos: 13530, data: '2026-12-05T10:00:00Z' }, { valorCentimos: 13530, data: '2027-01-05T10:00:00Z' }],
 }
-const pagas = vendasPagas([reserva], p => p === 'fino')
+const pagas = vendasPagas([reserva], p => (p === 'fino' ? { categoria: 'drinks' } : undefined))
 const vendas = (eu: string, mes: string) => pagas.filter(x => x.pessoa === eu && x.mes === mes).map(x => [x.tipo, x.base])
-assert.deepStrictEqual(vendas('a', '2026-12'), [['kids_party', 10000]])
+assert.deepStrictEqual(vendas('a', '2026-12'), [['festas', 10000]])
 assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
 assert.deepStrictEqual(vendas('b', '2026-11'), [])
 // As percentagens só valem no mês em que foram postas
-const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': [{ de: 0, percentagem: 5 }] })
-assert.deepStrictEqual([ano2026.length, ano2026[11]], [12, { mes: '2026-12', base: 10000, percentagem: 5, valor: 500 }])
+const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': { festas: 5 } })
+assert.deepStrictEqual([ano2026.length, ano2026[11]], [12, { mes: '2026-12', base: 10000, bases: { festas: 10000 }, valor: 500 }])
 assert.equal(anoDeComissoes('2027', pagas.filter(x => x.pessoa === 'a'), { '2026-12': ec })[0].valor, 0)
 assert.deepStrictEqual([outroMes('2026-12', 1), outroMes('2027-01', -1)], ['2027-01', '2026-12'])
 

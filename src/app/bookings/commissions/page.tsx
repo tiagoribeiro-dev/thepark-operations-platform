@@ -4,18 +4,18 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
 import { useLanguage } from '@/context/LanguageContext'
-import { outroMes } from '@/lib/crm/comissoes'
-import { BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ReceiptPercentIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
+import { CATEGORIAS_COMISSAO, outroMes, type Percentagens } from '@/lib/crm/comissoes'
+import { ArrowPathIcon, BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
 import { ICONE } from '../Diario'
 import Caixa from '../Caixa'
 import Equipa from './Equipa'
 
 type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number }
-type Mes = { mes: string; base: number; valor: number; percentagem: number }
-type Minha = Mes & { itens: Venda[]; ano: Mes[] }
+type Mes = { mes: string; base: number; valor: number }
+type Minha = Mes & { itens: Venda[]; ano: Mes[]; percentagens: Percentagens }
 
-const TIPOS = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other', 'bar']
+const ICONES: Record<string, typeof ArrowPathIcon> = { experiencias: ICONE.experience, festas: ICONE.kids_party, teambuilding: ICONE.teambuilding, play_again: ArrowPathIcon, bar: ShoppingCartIcon }
 const perc = (n: number) => `${String(n).replace('.', ',')}%`
 
 // Cada um vê o que ganhou no mês e no ano (nunca o dos outros); o admin vê a equipa toda e põe as percentagens de cada mês.
@@ -55,8 +55,7 @@ export default function Comissoes() {
 
       {admin && <h2 className="pt-4 text-xl font-bold text-gray-900">{t.k_com_minhas}</h2>}
       {!minha ? <p className="py-10 text-center text-gray-400">{t.a_carregar}</p> : <>
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <Caixa nome={t.k_com_perc_de.replace('{m}', nomeMes(mes))} valor={perc(minha.percentagem)} icone={ReceiptPercentIcon} />
+        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <Caixa nome={t.k_com_vendi_em.replace('{m}', nomeMes(mes))} valor={euros(minha.base)} icone={ShoppingBagIcon} />
           <Caixa nome={t.k_com_ganhei_em.replace('{m}', nomeMes(mes))} valor={euros(minha.valor)} icone={BanknotesIcon} />
           <Caixa nome={t.k_com_ganhei_ano.replace('{a}', ano)} valor={euros(minha.ano.reduce((s, m) => s + m.valor, 0))} icone={CalendarDaysIcon} />
@@ -65,29 +64,26 @@ export default function Comissoes() {
           <section className="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100">
             <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_vendas_de.replace('{m}', nomeMes(mes))}</h2>
             <div className="divide-y divide-gray-100">
-              {TIPOS.map(tipo => ({ tipo, vendas: minha.itens.filter(x => x.tipo === tipo) }))
-                .filter(g => g.tipo !== 'other' || g.vendas.length > 0)
-                .map(g => <Tipo key={`${mes}-${g.tipo}`} {...g} percentagem={minha.percentagem} />)}
+              {CATEGORIAS_COMISSAO.map(tipo => <Tipo key={`${mes}-${tipo}`} tipo={tipo} vendas={minha.itens.filter(x => x.tipo === tipo)} percentagem={minha.percentagens[tipo] ?? 0} />)}
             </div>
           </section>
           <section className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
             <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_meses.replace('{a}', ano)}</h2>
             <table className="w-full text-sm">
               <thead className="text-xs text-gray-500">
-                <tr><th className="px-4 py-2 text-left font-medium">{t.k_mes}</th><th className="px-2 py-2 text-right font-medium">{t.k_com_vendi}</th><th className="px-2 py-2 text-right font-medium">%</th><th className="px-4 py-2 text-right font-medium">{t.k_com_ganhei}</th></tr>
+                <tr><th className="px-4 py-2 text-left font-medium">{t.k_mes}</th><th className="px-2 py-2 text-right font-medium">{t.k_com_vendi}</th><th className="px-4 py-2 text-right font-medium">{t.k_com_ganhei}</th></tr>
               </thead>
               <tbody className="divide-y divide-gray-100 tabular-nums">
                 {minha.ano.filter(m => m.mes <= atual).map(m => (
                   <tr key={m.mes} className={m.mes === mes ? 'bg-park-50' : ''}>
                     <td className="px-4 py-1.5"><button onClick={() => setMes(m.mes)} className="capitalize text-park-700 font-medium hover:underline">{nomeMes(m.mes)}</button></td>
                     <td className="px-2 py-1.5 text-right text-gray-600">{euros(m.base)}</td>
-                    <td className="px-2 py-1.5 text-right text-gray-600">{m.percentagem ? perc(m.percentagem) : '—'}</td>
                     <td className="px-4 py-1.5 text-right font-semibold text-gray-900">{euros(m.valor)}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot className="border-t-2 border-gray-200 font-bold text-gray-900 tabular-nums">
-                <tr><td className="px-4 py-2">{t.k_com_total}</td><td className="px-2 py-2 text-right">{euros(minha.ano.reduce((s, m) => s + m.base, 0))}</td><td /><td className="px-4 py-2 text-right text-park-700">{euros(minha.ano.reduce((s, m) => s + m.valor, 0))}</td></tr>
+                <tr><td className="px-4 py-2">{t.k_com_total}</td><td className="px-2 py-2 text-right">{euros(minha.ano.reduce((s, m) => s + m.base, 0))}</td><td className="px-4 py-2 text-right text-park-700">{euros(minha.ano.reduce((s, m) => s + m.valor, 0))}</td></tr>
               </tfoot>
             </table>
           </section>
@@ -102,13 +98,13 @@ function Tipo({ tipo, vendas, percentagem }: { tipo: string; vendas: Venda[]; pe
   const t = useTextosBooking()
   const ganho = (base: number) => euros(Math.round((base * percentagem) / 100))
   const base = vendas.reduce((s, x) => s + x.base, 0)
-  const Icone = tipo === 'bar' ? ShoppingCartIcon : ICONE[tipo]
+  const Icone = ICONES[tipo]
   const cabeca = (
     <>
       <span className="h-10 w-10 shrink-0 rounded-xl flex items-center justify-center text-park-600 bg-park-100"><Icone className="h-5 w-5" /></span>
       <span className="mr-auto min-w-0">
-        <span className="block font-semibold text-gray-900">{t.k_grupos[tipo]}</span>
-        <span className="block text-xs text-gray-500">{vendas.length === 1 ? t.k_venda_1 : t.k_vendas_n.replace('{n}', String(vendas.length))}</span>
+        <span className="block font-semibold text-gray-900">{t.k_cat[tipo]}</span>
+        <span className="block text-xs text-gray-500">{vendas.length === 1 ? t.k_venda_1 : t.k_vendas_n.replace('{n}', String(vendas.length))} · {perc(percentagem)}</span>
       </span>
       <span className="text-right">
         <span className="block font-bold text-park-700">{ganho(base)}</span>

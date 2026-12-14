@@ -27,7 +27,7 @@ export async function GET() {
     ])
     const noHorario = pessoas.filter(p => !foraDoHorario(p.role))
     const vendido = Object.fromEntries(noHorario.map(p => [p.id, 0]))
-    for (const v of vendasPagas(bookings as any[], () => false)) if (v.mes === mes && v.pessoa in vendido) vendido[v.pessoa] += v.base
+    for (const v of vendasPagas(bookings as any[], () => undefined)) if (v.mes === mes && v.pessoa in vendido) vendido[v.pessoa] += v.base
     return NextResponse.json({ mes, lista: rankingDeVendas(vendido).map(x => ({ ...x, nome: noHorario.find(p => p.id === x.id)!.name })) })
   } catch (e) {
     console.error('Erro no ranking de vendas:', e)
