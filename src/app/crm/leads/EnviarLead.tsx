@@ -11,24 +11,33 @@ export default function EnviarLead({ lead, equipa, aoEnviar }: { lead: string; e
   const [aberto, setAberto] = useState(false)
   const [aEnviar, setAEnviar] = useState(false)
   const [erro, setErro] = useState(false)
+  const [enviadaPara, setEnviadaPara] = useState('') // para dizer que correu bem
 
   const enviar = async (responsavelId: string, nome: string) => {
     setAberto(false)
     setErro(false)
+    setEnviadaPara('')
     setAEnviar(true)
     const r = await fetch(`/api/crm/enquiries/${lead}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ responsavelId }) }).catch(() => null)
     setAEnviar(false)
-    if (r?.ok) aoEnviar(nome)
-    else setErro(true)
+    if (!r?.ok) return setErro(true)
+    setEnviadaPara(nome)
+    setTimeout(() => setEnviadaPara(''), 6000)
+    aoEnviar(nome)
   }
   const opcao = 'block w-full text-left px-4 py-2 text-sm hover:bg-park-50 focus:bg-park-50 focus:outline-none'
 
   return (
     <div className="relative" onKeyDown={e => e.key === 'Escape' && setAberto(false)}>
       <button type="button" disabled={aEnviar} aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 bg-white rounded-md hover:bg-park-50 disabled:opacity-50">
-        <PaperAirplaneIcon className="h-4 w-4" />{t.enviar_para}
+        <PaperAirplaneIcon className={`h-4 w-4 ${aEnviar ? 'animate-pulse' : ''}`} />{aEnviar ? t.a_enviar : t.enviar_para}
       </button>
       {erro && <p role="alert" className="text-xs text-red-700 mt-1">{t.erro}</p>}
+      {enviadaPara && (
+        <p role="status" className="absolute right-0 z-20 mt-1 whitespace-nowrap rounded-md bg-green-50 border border-green-200 px-3 py-1.5 text-sm font-semibold text-green-800 shadow-sm">
+          {t.enviada_ok.replace('{n}', enviadaPara)}
+        </p>
+      )}
       {aberto && (
         <>
           <button type="button" aria-hidden tabIndex={-1} onClick={() => setAberto(false)} className="fixed inset-0 z-30 cursor-default" />
