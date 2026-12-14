@@ -41,7 +41,7 @@ assert.equal(totais({}).bruto, 0)
 
 const ec = { festas: 2, bar: 3.5 }
 assert.deepStrictEqual([ganho({ festas: 50000, bar: 100000 }, ec), ganho({ festas: -500 }, ec), ganho({ experiencias: 1000 }, ec)], [4500, 0, 0])
-assert.deepStrictEqual([categoriaDaLinha({ codigo: 'play-again', categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'drinks' }, 'teambuilding'), categoriaDaLinha({ categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'school' }, 'school'), categoriaDaLinha(undefined, 'sale'), categoriaDaLinha({ categoria: 'food', semComissao: true }, 'kids_party')], ['play_again', 'bar', 'festas', 'experiencias', 'bar', 'fora'])
+assert.deepStrictEqual([categoriaDaLinha({ codigo: 'play-again', categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'drinks' }, 'teambuilding'), categoriaDaLinha({ categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'school' }, 'school'), categoriaDaLinha(undefined, 'sale'), categoriaDaLinha({ categoria: 'food', comissao: 'nenhuma' }, 'kids_party'), categoriaDaLinha({ categoria: 'experience', comissao: 'bar' }, 'kids_party'), categoriaDaLinha({ categoria: 'room' }, 'room_rental')], ['play_again', 'bar', 'festas', 'experiencias', 'bar', 'fora', 'bar', 'fora'])
 // O plano: sobe aos 12 500 € e aos 25 000 €; o que o admin muda a uma pessoa ganha ao plano, mesmo 0
 assert.deepStrictEqual([percentagensDoMes(1_249_999).bar, percentagensDoMes(1_250_000).bar, percentagensDoMes(2_500_000).play_again, percentagensDoMes(0, { bar: 0 }).bar], [5, 10, 35, 0])
 // A linha do plano vem do que o The Park vendeu: 13 000 € -> 10% dos 100 € de bar

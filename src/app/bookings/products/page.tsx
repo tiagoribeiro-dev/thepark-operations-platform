@@ -1,5 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
+import { useSession } from 'next-auth/react'
+import { normalizarRole } from '@/lib/permissoes'
+import { categoriaDaLinha } from '@/lib/crm/comissoes'
 import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
@@ -7,6 +10,9 @@ import Categorias, { NomeCategoria } from './Categorias'
 import Descontos, { CamposDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
 
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
+
+// As colunas de comissão, pela ordem da equipa; cada produto conta só num destes (lib/crm/comissoes)
+const COMISSOES = ['experiencias', 'teambuilding', 'bar', 'festas', 'play_again']
 
 const SEM_STOCK = ['experience', 'party', 'teambuilding', 'school', 'room', 'gift_card', 'other'] // o bar tem stock; experiências, festas e salas não
 
@@ -32,6 +38,8 @@ export default function Products() {
   const [temStock, setTemStock] = useState(false)
   const [stockInicial, setStockInicial] = useState('')
   const [aGuardar, setAGuardar] = useState(false)
+  const [aMudar, setAMudar] = useState('') // produto cuja comissão está a gravar
+  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
 
   const carregar = useCallback(async () => {
     const r = await fetch('/api/crm/produtos')
@@ -94,6 +102,17 @@ export default function Products() {
     const r = await fetch(`/api/crm/produtos/${p._id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, stockMinimo }) }).catch(() => null)
     if (r?.ok) return setLista(l => l.map(x => (x._id === p._id ? { ...x, stockMinimo } : x)))
     campo.value = String(p.stockMinimo || '')
+    setErro(`${p.nome}: ${t.erro}`)
+  }
+
+  // A comissão muda-se logo na lista: carregar na marcada tira-a (o produto deixa de dar comissão)
+  const mudarComissao = async (p: Produto, c: string) => {
+    const comissao = categoriaDaLinha(p) === c ? 'nenhuma' : c
+    setErro('')
+    setAMudar(p._id!)
+    const r = await fetch(`/api/crm/produtos/${p._id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...p, comissao }) }).catch(() => null)
+    setAMudar('')
+    if (r?.ok) return setLista(l => l.map(x => (x._id === p._id ? { ...x, comissao } : x)))
     setErro(`${p.nome}: ${t.erro}`)
   }
 
@@ -229,10 +248,6 @@ export default function Products() {
               <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
               {t.p_ativo}
             </label>
-            <label className="flex items-center gap-2">
-              <input type="checkbox" checked={!!atual.semComissao} onChange={e => mudar('semComissao', e.target.checked)} className="h-4 w-4 accent-park-600" />
-              {t.p_sem_comissao}
-            </label>
           </div>
           {atual.posId && <p className="text-xs text-gray-500">{t.p_ligado}</p>}
           {!atual._id && categoriasPos.length > 0 && (
@@ -296,6 +311,7 @@ export default function Products() {
           )}
           {aMostrar.length === 0 && <p className="text-sm text-gray-500">{t.w_nada.replace('{q}', busca)}</p>}
         </div>
+        <p className="px-4 pt-2 text-xs text-gray-600">{t.p_comissao_explica}{!admin && ` ${t.p_comissao_so_admin}`}</p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
@@ -307,6 +323,7 @@ export default function Products() {
                 <th className="px-4 py-2 text-right">{t.p_stock}</th>
                 <th className="px-4 py-2 text-right" title={t.k_minimo_desc}>{t.k_minimo}</th>
                 <th className="px-4 py-2">{t.p_duracao}</th>
+                {COMISSOES.map(c => <th key={c} className="px-2 py-2 text-center normal-case bg-park-50 text-park-800">{t.k_cat_curto[c]}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
@@ -315,7 +332,6 @@ export default function Products() {
                   <td className="px-4 py-2 font-medium text-park-700">
                     {p.nome}
                     {!p.ativo && <span className="ml-2 text-xs text-amber-700">({t.p_inativo})</span>}
-                    {p.semComissao && <span className="ml-2 text-xs font-normal text-gray-500">({t.p_sem_comissao_curto})</span>}
                   </td>
                   <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria] ?? p.categoria}</td>
                   <td className="px-4 py-2 text-right text-gray-900 whitespace-nowrap">{precoUnitario(p, 1) < p.precoCentimos && <s className="mr-1.5 text-gray-400">{euros(p.precoCentimos)}</s>}{euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</td>
@@ -334,6 +350,12 @@ export default function Products() {
                     )}
                   </td>
                   <td className="px-4 py-2 text-gray-700">{p.duracaoMinutos || ''}</td>
+                  {COMISSOES.map(c => (
+                    <td key={c} className="px-2 py-2 text-center bg-park-50/40" onClick={e => e.stopPropagation()}>
+                      <input type="checkbox" checked={categoriaDaLinha(p) === c} disabled={!admin || aMudar === p._id} onChange={() => mudarComissao(p, c)}
+                        aria-label={`${p.nome}: ${t.k_cat_curto[c]}`} className="h-4 w-4 accent-park-600 disabled:opacity-50 cursor-pointer disabled:cursor-default" />
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>

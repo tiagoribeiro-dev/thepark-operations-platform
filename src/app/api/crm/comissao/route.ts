@@ -21,7 +21,7 @@ async function dadosDoAno(mes: string, pessoa?: string) {
   const [bookings, produtos, comissoes]: any[] = await Promise.all([
     // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
     Booking.find({ 'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) } }).select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
-    Produto.find().select('categoria codigo semComissao').lean(),
+    Produto.find().select('categoria codigo comissao').lean(),
     Comissao.find({ mes: { $gte: outroMes(`${ano}-01`, -1), $lte: `${ano}-12` }, ...(pessoa ? { pessoa } : {}) }).lean(),
   ])
   const porId = new Map(produtos.map((x: any) => [String(x._id), x]))

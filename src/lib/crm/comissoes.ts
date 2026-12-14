@@ -8,8 +8,8 @@ export const SEM_BAR = ['experience', 'party', 'teambuilding', 'school', 'room',
 export const CATEGORIAS_COMISSAO = ['experiencias', 'festas', 'teambuilding', 'play_again', 'bar'] as const
 export type CategoriaComissao = (typeof CATEGORIAS_COMISSAO)[number]
 export type Percentagens = Partial<Record<CategoriaComissao, number>>
-export type ProdutoComissao = { categoria?: string; codigo?: string; semComissao?: boolean }
-/** 'fora' = produtos marcados «Não conta para comissões» (menus, bar aberto, salas...): contam para o total do mês mas não dão comissão. */
+export type ProdutoComissao = { categoria?: string; codigo?: string; comissao?: string }
+/** 'fora' = produtos sem comissão (menus, bar aberto, salas...): contam para o total do mês mas não dão comissão. */
 export type TipoVenda = CategoriaComissao | 'fora'
 export type Bases = Partial<Record<TipoVenda, number>>
 
@@ -26,11 +26,13 @@ export const percentagensDoMes = (vendidoPark: number, proprias: Percentagens = 
   ...proprias,
 })
 
-/** Em que tipo de venda conta uma linha: pelo produto (Play Again, bar, festa, team building); os outros pelo tipo da reserva.
- *  Sem produto, numa venda ao balcão, é bar. Escolas e o resto contam como Experiências. */
+/** Em que tipo de venda conta uma linha: o que o admin marcou no produto (colunas em Produtos; 'nenhuma' = sem comissão).
+ *  Produto sem nada marcado (ex. acabado de criar): pela categoria e pelo tipo da reserva. Sem produto, numa venda ao balcão, é bar. */
 export function categoriaDaLinha(produto: ProdutoComissao | undefined, tipoReserva = ''): TipoVenda {
-  if (produto?.semComissao) return 'fora'
+  if (produto?.comissao === 'nenhuma') return 'fora'
+  if ((CATEGORIAS_COMISSAO as readonly string[]).includes(produto?.comissao ?? '')) return produto!.comissao as CategoriaComissao
   if (produto?.codigo === 'play-again') return 'play_again'
+  if (produto && ['room', 'gift_card'].includes(produto.categoria ?? '')) return 'fora'
   if (produto ? !SEM_BAR.includes(produto.categoria ?? 'other') : tipoReserva === 'sale') return 'bar'
   if (produto?.categoria === 'party') return 'festas'
   if (produto?.categoria === 'teambuilding') return 'teambuilding'
