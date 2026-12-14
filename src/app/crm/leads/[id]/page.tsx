@@ -173,7 +173,7 @@ export default function DetalheLead() {
             )}
             {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
           </div>
-          {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} />}
+          {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} enviada={!!e.enviada} />}
           {aVer && gestor && (
             <button onClick={abrirConta} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 rounded-md hover:bg-park-50">
               <UserPlusIcon className="h-4 w-4" />{e.cliente?.empresaId || e.cliente?.nif ? t.editar_conta : t.criar_conta}

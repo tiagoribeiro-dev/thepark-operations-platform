@@ -67,20 +67,27 @@ export async function PATCH(req: Request, { params }: Ctx) {
     // Mudar o email liga a enquiry ao cliente certo
     if (d.email !== antes.email) novo.cliente = (await ligarCliente(d, 'manual', autor)) ?? null
 
-    // Enviar a lead a um funcionário (passa a ser o responsável) ou a todos: só admins e managers
+    // Perdida: as horas da pré-reserva ficam logo livres
+    const tirar: Record<string, 1> = d.fase === 'lost' ? { bloqueio: 1 } : {}
+
+    // Enviar a lead a um funcionário (passa a ser o responsável), a todos, ou tirá-la a quem foi enviada ("ninguem"): só admins e managers.
+    // Quem a tinha recebido antes deixa de ter o aviso (foi enviada por engano).
     if (typeof corpo.responsavelId === 'string') {
       if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'gestor' }, { status: 403 })
-      const todos = corpo.responsavelId === 'todos'
-      const emp = todos ? null : await getEmployeeById(corpo.responsavelId)
-      if (!todos && !emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+      const todos = corpo.responsavelId === 'todos', ninguem = corpo.responsavelId === 'ninguem'
+      const emp = todos || ninguem ? null : await getEmployeeById(corpo.responsavelId)
+      if (!todos && !ninguem && !emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+      const funcionarios = todos || antes.enviada?.todos ? (await equipaCrm()).funcionarios : []
+      const antigos = antes.enviada ? (antes.enviada.todos ? funcionarios : [antes.responsavel?.id]) : []
+      const avisar = todos ? funcionarios : emp ? [corpo.responsavelId] : []
+      novo.porVer = Array.from(new Set([...(antes.porVer ?? []).filter((x: string) => !antigos.includes(x)), ...avisar])).filter(x => x !== autor.id)
       if (emp) novo.responsavel = { id: corpo.responsavelId, nome: emp.name }
-      novo.enviada = { todos, por: autor, em: new Date() }
-      const avisar = todos ? (await equipaCrm()).funcionarios : [corpo.responsavelId]
-      novo.porVer = Array.from(new Set([...(antes.porVer ?? []), ...avisar])).filter(x => x !== autor.id)
+      else tirar.responsavel = 1
+      if (ninguem) tirar.enviada = 1
+      else novo.enviada = { todos, por: autor, em: new Date() }
     }
 
-    // Perdida: as horas da pré-reserva ficam logo livres
-    await Enquiry.updateOne({ _id: params.id }, { $set: novo, ...(d.fase === 'lost' ? { $unset: { bloqueio: 1 } } : {}) }, { runValidators: true })
+    await Enquiry.updateOne({ _id: params.id }, { $set: novo, ...(Object.keys(tirar).length ? { $unset: tirar } : {}) }, { runValidators: true })
 
     // Os dados da pessoa mudam também na conta dela
     if (antes.cliente && d.email === antes.email) {
@@ -98,7 +105,9 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
     const campos = Object.keys(d).concat('responsavel')
     const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k !== 'responsavel' ? o?.[k] : o?.enviada?.todos ? 'Todos' : o?.[k]?.nome]))
-    await registarHistorico('enquiry', params.id, 'alterado', autor, diferencas(pick(antes), pick({ ...antes, ...novo })))
+    const depois = { ...antes, ...novo }
+    for (const k of Object.keys(tirar)) delete depois[k]
+    await registarHistorico('enquiry', params.id, 'alterado', autor, diferencas(pick(antes), pick(depois)))
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('Erro ao editar enquiry:', e)
