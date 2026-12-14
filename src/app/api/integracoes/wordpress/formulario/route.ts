@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { waitUntil } from '@vercel/functions'
-import Enquiry from '@/models/crm/Enquiry'
+import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente, origemDoEndereco } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -130,7 +130,7 @@ export async function POST(req: Request) {
   try {
     await ligarBD()
     const referenciaExterna = Number.isFinite(entryId) && entryId > 0 ? `fluentform-${formId}-${entryId}` : undefined
-    if (referenciaExterna && (await Enquiry.exists({ referenciaExterna }))) {
+    if (referenciaExterna && (await Enquiry.exists({ referenciaExterna, ...TAMBEM_APAGADAS }))) {
       return NextResponse.json({ ok: true, duplicado: true })
     }
     const enquiry = await Enquiry.create({

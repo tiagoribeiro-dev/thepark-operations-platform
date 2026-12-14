@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
 import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserIcon, UserPlusIcon } from '@heroicons/react/24/outline'
-import { eGestor, normalizarRole, podeVer } from '@/lib/permissoes'
+import { eGestor, podeVer } from '@/lib/permissoes'
 import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
 import { MUDOU } from '../AvisoLeads'
 import EnviarLead, { type Funcionario } from '../EnviarLead'
@@ -35,7 +35,6 @@ export default function DetalheLead() {
   const router = useRouter()
   const t = useTextosEnquiry()
   const { data: session } = useSession()
-  const isAdmin = normalizarRole(session?.user?.role) === 'admin'
   const gestor = eGestor(session?.user?.role)
   const reservas = podeVer(session?.user?.role, session?.user?.permissions, 'bookings')
 
@@ -50,6 +49,7 @@ export default function DetalheLead() {
   const [motivo, setMotivo] = useState({ motivoPerda: '', motivoPerdaTexto: '' })
   const [aviso, setAviso] = useState('')
   const [emailsNovos, setEmailsNovos] = useState(0)
+  const [aApagar, setAApagar] = useState(false) // a eliminar ou a recuperar
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/crm/enquiries/${id}`)
@@ -118,10 +118,15 @@ export default function DetalheLead() {
     return {}
   }
 
-  const apagar = async () => {
-    if (!confirm(t.apagar_confirmar)) return
-    const r = await fetch(`/api/crm/enquiries/${id}`, { method: 'DELETE' })
-    if (r.ok) router.push('/crm/leads')
+  // Eliminar não apaga da base: vai para "Leads apagadas", de onde se recupera
+  const apagar = async (recuperar = false) => {
+    if (!recuperar && !confirm(t.apagar_confirmar)) return
+    setAviso('')
+    setAApagar(true)
+    const r = await fetch(`/api/crm/enquiries/${id}`, { method: recuperar ? 'POST' : 'DELETE' }).catch(() => null)
+    if (r?.ok && !recuperar) return router.push('/crm/leads?vista=apagadas&eliminada=1')
+    setAApagar(false)
+    if (r?.ok) await carregar()
     else setAviso(t.erro)
   }
 
@@ -135,7 +140,7 @@ export default function DetalheLead() {
     )
 
   const e = enquiry
-  const aVer = !aEditar && !conta // nenhum formulário aberto
+  const aVer = !aEditar && !conta && !e.apagada // nenhum formulário aberto (e nada se mexe numa lead apagada)
   const empresa = gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa
   const indiceAtual = ORDEM_FASES.indexOf(e.fase)
   const aberta = !FASES_FECHADAS.includes(e.fase)
@@ -181,8 +186,18 @@ export default function DetalheLead() {
             <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
           )}
           {aVer && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
-          {isAdmin && aVer && <button onClick={apagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
+          {gestor && aVer && <button onClick={() => apagar()} disabled={aApagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50 disabled:opacity-50">{aApagar ? t.a_eliminar : t.apagar}</button>}
         </div>
+        {e.apagada && (
+          <div role="status" className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
+            <span className="mr-auto">{t.apagada_aviso.replace('{u}', e.apagada.por?.nome || '—').replace('{d}', new Date(e.apagada.em).toLocaleString('pt-PT'))}</span>
+            {gestor && (
+              <button onClick={() => apagar(true)} disabled={aApagar} className="px-3 py-1.5 font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">
+                {aApagar ? t.a_recuperar : t.recuperar}
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Fases */}
         <div className="flex overflow-x-auto gap-1 mt-3">

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
-import Enquiry from '@/models/crm/Enquiry'
+import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
 import Cliente from '@/models/crm/Cliente'
 import '@/models/crm/Booking' // regista o modelo para o populate('booking')
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
+import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
 import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
@@ -26,7 +26,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const enquiry = await Enquiry.findById(params.id).populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
+    // Os admins e managers também abrem as apagadas, para as poderem recuperar
+    const enquiry = await Enquiry.findOne({ _id: params.id, ...(eGestor(sessao.user.role) ? TAMBEM_APAGADAS : {}) }).populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
     if (!enquiry || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     await Enquiry.updateOne({ _id: params.id }, { $pull: { porVer: String(sessao.user.id) } }, { timestamps: false }) // o aviso já não é novidade
     const [atividades, historico] = await Promise.all([
@@ -105,21 +106,28 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
 }
 
-// DELETE -> só admin
-export async function DELETE(_req: Request, { params }: Ctx) {
+// DELETE -> eliminar (admins e managers): não sai da base, vai para "Leads apagadas"; POST -> recuperá-la
+export const DELETE = (_req: Request, { params }: Ctx) => apagarOuRecuperar(params.id, true)
+export const POST = (_req: Request, { params }: Ctx) => apagarOuRecuperar(params.id, false)
+
+async function apagarOuRecuperar(id: string, apagar: boolean) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
-  if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
-  if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+  if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'Só os admins e managers podem eliminar leads.' }, { status: 403 })
+  if (!idValido(id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const r = await Enquiry.deleteOne({ _id: params.id })
-    if (!r.deletedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    await Atividade.deleteMany({ entidade: 'enquiry', entidadeId: params.id })
-    await registarHistorico('enquiry', params.id, 'apagado', quem(sessao))
+    const autor = quem(sessao)
+    const r = await Enquiry.updateOne(
+      { _id: id, apagada: { $exists: !apagar } },
+      apagar ? { $set: { apagada: { por: autor, em: new Date() } } } : { $unset: { apagada: 1 } },
+    )
+    if (!r.matchedCount) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (apagar) await registarHistorico('enquiry', id, 'apagado', autor)
+    else await registarHistorico('enquiry', id, 'alterado', autor, [{ campo: 'apagada', de: true, para: false }])
     return NextResponse.json({ ok: true })
   } catch (e) {
-    console.error('Erro ao apagar enquiry:', e)
-    return NextResponse.json({ error: 'Erro ao apagar' }, { status: 500 })
+    console.error('Erro ao eliminar/recuperar enquiry:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
   }
 }

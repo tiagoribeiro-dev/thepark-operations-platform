@@ -29,7 +29,10 @@ export async function GET(req: Request) {
 
   const filtro: Record<string, any> = {}
   if ((FASES as readonly string[]).includes(fase)) filtro.fase = fase
-  else if (vista !== 'todas') filtro.fase = { $nin: FASES_FECHADAS }
+  else if (vista !== 'todas' && vista !== 'apagadas') filtro.fase = { $nin: FASES_FECHADAS }
+  if (vista === 'apagadas') {
+    if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'Sem acesso' }, { status: 403 })
+  }
   if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
   const origem = p.get('origem') ?? ''
@@ -44,13 +47,14 @@ export async function GET(req: Request) {
 
   try {
     await ligarBD()
-    const visiveis = { $and: [await leadsVisiveis(sessao), filtro] }
+    // "apagada" tem de ficar cá em cima: é aí que o modelo vê se a pesquisa pede as leads apagadas
+    const visiveis = { $and: [await leadsVisiveis(sessao), filtro], ...(vista === 'apagadas' ? { apagada: { $exists: true } } : {}) }
     const [enquiries, total] = await Promise.all([
       Enquiry.find(visiveis)
-        .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : { createdAt: -1 })
+        .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 })
         .skip((pagina - 1) * POR_PAGINA)
         .limit(POR_PAGINA)
-        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos')
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos apagada')
         .populate('cliente', 'empresaId')
         .lean(),
       Enquiry.countDocuments(visiveis),

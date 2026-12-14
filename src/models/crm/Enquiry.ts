@@ -84,9 +84,21 @@ const EnquirySchema = new Schema(
     referenciaExterna: { type: String },
 
     criadoPor: { id: String, nome: String },
+    apagada: { type: new Schema({ por: { id: String, nome: String }, em: Date }, { _id: false }), default: undefined }, // em "Leads apagadas"
   },
   { timestamps: true, collection: 'crm_enquiries' },
 )
+
+/** Junta-se a uma pesquisa para trazer também as leads apagadas. */
+export const TAMBEM_APAGADAS = { apagada: 'todas' }
+// Eliminar uma lead não a tira da base: fica marcada e sai de todas as pesquisas, a não ser que a pesquisa fale de "apagada"
+function semApagadas(this: any) {
+  const f = this.getFilter()
+  if (f.apagada === 'todas') delete f.apagada
+  else if (!('apagada' in f)) this.where({ apagada: { $exists: false } })
+}
+EnquirySchema.pre(['find', 'findOne', 'countDocuments', 'distinct'], semApagadas)
+EnquirySchema.pre('aggregate', function () { this.pipeline().unshift({ $match: { apagada: { $exists: false } } }) })
 
 EnquirySchema.index({ createdAt: -1 })
 EnquirySchema.index({ fase: 1, createdAt: -1 })

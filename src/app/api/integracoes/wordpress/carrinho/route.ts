@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import EmailTemplate from '@/models/crm/EmailTemplate'
-import Enquiry from '@/models/crm/Enquiry'
+import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -116,7 +116,7 @@ export async function POST(req: Request) {
   try {
     await ligarBD()
     const referenciaExterna = `woo-carrinho-${id}`
-    if (await Enquiry.exists({ referenciaExterna })) return NextResponse.json({ ok: true, duplicado: true })
+    if (await Enquiry.exists({ referenciaExterna, ...TAMBEM_APAGADAS })) return NextResponse.json({ ok: true, duplicado: true })
     const lead = await Enquiry.create({
       ...d,
       numero: await proximoNumero('ENQ', 6),

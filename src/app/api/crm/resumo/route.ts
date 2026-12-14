@@ -41,18 +41,19 @@ export async function GET(req: Request) {
       Enquiry.find({ ...abertas, dataLimite: { $gt: '', $lte: hoje } }).sort({ dataLimite: 1 }).limit(12).select('nome apelido empresa fase dataLimite telefone').lean<any[]>(),
       Enquiry.find({ ...minhas, fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.aceiteEm': -1, 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
       Atividade.find({ ...(gestor ? {} : { $or: [{ 'responsavel.id': eu }, { responsavel: null, 'utilizador.id': eu }] }), tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
-      EmailMensagem.find({ ...delas, direcao: 'recebido', lido: false }).sort({ data: -1 }).limit(12).select('entidadeId de assunto texto data').lean<any[]>(),
+      EmailMensagem.find({ ...delas, direcao: 'recebido', lido: false }).sort({ data: -1 }).limit(12).select('entidade entidadeId de assunto texto data').lean<any[]>(),
     ])
     const leads = await Enquiry.find({ _id: { $in: [...tarefas, ...emails].map(x => x.entidadeId) } }).select('nome apelido').lean<any[]>()
     const porId = new Map(leads.map(l => [String(l._id), nome(l)]))
+    const daLeadQueExiste = (x: any) => x.entidade !== 'enquiry' || porId.has(x.entidadeId) // as das leads apagadas não aparecem
     return NextResponse.json({
       eu,
       clientes, novos30, abertas: nAbertas, novas: nNovas, paradas: nParadas,
       listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: l.responsavel?.nome ?? '' })),
       followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),
       bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio })),
-      tarefas: tarefas.map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
-      emails: emails.map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) || x.de, assunto: x.assunto, texto: String(x.texto ?? '').slice(0, 160), data: x.data })),
+      tarefas: tarefas.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
+      emails: emails.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) || x.de, assunto: x.assunto, texto: String(x.texto ?? '').slice(0, 160), data: x.data })),
     })
   } catch (e) {
     console.error('Erro no resumo CRM:', e)

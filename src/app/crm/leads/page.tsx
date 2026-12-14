@@ -45,6 +45,7 @@ function ListaEnquiries() {
   const irPara = useCallback(
     (mudar: Record<string, string>) => {
       const p = new URLSearchParams(params.toString())
+      p.delete('eliminada') // a mensagem só aparece logo a seguir a eliminar
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
       router.push(`/crm/leads${p.toString() ? `?${p}` : ''}`)
     },
@@ -59,10 +60,12 @@ function ListaEnquiries() {
       .finally(() => setACarregar(false))
   }, [q, fase, origem, vista, pagina, versao])
 
-  const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas }
+  const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas, apagadas: t.vista_apagadas }
+  const vistas = gestor ? [...VISTAS, 'apagadas' as const] : VISTAS
 
   return (
     <>
+    {params.get('eliminada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.eliminada_ok}</p>}
     {params.get('enviada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.b2b_enviada}</p>}
     <AvisoLeads aoEnviar={() => setVersao(n => n + 1)} />
     <div className="bg-white rounded-lg border border-gray-200">
@@ -80,7 +83,7 @@ function ListaEnquiries() {
       {/* Vistas (como as "list views" do Salesforce) + filtros */}
       <div className="p-4 flex flex-wrap gap-3 border-b border-gray-200 items-center">
         <div className="flex rounded-md border border-gray-300 overflow-hidden text-sm">
-          {VISTAS.map(v => (
+          {vistas.map(v => (
             <button
               key={v}
               onClick={() => irPara({ vista: v === 'abertas' ? '' : v, pagina: '' })}

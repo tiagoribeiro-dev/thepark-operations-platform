@@ -19,7 +19,8 @@ export async function GET() {
     const tarefas: any[] = await Atividade.find({ tipo: 'task', concluida: false, 'responsavel.id': String(sessao.user.id) }).sort({ dataLimite: 1 }).limit(100).lean()
     const leads: any[] = await Enquiry.find({ _id: { $in: tarefas.map(x => x.entidadeId) } }).select('nome apelido telefone email numero').lean()
     const porId = new Map(leads.map(l => [String(l._id), l]))
-    return NextResponse.json(tarefas.map(x => {
+    // Sem as das leads apagadas (essas não vêm na pesquisa acima)
+    return NextResponse.json(tarefas.filter(x => x.entidade !== 'enquiry' || porId.has(x.entidadeId)).map(x => {
       const l = porId.get(x.entidadeId)
       return {
         _id: String(x._id), leadId: x.entidadeId, assunto: x.assunto, descricao: x.descricao, dataLimite: x.dataLimite, pediu: x.utilizador?.nome ?? '',
