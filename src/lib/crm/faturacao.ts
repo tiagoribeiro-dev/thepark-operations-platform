@@ -219,7 +219,7 @@ type Dados = {
   nome: string
   modo: 'normal' | 'tests'
   formato: string // do talão
-  atendente?: string // quem faturou no Office (o "Operador" é o dono da chave do Cloudware)
+  atendente?: string // quem faturou no Office (o "Operador" é o dono da chave do Cloudware); sai por cima do "V/ Ref." com o nº da reserva
 }
 
 /** Corpo da fatura-recibo, ou o motivo (em português) por que não se pode emitir. */
@@ -259,7 +259,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   }
 
   // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
-  const notas = [atendente && `Atendido por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+  const notas = [atendente && `Feito por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
 
   return {
     corpo: {
