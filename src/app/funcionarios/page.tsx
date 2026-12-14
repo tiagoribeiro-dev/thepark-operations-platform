@@ -2,7 +2,7 @@
 import React, { useState, useEffect, useRef } from 'react'
 import { useSession } from 'next-auth/react'
 import { Employee } from '@/types/employee'
-import { ROLES, GRUPOS, QUADRADOS_BASE, normalizarRole, type Role, type Quadrado, type Grupo } from '@/lib/permissoes'
+import { ROLES, GRUPOS, quadradosDaRole, normalizarRole, type Role, type Quadrado, type Grupo } from '@/lib/permissoes'
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -71,8 +71,9 @@ export default function FuncionariosPage(): JSX.Element {
   }
   const nomeGrupo: Record<Grupo, string> = { rh: t.sec_rh, administracao: t.sec_admin, comercial: t.sec_comercial, marketing: t.sec_marketing }
 
-  // Marcar/desmarcar um quadrado, ou um grupo inteiro (só os quadrados extra; os de base estão sempre)
-  const extrasDoGrupo = (g: Grupo) => GRUPOS[g].filter(q => !QUADRADOS_BASE.includes(q))
+  // Marcar/desmarcar um quadrado, ou um grupo inteiro (só os quadrados extra; os que vêm com a role estão sempre)
+  const fixos = quadradosDaRole(role)
+  const extrasDoGrupo = (g: Grupo) => GRUPOS[g].filter(q => !fixos.includes(q))
   const alternarQuadrado = (q: Quadrado) =>
     setPermissions(p => (p.includes(q) ? p.filter(x => x !== q) : [...p, q]))
   const alternarGrupo = (g: Grupo) => {
@@ -407,7 +408,7 @@ export default function FuncionariosPage(): JSX.Element {
                             </label>
                             <div className="space-y-1.5 pl-1">
                               {GRUPOS[g].map(q => {
-                                const base = QUADRADOS_BASE.includes(q)
+                                const base = fixos.includes(q)
                                 return (
                                   <label key={q} className={`flex items-center gap-2 text-sm ${base ? 'text-gray-400' : 'text-gray-700 cursor-pointer'}`}>
                                     <input

@@ -56,11 +56,11 @@ export const HREF: Record<Quadrado, string> = {
   minhasHoras: '/minhas-horas',
 }
 
-// Os 4 de sempre: toda a gente (Host, Manager, Admin) vê-os, não se podem tirar
+// Os de sempre: Hosts e Managers veem-nos, não se podem tirar
 export const QUADRADOS_BASE: Quadrado[] = ['reservas', 'checkin', 'disponibilidade', 'horario', 'minhasHoras']
 
-// Os que o admin pode dar a mais a um Host/Manager
-export const QUADRADOS_EXTRA: Quadrado[] = ['funcionarios', 'adminpanel', 'clientes', 'horas', 'criarHorarios', 'crm', 'bookings', 'marketing']
+/** Os quadrados que vêm com a role e não se tiram. Marketing só tem o CRM e o Marketing; o resto o admin dá-lhe se quiser. */
+export const quadradosDaRole = (role: unknown): Quadrado[] => (normalizarRole(role) === 'marketing' ? ['crm', 'marketing'] : QUADRADOS_BASE)
 
 // Ordem em que aparecem no portal "simples" (Host/Manager)
 export const ORDEM_QUADRADOS: Quadrado[] = [
@@ -77,17 +77,16 @@ export const GRUPOS: Record<Grupo, Quadrado[]> = {
   marketing: ['marketing'],
 }
 
-/** Limpa a lista vinda do browser/base de dados: só quadrados extra válidos, sem repetidos. */
+/** Limpa a lista vinda do browser/base de dados: só quadrados válidos, sem repetidos (os de base também, para a role Marketing). */
 export function normalizarPermissoes(lista: unknown): Quadrado[] {
   if (!Array.isArray(lista)) return []
-  return QUADRADOS_EXTRA.filter(q => lista.includes(q))
+  return ORDEM_QUADRADOS.filter(q => lista.includes(q))
 }
 
 /** Pode esta pessoa ver/usar este quadrado? */
 export function podeVer(role: unknown, permissoes: unknown, quadrado: Quadrado): boolean {
   if (normalizarRole(role) === 'admin') return true
-  if (QUADRADOS_BASE.includes(quadrado)) return true
-  if (quadrado === 'marketing' && normalizarRole(role) === 'marketing') return true // a página de Marketing vem com a role
+  if (quadradosDaRole(role).includes(quadrado)) return true
   return normalizarPermissoes(permissoes).includes(quadrado)
 }
 
@@ -98,7 +97,7 @@ export function quadradosVisiveis(role: unknown, permissoes: unknown): Quadrado[
 
 /** Que quadrado protege esta página? (para o middleware) */
 export function quadradoDaPagina(pathname: string): Quadrado | null {
-  for (const q of QUADRADOS_EXTRA) {
+  for (const q of ORDEM_QUADRADOS) {
     const href = HREF[q]
     if (pathname === href || pathname.startsWith(href + '/')) return q
   }
