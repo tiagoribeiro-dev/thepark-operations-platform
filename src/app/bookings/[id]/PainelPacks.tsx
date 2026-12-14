@@ -77,6 +77,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
               <h2 className="text-lg font-bold text-gray-900">{t.bar_titulo}</h2>
               <span className="text-sm text-gray-600">{t.bar_info.replace('{n}', String(bar.pessoas)).replace('{d}', tempo(bar.minutos))}</span>
             </div>
+            <p className="font-semibold text-gray-900">{t.bar_registadas.replace('{n}', String(soma(doPack('bar-aberto'))))}</p>
             {!ini ? (
               <div className="flex items-end gap-2">
                 <label className="block">
@@ -133,6 +134,8 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
           id={id}
           pack={aRegistar}
           limite={aRegistar === 'bebidas' ? faltam : undefined}
+          registadas={soma(doPack(aRegistar))}
+          bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }) } : undefined}
           aoFechar={() => setARegistar(null)}
           aoRegistar={async a => { setAviso(a); await aoMudar() }}
         />
@@ -166,7 +169,8 @@ function Lista({ t, lista, aoAnular }: { t: ReturnType<typeof useTextosBooking>;
 }
 
 /** Escolher as bebidas servidas, como na Venda, mas sem cobrar. */
-function RegistarBebidas({ id, pack, limite, aoFechar, aoRegistar }: { id: string; pack: Pack; limite?: number; aoFechar: () => void; aoRegistar: (aviso: string) => Promise<void> }) {
+type BarNaJanela = { tempo: string; pausado: boolean; aEnviar: boolean; mudar: () => void }
+function RegistarBebidas({ id, pack, limite, registadas, bar, aoFechar, aoRegistar }: { id: string; pack: Pack; limite?: number; registadas: number; bar?: BarNaJanela; aoFechar: () => void; aoRegistar: (aviso: string) => Promise<void> }) {
   const t = useTextosBooking()
   const carrinho = useCarrinho(1)
   const { itens, mudarQtd } = carrinho
@@ -192,11 +196,20 @@ function RegistarBebidas({ id, pack, limite, aoFechar, aoRegistar }: { id: strin
   return (
     <div role="dialog" aria-modal="true" aria-label={t.pk_registar} onKeyDown={e => e.key === 'Escape' && aoFechar()} className="fixed inset-0 z-50 bg-black/40 flex items-end sm:items-center justify-center sm:p-4">
       <div className="w-full max-w-6xl h-[92vh] bg-gray-50 rounded-t-3xl sm:rounded-3xl shadow-xl overflow-hidden flex flex-col">
-        <div className="flex items-center justify-between px-5 py-3 bg-white border-b border-gray-200">
-          <h2 className="text-lg font-bold text-gray-900">{t.pk_registar} · {pack === 'bar-aberto' ? t.bar_titulo : t.pk_titulo}</h2>
+        <div className="flex flex-wrap items-center gap-2 px-5 py-3 bg-white border-b border-gray-200">
+          <h2 className="text-lg font-bold text-gray-900 mr-auto">{t.pk_registar} · {pack === 'bar-aberto' ? t.bar_titulo : t.pk_titulo}</h2>
+          <span className="px-3 py-1 rounded-full text-sm font-bold bg-gray-100 text-gray-800">{t.bar_registadas.replace('{n}', String(registadas))}</span>
           {limite !== undefined && (
-            <span role="status" className={`ml-auto mr-2 px-3 py-1 rounded-full text-sm font-bold ${acima ? 'bg-red-100 text-red-700' : 'bg-park-50 text-park-800'}`}>
+            <span role="status" className={`px-3 py-1 rounded-full text-sm font-bold ${acima ? 'bg-red-100 text-red-700' : 'bg-park-50 text-park-800'}`}>
               {t.pk_faltam.replace('{n}', String(Math.max(0, limite - n)))}
+            </span>
+          )}
+          {bar && (
+            <span className={`flex items-center gap-2 pl-3 pr-1 py-1 rounded-full text-sm font-bold ${bar.pausado ? 'bg-amber-100 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
+              <span className="tabular-nums">{bar.tempo}</span>
+              <button type="button" onClick={bar.mudar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-current hover:bg-gray-50 disabled:opacity-50">
+                {bar.aEnviar ? t.p_a_guardar : bar.pausado ? <><PlayIcon className="h-4 w-4" />{t.bar_retomar}</> : <><PauseIcon className="h-4 w-4" />{t.bar_pausar}</>}
+              </button>
             </span>
           )}
           <button type="button" onClick={aoFechar} aria-label={t.cancelar} className="p-2 rounded-full text-gray-500 hover:bg-gray-100"><XMarkIcon className="h-6 w-6" /></button>
