@@ -125,8 +125,9 @@ export async function POST(req: Request) {
       'website',
       SITE,
     )
-    // A caixa "receber novidades e promoções" do checkout: '1' marcada, '0' tirada, vazio = encomenda antiga (não mexe)
-    if (cliente && ['0', '1'].includes(String(c.novidades ?? ''))) await Cliente.updateOne({ _id: cliente }, { $set: { aceitaMarketing: String(c.novidades) === '1' } })
+    // A caixa "receber novidades e promoções" do checkout (vem desmarcada): só quem a marca passa a aceitar.
+    // Não a marcar não tira um "sim" dado antes; para deixar de receber há o link em cada email.
+    if (cliente && String(c.novidades ?? '') === '1') await Cliente.updateOne({ _id: cliente }, { $set: { aceitaMarketing: true } })
     const encomenda = {
       id,
       numero: txt(e.numero, 30) || String(id),
