@@ -1,17 +1,43 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { CATEGORIAS_COMISSAO, ganho, outroMes, type CategoriaComissao, type Percentagens } from '@/lib/crm/comissoes'
+import { CATEGORIAS_COMISSAO, PLANO_COMISSOES, ganho, outroMes, percentagensDoMes, type Bases, type CategoriaComissao, type Percentagens } from '@/lib/crm/comissoes'
 import { useTextosBooking, euros } from '../textos'
 
-type Pessoa = { id: string; nome: string; percentagens: Percentagens; anteriores: Percentagens; base: number; bases: Percentagens; outrosMeses: number }
+type Pessoa = { id: string; nome: string; proprias: Percentagens; anteriores: Percentagens; base: number; bases: Bases; outrosMeses: number }
 
-const campo = 'w-16 px-2 py-1.5 text-right text-base font-semibold border border-gray-300 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
-const escrito = (n?: number) => (n ? String(n).replace('.', ',') : '')
-const numero = (v: string) => Number(v.replace(',', '.') || 0)
+const campo = 'w-16 px-2 py-1.5 text-right text-base font-semibold border rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500 placeholder:font-normal placeholder:text-gray-400'
+const escrito = (n?: number) => (n === undefined ? '' : String(n).replace('.', ','))
 const so = (v: string) => v.replace(/[^\d.,]/g, '')
-const vazio = (p: Percentagens) => !CATEGORIAS_COMISSAO.some(c => p[c])
+const vazio = (p: Percentagens) => !CATEGORIAS_COMISSAO.some(c => p[c] !== undefined)
+const perc = (n: number) => `${String(n).replace('.', ',')}%`
 
-/** A equipa toda num mês: escreve-se a percentagem de cada pessoa em cada tipo de venda e vê-se logo quanto ganha. Só admin. */
+/** O plano da casa: as percentagens de cada tipo de venda em cada escalão (o que a pessoa vendeu no mês, sem IVA). */
+export function PlanoComissoes() {
+  const t = useTextosBooking()
+  return (
+    <div className="overflow-x-auto">
+      <table className="text-sm tabular-nums">
+        <caption className="text-left font-semibold text-gray-900 pb-1">{t.k_com_plano}</caption>
+        <thead className="text-xs text-gray-600">
+          <tr>
+            <th className="pr-4 py-1 text-left font-medium">{t.k_com_vendas_mes}</th>
+            {CATEGORIAS_COMISSAO.map(c => <th key={c} className="px-2 py-1 text-right font-medium">{t.k_cat[c]}</th>)}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-gray-100">
+          {PLANO_COMISSOES.map((e, i) => (
+            <tr key={e.ate}>
+              <td className="pr-4 py-1 text-gray-700 whitespace-nowrap">{e.ate === Infinity ? `≥ ${euros(PLANO_COMISSOES[i - 1].ate)}` : `< ${euros(e.ate)}`}</td>
+              {CATEGORIAS_COMISSAO.map(c => <td key={c} className="px-2 py-1 text-right text-gray-900">{perc(e.percentagens[c])}</td>)}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** A equipa toda num mês: cada pessoa ganha pelo plano, e o admin pode mudar a percentagem de um tipo só a essa pessoa. Só admin. */
 export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes: (m: string) => string; aoMudar: () => void }) {
   const t = useTextosBooking()
   const [pessoas, setPessoas] = useState<Pessoa[] | null>(null)
@@ -25,16 +51,16 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
     return () => { vale = false }
   }, [mes]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const gravar = async (p: Pessoa, percentagens: Percentagens) => {
+  const gravar = async (p: Pessoa, proprias: Percentagens) => {
     setErro('')
-    const r = await fetch('/api/crm/comissao', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, mes, percentagens }) }).catch(() => null)
+    const r = await fetch('/api/crm/comissao', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, mes, percentagens: proprias }) }).catch(() => null)
     if (!r?.ok) return setErro(`${p.nome}: ${t.erro}`), false
-    setPessoas(l => l!.map(x => (x.id === p.id ? { ...x, percentagens } : x)))
+    setPessoas(l => l!.map(x => (x.id === p.id ? { ...x, proprias } : x)))
     aoMudar()
     return true
   }
 
-  const porCopiar = (pessoas ?? []).filter(p => vazio(p.percentagens) && !vazio(p.anteriores))
+  const porCopiar = (pessoas ?? []).filter(p => vazio(p.proprias) && !vazio(p.anteriores))
   const copiar = async () => {
     setACopiar(true)
     await Promise.all(porCopiar.map(p => gravar(p, p.anteriores)))
@@ -44,7 +70,7 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
 
   const ano = mes.slice(0, 4)
   const linhas = (pessoas ?? []).map(p => {
-    const valor = ganho(p.bases, p.percentagens)
+    const valor = ganho(p.bases, percentagensDoMes(p.base, p.proprias))
     return { p, valor, ano: p.outrosMeses + valor }
   })
   const soma = (f: (l: (typeof linhas)[number]) => number) => euros(linhas.reduce((s, l) => s + f(l), 0))
@@ -53,8 +79,9 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
 
   return (
     <section className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-      <div className="p-4 space-y-2 border-b border-gray-100">
+      <div className="p-4 space-y-3 border-b border-gray-100">
         <h2 className="text-lg font-bold text-gray-900">{t.k_com_equipa.replace('{m}', nomeMes(mes))}</h2>
+        <PlanoComissoes />
         <p className="text-gray-600">{t.k_com_como.replace('{m}', nomeMes(mes))}</p>
         <p className="text-sm text-gray-500">{t.k_com_exemplo}</p>
         {porCopiar.length > 0 && (
@@ -82,7 +109,10 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
                   <td className="pl-4 px-3 py-3.5 font-semibold text-gray-900">{p.nome}</td>
                   {CATEGORIAS_COMISSAO.map(c => (
                     <td key={`${c}-${copias}`} className="px-3 py-2">
-                      <Percentagem pessoa={p} categoria={c} aoGravar={n => gravar(p, { ...p.percentagens, [c]: n })} />
+                      <Percentagem pessoa={p} categoria={c} aoGravar={n => {
+                        const { [c]: _, ...resto } = p.proprias
+                        return gravar(p, n === undefined ? resto : { ...resto, [c]: n })
+                      }} />
                     </td>
                   ))}
                   <td className={`${num} pt-3.5 text-gray-700`}>{euros(p.base)}</td>
@@ -106,16 +136,17 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
   )
 }
 
-/** A percentagem de uma pessoa num tipo de venda, e por baixo quanto vendeu nesse tipo. Grava ao sair do campo. */
-function Percentagem({ pessoa, categoria, aoGravar }: { pessoa: Pessoa; categoria: CategoriaComissao; aoGravar: (n: number) => Promise<boolean> }) {
+/** A percentagem de uma pessoa num tipo de venda: vazio = a do plano (em cinzento); um número = só dela. Por baixo, quanto vendeu nesse tipo. Grava ao sair do campo. */
+function Percentagem({ pessoa, categoria, aoGravar }: { pessoa: Pessoa; categoria: CategoriaComissao; aoGravar: (n: number | undefined) => Promise<boolean> }) {
   const t = useTextosBooking()
-  const [valor, setValor] = useState(() => escrito(pessoa.percentagens[categoria]))
+  const [valor, setValor] = useState(() => escrito(pessoa.proprias[categoria]))
   const [estado, setEstado] = useState<'' | 'a_gravar' | 'ok' | 'mal'>('')
+  const doPlano = percentagensDoMes(pessoa.base)[categoria]
 
   const gravar = async () => {
-    const n = numero(valor)
-    if (!(n >= 0 && n <= 100)) return setEstado('mal')
-    if (n === (pessoa.percentagens[categoria] ?? 0)) return setEstado('')
+    const n = valor.trim() === '' ? undefined : Number(valor.replace(',', '.'))
+    if (n !== undefined && !(n >= 0 && n <= 100)) return setEstado('mal')
+    if (n === pessoa.proprias[categoria]) return setEstado('')
     setEstado('a_gravar')
     setEstado((await aoGravar(n)) ? 'ok' : '')
   }
@@ -123,8 +154,9 @@ function Percentagem({ pessoa, categoria, aoGravar }: { pessoa: Pessoa; categori
   return (
     <div className="space-y-0.5">
       <span className="flex items-center gap-1">
-        <input value={valor} onChange={e => { setValor(so(e.target.value)); setEstado('') }} onBlur={gravar} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} disabled={estado === 'a_gravar'} inputMode="decimal" placeholder="0"
-          aria-label={t.k_com_perc_pessoa.replace('{c}', t.k_cat[categoria]).replace('{n}', pessoa.nome)} className={`${campo} disabled:opacity-60`} />
+        <input value={valor} onChange={e => { setValor(so(e.target.value)); setEstado('') }} onBlur={gravar} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} disabled={estado === 'a_gravar'} inputMode="decimal" placeholder={escrito(doPlano)}
+          aria-label={t.k_com_perc_pessoa.replace('{c}', t.k_cat[categoria]).replace('{n}', pessoa.nome).replace('{p}', escrito(doPlano))}
+          className={`${campo} ${valor ? 'border-park-500 bg-park-50' : 'border-gray-300 bg-white'} disabled:opacity-60`} />
         <span className="text-gray-600">%</span>
       </span>
       <span className="block text-xs text-gray-500 whitespace-nowrap">{euros(pessoa.bases[categoria] ?? 0)}</span>

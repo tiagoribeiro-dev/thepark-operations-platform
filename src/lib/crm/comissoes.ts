@@ -8,11 +8,28 @@ export const SEM_BAR = ['experience', 'party', 'teambuilding', 'school', 'room',
 export const CATEGORIAS_COMISSAO = ['experiencias', 'festas', 'teambuilding', 'play_again', 'bar'] as const
 export type CategoriaComissao = (typeof CATEGORIAS_COMISSAO)[number]
 export type Percentagens = Partial<Record<CategoriaComissao, number>>
-export type ProdutoComissao = { categoria?: string; codigo?: string }
+export type ProdutoComissao = { categoria?: string; codigo?: string; semComissao?: boolean }
+/** 'fora' = produtos marcados «Não conta para comissões» (menus, bar aberto, salas...): contam para o total do mês mas não dão comissão. */
+export type TipoVenda = CategoriaComissao | 'fora'
+export type Bases = Partial<Record<TipoVenda, number>>
+
+/** O plano da casa, sobre o valor sem IVA: as percentagens sobem com tudo o que a pessoa vendeu no mês. */
+export const PLANO_COMISSOES: { ate: number; percentagens: Required<Percentagens> }[] = [
+  { ate: 1_250_000, percentagens: { experiencias: 5, festas: 5, teambuilding: 5, play_again: 25, bar: 5 } },
+  { ate: 2_500_000, percentagens: { experiencias: 10, festas: 10, teambuilding: 10, play_again: 30, bar: 10 } },
+  { ate: Infinity, percentagens: { experiencias: 15, festas: 15, teambuilding: 15, play_again: 35, bar: 15 } },
+]
+
+/** As percentagens de uma pessoa num mês: as do escalão a que chegou, menos as que o admin mudou só para ela. */
+export const percentagensDoMes = (vendido: number, proprias: Percentagens = {}): Required<Percentagens> => ({
+  ...PLANO_COMISSOES.find(e => vendido < e.ate)!.percentagens,
+  ...proprias,
+})
 
 /** Em que tipo de venda conta uma linha: pelo produto (Play Again, bar, festa, team building); os outros pelo tipo da reserva.
- *  Sem produto, numa venda ao balcão, é bar. Escolas, salas e o resto contam como Experiências. */
-export function categoriaDaLinha(produto: ProdutoComissao | undefined, tipoReserva = ''): CategoriaComissao {
+ *  Sem produto, numa venda ao balcão, é bar. Escolas e o resto contam como Experiências. */
+export function categoriaDaLinha(produto: ProdutoComissao | undefined, tipoReserva = ''): TipoVenda {
+  if (produto?.semComissao) return 'fora'
   if (produto?.codigo === 'play-again') return 'play_again'
   if (produto ? !SEM_BAR.includes(produto.categoria ?? 'other') : tipoReserva === 'sale') return 'bar'
   if (produto?.categoria === 'party') return 'festas'
@@ -23,7 +40,7 @@ export function categoriaDaLinha(produto: ProdutoComissao | undefined, tipoReser
 }
 
 /** O que se ganha: em cada tipo, o vendido (sem IVA) vezes a percentagem desse tipo. */
-export const ganho = (bases: Percentagens, p: Percentagens = {}) =>
+export const ganho = (bases: Bases, p: Percentagens = {}) =>
   CATEGORIAS_COMISSAO.reduce((s, c) => s + Math.max(0, Math.round(((bases[c] ?? 0) * (p[c] ?? 0)) / 100)), 0)
 
 /** O mês (AAAA-MM) que fica n meses antes ou depois. */
@@ -70,12 +87,15 @@ export function rankingDeVendas(vendido: Record<string, number>, horas = 3) {
     .sort((a, b) => a.lugar - b.lugar)
 }
 
-/** O ano de uma pessoa, mês a mês: o que vendeu (no total e em cada tipo) e o que ganhou com as percentagens desse mês. */
-export function anoDeComissoes(ano: string, vendas: { mes: string; tipo: string; base: number }[], percentagens: Record<string, Percentagens>) {
+/** O ano de uma pessoa, mês a mês: o que vendeu (no total e em cada tipo), as percentagens desse mês e o que ganhou.
+ *  proprias = as percentagens que o admin mudou só para essa pessoa, por mês. */
+export function anoDeComissoes(ano: string, vendas: { mes: string; tipo: string; base: number }[], proprias: Record<string, Percentagens>) {
   return Array.from({ length: 12 }, (_, i) => {
     const mes = outroMes(`${ano}-01`, i)
-    const bases: Percentagens = {}
-    for (const v of vendas) if (v.mes === mes) bases[v.tipo as CategoriaComissao] = (bases[v.tipo as CategoriaComissao] ?? 0) + v.base
-    return { mes, base: Object.values(bases).reduce((s, x) => s + x, 0), bases, valor: ganho(bases, percentagens[mes]) }
+    const bases: Bases = {}
+    for (const v of vendas) if (v.mes === mes) bases[v.tipo as TipoVenda] = (bases[v.tipo as TipoVenda] ?? 0) + v.base
+    const base = Object.values(bases).reduce((s, x) => s + x, 0)
+    const percentagens = percentagensDoMes(base, proprias[mes])
+    return { mes, base, bases, percentagens, valor: ganho(bases, percentagens) }
   })
 }

@@ -229,6 +229,10 @@ export default function Products() {
               <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
               {t.p_ativo}
             </label>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={!!atual.semComissao} onChange={e => mudar('semComissao', e.target.checked)} className="h-4 w-4 accent-park-600" />
+              {t.p_sem_comissao}
+            </label>
           </div>
           {atual.posId && <p className="text-xs text-gray-500">{t.p_ligado}</p>}
           {!atual._id && categoriasPos.length > 0 && (
@@ -311,6 +315,7 @@ export default function Products() {
                   <td className="px-4 py-2 font-medium text-park-700">
                     {p.nome}
                     {!p.ativo && <span className="ml-2 text-xs text-amber-700">({t.p_inativo})</span>}
+                    {p.semComissao && <span className="ml-2 text-xs font-normal text-gray-500">({t.p_sem_comissao_curto})</span>}
                   </td>
                   <td className="px-4 py-2 text-gray-700">{t.categorias[p.categoria] ?? p.categoria}</td>
                   <td className="px-4 py-2 text-right text-gray-900 whitespace-nowrap">{precoUnitario(p, 1) < p.precoCentimos && <s className="mr-1.5 text-gray-400">{euros(p.precoCentimos)}</s>}{euros(precoUnitario(p, 1))}{p.porPessoa ? ' /pp' : ''}</td>

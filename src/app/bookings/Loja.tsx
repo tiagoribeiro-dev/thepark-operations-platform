@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
-import { CATEGORIAS_COMISSAO, categoriaDaLinha, ganho, type Percentagens } from '@/lib/crm/comissoes'
+import { categoriaDaLinha, ganho, percentagensDoMes, type Bases, type Percentagens } from '@/lib/crm/comissoes'
 import { precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
@@ -30,7 +30,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const [fora, setFora] = useState<string[]>([]) // produtos a que o desconto não se aplica
   const [codigo, setCodigo] = useState<Codigo | null>(null)
   const [faturacao, setFaturacao] = useState<Faturacao>(null)
-  const [minha, setMinha] = useState<{ percentagens: Percentagens } | null>(null) // as percentagens de quem está a vender
+  const [minha, setMinha] = useState<{ base: number; proprias: Percentagens } | null>(null) // o que vendeu este mês e as percentagens só suas
 
   // Começar com produtos já escolhidos (ex. os da pré-reserva): espera que os produtos cheguem
   const [porEncher, encher] = useState<{ produtoId: string; quantidade: number }[] | null>(null)
@@ -78,10 +78,10 @@ export function useCarrinho(pessoasInicial = 1) {
   const conta = totais({ linhas: itens.map((x, i) => ({ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] })) })
   const paraGravar = itens.map((x, i) => ({ produtoId: x.produto._id, quantidade: x.quantidade, descontoCentimos: descontos[i] }))
   const limpar = () => { setItens([]); usarCodigo(null); setFora([]); lerStock(); lerComissao() }
-  // Quanto ganha quem vende: em cada tipo de venda, a percentagem do mês sobre o valor sem IVA
-  const bases: Percentagens = {}
+  // Quanto ganha quem vende: em cada tipo de venda, a percentagem do mês (do escalão a que chega com esta venda) sobre o valor sem IVA
+  const bases: Bases = {}
   itens.forEach((x, i) => { const c = categoriaDaLinha(x.produto); bases[c] = (bases[c] ?? 0) + totais({ linhas: [{ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] }] }).liquido })
-  const ganhoVenda = minha?.percentagens && CATEGORIAS_COMISSAO.length ? ganho(bases, minha.percentagens) : 0
+  const ganhoVenda = minha ? ganho(bases, percentagensDoMes(minha.base + conta.liquido, minha.proprias)) : 0
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,

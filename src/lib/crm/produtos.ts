@@ -38,6 +38,7 @@ export function validarProduto(b: any, nossas: string[] = []) {
     desconto: b?.desconto ? lerDesconto(b.desconto) : null,
     stockMinimo: minimo > 0 ? Math.min(minimo, 100_000) : null,
     ativo: b?.ativo !== false,
+    semComissao: b?.semComissao === true,
     codigo: txt(b?.codigo, 50),
   }
   return p.nome && p.precoCentimos >= 0 && (!p.desconto || descontoValido(p.desconto, p.precoCentimos)) ? p : null

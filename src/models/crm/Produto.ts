@@ -18,6 +18,7 @@ const ProdutoSchema = new Schema(
     desconto: { type: new Schema({ valor: Number, emPercentagem: Boolean, de: String, ate: String }, { _id: false }), default: undefined }, // só deste produto; contas em lib/crm/precos.ts
     stockMinimo: { type: Number, min: 0, max: 100_000 }, // abaixo disto avisa para comprar; vazio = não avisa
     ativo: { type: Boolean, default: true },
+    semComissao: { type: Boolean, default: false }, // não dá comissão a quem vende (menus, bar aberto, salas...); lib/crm/comissoes
     subcategoria: { type: String, trim: true, maxlength: 80, default: '' }, // categoria no Cloudware (ex. Vinhos, Cerveja)
     posId: { type: Number }, // id do produto no Cloudware (faturação)
     codigo: { type: String, trim: true, maxlength: 50, default: '' }, // ref. no site / faturação

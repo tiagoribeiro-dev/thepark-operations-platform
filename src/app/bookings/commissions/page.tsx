@@ -4,18 +4,18 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
 import { useLanguage } from '@/context/LanguageContext'
-import { CATEGORIAS_COMISSAO, outroMes, type Percentagens } from '@/lib/crm/comissoes'
-import { ArrowPathIcon, BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
+import { CATEGORIAS_COMISSAO, outroMes } from '@/lib/crm/comissoes'
+import { ArrowPathIcon, BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, NoSymbolIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
 import { ICONE } from '../Diario'
 import Caixa from '../Caixa'
-import Equipa from './Equipa'
+import Equipa, { PlanoComissoes } from './Equipa'
 
 type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number }
 type Mes = { mes: string; base: number; valor: number }
-type Minha = Mes & { itens: Venda[]; ano: Mes[]; percentagens: Percentagens }
+type Minha = Mes & { itens: Venda[]; ano: Mes[]; percentagens: Record<string, number> } // as percentagens que valem nesse mês
 
-const ICONES: Record<string, typeof ArrowPathIcon> = { experiencias: ICONE.experience, festas: ICONE.kids_party, teambuilding: ICONE.teambuilding, play_again: ArrowPathIcon, bar: ShoppingCartIcon }
+const ICONES: Record<string, typeof ArrowPathIcon> = { experiencias: ICONE.experience, festas: ICONE.kids_party, teambuilding: ICONE.teambuilding, play_again: ArrowPathIcon, bar: ShoppingCartIcon, fora: NoSymbolIcon }
 const perc = (n: number) => `${String(n).replace('.', ',')}%`
 
 // Cada um vê o que ganhou no mês e no ano (nunca o dos outros); o admin vê a equipa toda e põe as percentagens de cada mês.
@@ -64,7 +64,9 @@ export default function Comissoes() {
           <section className="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100">
             <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_vendas_de.replace('{m}', nomeMes(mes))}</h2>
             <div className="divide-y divide-gray-100">
-              {CATEGORIAS_COMISSAO.map(tipo => <Tipo key={`${mes}-${tipo}`} tipo={tipo} vendas={minha.itens.filter(x => x.tipo === tipo)} percentagem={minha.percentagens[tipo] ?? 0} />)}
+              {[...CATEGORIAS_COMISSAO, 'fora'].filter(tipo => tipo !== 'fora' || minha.itens.some(x => x.tipo === 'fora')).map(tipo => (
+                <Tipo key={`${mes}-${tipo}`} tipo={tipo} vendas={minha.itens.filter(x => x.tipo === tipo)} percentagem={minha.percentagens[tipo] ?? 0} />
+              ))}
             </div>
           </section>
           <section className="lg:col-span-2 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -88,6 +90,7 @@ export default function Comissoes() {
             </table>
           </section>
         </div>
+        {!admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes /></section>}
       </>}
     </div>
   )

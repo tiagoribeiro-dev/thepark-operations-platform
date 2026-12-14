@@ -5,7 +5,7 @@ import { useTextosBooking, euros, dataPT, paraCentimos } from '../textos'
 
 export type Produto = {
   _id?: string; nome: string; categoria: string; precoCentimos: number; taxaIva: number
-  duracaoMinutos: number; porPessoa: boolean; ativo: boolean; codigo: string; posId?: number
+  duracaoMinutos: number; porPessoa: boolean; ativo: boolean; semComissao?: boolean; codigo: string; posId?: number
   stockMinimo?: number | null; escaloes?: Escalao[]; desconto?: Desconto | null
 }
 

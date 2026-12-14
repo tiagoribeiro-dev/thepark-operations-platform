@@ -24,19 +24,20 @@ async function dadosDoAno(mes: string, pessoa?: string) {
       'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) },
       ...(pessoa ? { $or: [{ 'responsavel.id': pessoa }, { 'linhas.utilizador.id': pessoa }] } : {}),
     }).select('numero nomeCliente tipo responsavel linhas descontoCentimos pagamentos').lean(),
-    Produto.find().select('categoria codigo').lean(),
+    Produto.find().select('categoria codigo semComissao').lean(),
     Comissao.find({ mes: { $gte: outroMes(`${ano}-01`, -1), $lte: `${ano}-12` }, ...(pessoa ? { pessoa } : {}) }).lean(),
   ])
   const porId = new Map(produtos.map((x: any) => [String(x._id), x]))
   const vendas = vendasPagas(bookings, produto => porId.get(String(produto)) as any)
   return (id: string) => {
-    const percentagens: Record<string, Percentagens> = Object.fromEntries(comissoes.filter((c: any) => c.pessoa === id).map((c: any) => [c.mes, c.percentagens ?? {}]))
+    const proprias: Record<string, Percentagens> = Object.fromEntries(comissoes.filter((c: any) => c.pessoa === id).map((c: any) => [c.mes, c.percentagens ?? {}]))
     const minhas = vendas.filter(v => v.pessoa === id)
-    return { percentagens, vendas: minhas, ano: anoDeComissoes(ano, minhas, percentagens) }
+    return { proprias, vendas: minhas, ano: anoDeComissoes(ano, minhas, proprias) }
   }
 }
 
 // GET ?mes=AAAA-MM -> a comissão de quem pergunta (nunca a dos outros), as vendas do mês e o ano mês a mês; sem mes é o atual.
+// percentagens = as que valem nesse mês; proprias = as que o admin mudou só para essa pessoa (o carrinho precisa delas).
 // GET ?mes=AAAA-MM&equipa=1 -> o mês e o ano de toda a gente (só admin)
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
         const d = de(id)
         const esteMes = d.ano.find(m => m.mes === mes)!
         return {
-          id, nome: name, percentagens: d.percentagens[mes] ?? {}, anteriores: d.percentagens[outroMes(mes, -1)] ?? {},
+          id, nome: name, proprias: d.proprias[mes] ?? {}, anteriores: d.proprias[outroMes(mes, -1)] ?? {},
           base: esteMes.base, bases: esteMes.bases,
           outrosMeses: d.ano.reduce((s, m) => s + (m.mes === mes ? 0 : m.valor), 0), // o que ganhou nos outros meses do ano
         }
@@ -62,23 +63,24 @@ export async function GET(req: Request) {
     }
     const eu = quem(sessao).id
     const d = (await dadosDoAno(mes, eu))(eu)
-    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), percentagens: d.percentagens[mes] ?? {}, itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
+    return NextResponse.json({ ...d.ano.find(m => m.mes === mes), proprias: d.proprias[mes] ?? {}, itens: d.vendas.filter(v => v.mes === mes), ano: d.ano })
   } catch (e) {
     console.error('Erro na comissão:', e)
     return falha('Erro', 500)
   }
 }
 
-// PUT { id, mes, percentagens: { experiencias, festas, teambuilding, play_again, bar } } -> as percentagens de uma pessoa num mês (só admin); vazio ou 0 = não ganha nesse tipo
+// PUT { id, mes, percentagens: { experiencias, festas, teambuilding, play_again, bar } } -> as percentagens só dessa pessoa nesse mês (só admin);
+// um tipo que não venha (ou vazio) fica com a do plano; 0 = não ganha nesse tipo
 export async function PUT(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!eAdmin(sessao)) return falha('admin', 403)
   const b = await req.json().catch(() => null)
   if (!mongoose.Types.ObjectId.isValid(b?.id) || !MES.test(b.mes) || typeof b.percentagens !== 'object' || !b.percentagens) return falha('invalido', 400)
-  const lidas = CATEGORIAS_COMISSAO.map(c => [c, Number(b.percentagens[c] ?? 0)] as const)
+  const lidas = CATEGORIAS_COMISSAO.flatMap(c => ((b.percentagens[c] ?? '') === '' ? [] : [[c, Number(b.percentagens[c])] as const]))
   if (lidas.some(([, v]) => !(v >= 0 && v <= 100))) return falha('invalido', 400)
-  const percentagens = Object.fromEntries(lidas.filter(([, v]) => v > 0))
+  const percentagens = Object.fromEntries(lidas)
   try {
     if (!(await getEmployeeById(b.id))) return falha('nao_encontrado', 404)
     await ligarBD()
