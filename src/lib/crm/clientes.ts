@@ -1,5 +1,6 @@
 // Validação dos dados de um cliente do CRM (vindos do browser). Só aceita campos conhecidos.
 import { TIPOS_CLIENTE } from '@/models/crm/Cliente'
+import { PAISES } from './paises'
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DATA = /^\d{4}-\d{2}-\d{2}$/
@@ -27,7 +28,7 @@ export type DadosCliente = {
   notas: string
   empresa?: DadosEmpresa
 }
-export type DadosEmpresa = { nome: string; nif: string; email: string; morada: string; cidade: string; codigoPostal: string }
+export type DadosEmpresa = { nome: string; nif: string; email: string; morada: string; cidade: string; codigoPostal: string; pais: string }
 
 export const lerEmpresa = (e: any): DadosEmpresa => ({
   nome: txt(e?.nome, 200),
@@ -36,6 +37,7 @@ export const lerEmpresa = (e: any): DadosEmpresa => ({
   morada: txt(e?.morada, 300),
   cidade: txt(e?.cidade, 80),
   codigoPostal: txt(e?.codigoPostal, 20),
+  pais: PAISES.includes(e?.pais) ? e.pais : '',
 })
 
 /** Devolve { dados } ou { erro } (código curto para o browser traduzir). */

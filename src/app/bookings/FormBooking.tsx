@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { useTextosBooking, paraCentimos, hojeISO, type TextosBooking } from './textos'
 import SeletorHora from '@/app/components/SeletorHora'
+import { EscolherPais } from '@/app/crm/empresas/CamposEmpresa'
 
 export type ValoresBooking = {
   estado: string; tipo: string; origem: string; data: string; hora: string; horas: number; campos: number[]; pessoas: number
@@ -185,6 +186,9 @@ export default function FormBooking({
           </Campo>
           <Campo rotulo={t.empresaCP}>
             <input value={v.empresa.codigoPostal} onChange={e => mudarEmpresa('codigoPostal', e.target.value)} maxLength={20} className={campo} />
+          </Campo>
+          <Campo rotulo={t.k_pais}>
+            <EscolherPais valor={v.empresa.pais || 'PT'} aoMudar={pais => mudarEmpresa('pais', pais)} className={campo} />
           </Campo>
           <Campo rotulo={t.empresaNif}>
             <input value={v.empresa.nif} onChange={e => mudarEmpresa('nif', e.target.value)} maxLength={30} className={campo} />

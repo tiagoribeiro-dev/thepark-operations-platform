@@ -13,6 +13,7 @@ const EmpresaSchema = new Schema(
     morada: { type: String, trim: true, maxlength: 300, default: '' },
     codigoPostal: { type: String, trim: true, maxlength: 20, default: '' },
     cidade: { type: String, trim: true, maxlength: 80, default: '' },
+    pais: { type: String, maxlength: 2, default: '' }, // código de 2 letras (PT)
     criadoPor: { id: String, nome: String },
   },
   { timestamps: true, collection: 'crm_empresas' },

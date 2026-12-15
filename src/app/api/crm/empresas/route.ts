@@ -16,7 +16,7 @@ export async function GET() {
   try {
     await ligarBD()
     const [empresas, pessoas] = await Promise.all([
-      Empresa.find().collation({ locale: 'pt', strength: 1 }).sort({ nome: 1 }).select('nome nif email morada codigoPostal cidade').lean<any[]>(),
+      Empresa.find().collation({ locale: 'pt', strength: 1 }).sort({ nome: 1 }).select('nome nif email morada codigoPostal cidade pais').lean<any[]>(),
       Cliente.aggregate<{ _id: unknown; n: number }>([{ $match: { empresaId: { $exists: true } } }, { $group: { _id: '$empresaId', n: { $sum: 1 } } }]),
     ])
     const quantas = new Map(pessoas.map(p => [String(p._id), p.n]))

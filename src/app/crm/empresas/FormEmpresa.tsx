@@ -15,6 +15,7 @@ export default function FormEmpresa({ inicial, aoGuardar, aoCancelar }: { inicia
 
   const submeter = async (e: FormEvent) => {
     e.preventDefault()
+    e.stopPropagation() // pode estar aberto por cima de outro formulário (o da lead)
     setErro('')
     setAGuardar(true)
     const r = await aoGuardar(v).catch(() => null)
@@ -31,7 +32,7 @@ export default function FormEmpresa({ inicial, aoGuardar, aoCancelar }: { inicia
       </div>
       <div className="flex justify-end gap-2">
         <button type="button" onClick={aoCancelar} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.crm_cancel}</button>
-        <button type="submit" disabled={aGuardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{t.crm_save}</button>
+        <button type="submit" disabled={aGuardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{aGuardar ? t.crm_saving : t.crm_save}</button>
       </div>
     </form>
   )

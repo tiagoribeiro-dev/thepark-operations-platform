@@ -24,7 +24,7 @@ const rotuloCampo = (t: T, campo: string) =>
     aceitaWhatsapp: `${t.crm_marketing} · ${t.crm_mk_whatsapp}`, naoContactar: t.crm_mk_blocked,
     nif: t.crm_vat, morada: t.crm_address, codigoPostal: t.crm_postcode, funcao: t.crm_role,
     'empresa.nome': t.crm_company_name, 'empresa.nif': t.crm_company_vat, 'empresa.email': t.crm_company_email,
-    'empresa.morada': t.crm_company_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode,
+    'empresa.morada': t.crm_company_address, 'empresa.cidade': `${t.crm_company} · ${t.crm_city}`, 'empresa.codigoPostal': t.crm_postcode, 'empresa.pais': t.crm_country,
   } as Record<string, string>)[campo] ?? campo
 
 const IDIOMAS: Record<string, string> = { pt: 'Português', en: 'English', es: 'Español', fr: 'Français', nl: 'Nederlands' }

@@ -5,6 +5,7 @@ import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, Banknotes
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { categoriaDaLinha, ganho, type Bases, type Percentagens } from '@/lib/crm/comissoes'
+import { PAISES } from '@/lib/crm/paises'
 import { precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
@@ -510,7 +511,6 @@ export function Pagamento({ p, extras = [] }: { p: Pagar; extras?: [string, stri
 
 export type Fiscal = { nome: string; nif: string; po: string; pais: string; morada: string; codigoPostal: string; cidade: string; email: string }
 export const FISCAL_VAZIO: Fiscal = { nome: '', nif: '', po: '', pais: 'PT', morada: '', codigoPostal: '', cidade: '', email: '' }
-const PAISES = ['PT', 'ES', 'FR', 'DE', 'IT', 'NL', 'BE', 'LU', 'IE', 'AT', 'PL', 'SE', 'DK', 'FI', 'CZ', 'RO', 'GB', 'CH', 'US', 'BR', 'AO']
 
 /** Contribuinte e morada para a fatura (pode ser outra pessoa ou empresa). Sempre opcional. */
 export function DadosFatura({ v, aoMudar, copiar }: { v: Fiscal; aoMudar: (f: Fiscal) => void; copiar?: Partial<Fiscal> }) {

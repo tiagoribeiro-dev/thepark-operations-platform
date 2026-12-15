@@ -5,6 +5,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { escaparRegex } from '@/lib/crm/clientes'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
+import { empresaDaLead } from '@/lib/crm/empresas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { equipaCrm, leadsVisiveis } from '@/lib/crm/acessoLeads'
@@ -117,17 +118,20 @@ export async function POST(req: Request) {
     const autor = quem(sessao)
     // Um funcionário a registar: os admins e managers são avisados. As B2B ficam só com eles, até as enviarem a alguém.
     const gestor = eGestor(sessao.user.role)
+    const cliente = await ligarCliente(d, 'manual', autor)
     const enquiry = await Enquiry.create({
       ...d,
       numero: await proximoNumero('ENQ', 6),
       titulo: tituloEnquiry(d),
-      cliente: await ligarCliente(d, 'manual', autor),
+      cliente,
       dataPrimeiroContacto: d.dataPrimeiroContacto || new Date().toISOString().slice(0, 10),
       responsavel: gestor || d.tipoCliente === 'B2C' ? autor : undefined,
       porVer: gestor ? undefined : (await equipaCrm()).gestores,
       criadoPor: autor,
     })
     await registarHistorico('enquiry', String(enquiry._id), 'criado', autor)
+    // A lead já ficou: se a empresa falhar, não se perde o pedido
+    if (d.empresa) await empresaDaLead(d.empresa, cliente, autor).catch(e => console.error('Erro ao ligar a empresa da lead:', e))
     return NextResponse.json({ _id: String(enquiry._id) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao criar enquiry:', e)

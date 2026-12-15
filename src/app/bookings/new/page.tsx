@@ -79,7 +79,7 @@ function NovaReserva() {
   // Conta empresarial: a fatura vai para a empresa; pessoal: para a própria pessoa (se já tiver NIF)
   const faturarA = (c: ClienteCRM) => {
     const a = c.tipo === 'B2B' ? c.empresa : { ...c, nome: [c.nome, c.apelido].filter(Boolean).join(' ') }
-    if (a?.nif) setFiscal(f => ({ ...f, nome: a.nome ?? '', nif: a.nif ?? '', morada: a.morada ?? '', codigoPostal: a.codigoPostal ?? '', cidade: a.cidade ?? '', email: a.email ?? '' }))
+    if (a?.nif) setFiscal(f => ({ ...f, nome: a.nome ?? '', nif: a.nif ?? '', morada: a.morada ?? '', codigoPostal: a.codigoPostal ?? '', cidade: a.cidade ?? '', email: a.email ?? '', pais: (c.tipo === 'B2B' && c.empresa?.pais) || 'PT' }))
   }
 
   // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia, a hora e a atividade

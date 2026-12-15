@@ -14,6 +14,7 @@ const EmpresaSchema = new Schema(
     morada: { type: String, trim: true, maxlength: 300 },
     cidade: { type: String, trim: true, maxlength: 80 },
     codigoPostal: { type: String, trim: true, maxlength: 20 },
+    pais: { type: String, maxlength: 2 },
   },
   { _id: false },
 )

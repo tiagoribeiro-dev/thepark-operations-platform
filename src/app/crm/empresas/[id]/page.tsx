@@ -8,6 +8,7 @@ import { translations } from '@/lib/translations'
 import { normalizarRole } from '@/lib/permissoes'
 import type { DadosEmpresa } from '@/lib/crm/clientes'
 import { useTextosEnquiry, corFase, dataPT } from '@/app/crm/leads/textos'
+import { nomePais } from '@/lib/crm/paises'
 import { paraEmpresa } from '../CamposEmpresa'
 import FormEmpresa from '../FormEmpresa'
 
@@ -68,7 +69,7 @@ export default function DetalheEmpresa() {
           <Seccao titulo={t.crm_details}>
             {aEditar ? <FormEmpresa inicial={paraEmpresa(e)} aoGuardar={guardar} aoCancelar={() => setAEditar(false)} /> : (
               <dl className="grid grid-cols-1 sm:grid-cols-3 gap-x-6 gap-y-3">
-                {[[t.crm_vat, e.nif], [t.crm_email, e.email], [t.crm_address, [e.morada, e.codigoPostal, e.cidade].filter(Boolean).join(', ')]].map(([rotulo, valor]) => (
+                {[[t.crm_vat, e.nif], [t.crm_email, e.email], [t.crm_address, [e.morada, e.codigoPostal, e.cidade].filter(Boolean).join(', ')], [t.crm_country, nomePais(e.pais, language)]].map(([rotulo, valor]) => (
                   <div key={rotulo}>
                     <dt className="text-xs text-gray-500">{rotulo}</dt>
                     <dd className="text-sm text-gray-900 break-words">{valor || '—'}</dd>

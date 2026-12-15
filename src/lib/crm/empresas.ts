@@ -9,7 +9,7 @@ import { diferencas, registarHistorico } from './historico'
 
 type Autor = { id: string; nome: string }
 
-const copia = (e: any): DadosEmpresa => ({ nome: e.nome, nif: e.nif ?? '', email: e.email ?? '', morada: e.morada ?? '', codigoPostal: e.codigoPostal ?? '', cidade: e.cidade ?? '' })
+const copia = (e: any): DadosEmpresa => ({ nome: e.nome, nif: e.nif ?? '', email: e.email ?? '', morada: e.morada ?? '', codigoPostal: e.codigoPostal ?? '', cidade: e.cidade ?? '', pais: e.pais ?? '' })
 export const mesmoNome = (nome: string) => new RegExp(`^${escaparRegex(nome)}$`, 'i')
 
 /** Os dados da empresa mudam em todas as pessoas que lá trabalham (e nas leads delas, se mudou de nome). */
@@ -29,6 +29,12 @@ export async function ligarEmpresa(dados: Partial<DadosEmpresa> & { nome: string
   if (existe) await copiarParaPessoas(existe)
   const e = existe ?? (await Empresa.create({ nome, ...resto, criadoPor: autor }))
   return { empresaId: e._id, empresa: copia(e) }
+}
+
+/** Lead nova com empresa: a empresa fica criada, se ainda não existir, e a pessoa ligada a ela, se ainda não tiver nenhuma. */
+export async function empresaDaLead(nome: string, cliente: unknown, autor: Autor) {
+  const ligada = await ligarEmpresa({ nome }, autor)
+  if (cliente) await Cliente.updateOne({ _id: cliente, empresaId: null }, { $set: ligada })
 }
 
 /** Os dados de uma conta, já com a empresa ligada. */

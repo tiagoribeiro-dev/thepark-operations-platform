@@ -6,6 +6,7 @@ import { eGestor } from '@/lib/permissoes'
 import { useTextosEnquiry } from './textos'
 import SeletorHora from '@/app/components/SeletorHora'
 import { NomeEmpresa } from '@/app/crm/empresas/CamposEmpresa'
+import NovaEmpresa from '@/app/crm/empresas/NovaEmpresa'
 
 export type ValoresEnquiry = {
   nome: string; apelido: string; email: string; telefone: string; dataNascimento: string; idioma: string; tipoCliente: 'B2C' | 'B2B' | ''
@@ -88,7 +89,10 @@ export default function FormEnquiry({
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
           <Campo label={`${t.nome} *`}>{texto('nome', { maxLength: 80 })}</Campo>
           <Campo label={`${t.apelido} *`}>{texto('apelido', { maxLength: 80 })}</Campo>
-          <Campo label={t.empresa}><NomeEmpresa valor={v.empresa} aoMudar={nome => mudar('empresa', nome)} /></Campo>
+          <div className="flex items-end gap-2">
+            <div className="flex-1 min-w-0"><Campo label={t.empresa}><NomeEmpresa valor={v.empresa} aoMudar={nome => mudar('empresa', nome)} /></Campo></div>
+            {eGestor(session?.user?.role) && <NovaEmpresa nome={v.empresa} aoCriar={nome => mudar('empresa', nome)} />}
+          </div>
           <Campo label={t.email}>{texto('email', { type: 'email', maxLength: 200 })}</Campo>
           <Campo label={t.telefone}>{texto('telefone', { type: 'tel', maxLength: 30 })}</Campo>
           <Campo label={t.dataNascimento}>{texto('dataNascimento', { type: 'date' })}</Campo>
