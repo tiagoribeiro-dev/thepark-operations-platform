@@ -57,6 +57,8 @@ export async function enviarEmail(m: {
   inReplyTo?: string
   references?: string[]
   anexos?: { filename: string; content: Buffer; contentType?: string }[]
+  cabecalhos?: Record<string, string>
+  semCopia?: boolean // campanhas: não enche a pasta Enviados
 }) {
   const cfg = configEmail()
   if (!cfg) throw new Error('Email não configurado')
@@ -80,8 +82,9 @@ export async function enviarEmail(m: {
     inReplyTo: m.inReplyTo || undefined,
     references: m.references?.length ? m.references : undefined,
     attachments: m.anexos,
+    headers: m.cabecalhos,
   }
   const info = await transporte.sendMail(mensagem)
-  await guardarNosEnviados(mensagem).catch(e => console.error('Email enviado, mas sem cópia nos Enviados:', e?.message ?? e))
+  if (!m.semCopia) await guardarNosEnviados(mensagem).catch(e => console.error('Email enviado, mas sem cópia nos Enviados:', e?.message ?? e))
   return { messageId: info.messageId as string, de: `${cfg.nome} <${cfg.utilizador}>`, html }
 }

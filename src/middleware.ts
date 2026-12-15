@@ -19,6 +19,7 @@ export async function middleware(req: NextRequest) {
     pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/') ||
     pathname.startsWith('/reserva/') || pathname.startsWith('/api/reserva/') || // o cliente do site muda a reserva (link assinado)
     pathname.startsWith('/inquerito/') || pathname.startsWith('/api/inquerito') || // inquérito de satisfação (token no link do email)
+    pathname.startsWith('/deixar-de-receber/') || pathname === '/api/deixar-de-receber' || // link nos emails das campanhas
     pathname === '/api/entrar' || pathname === '/impressora'
 
   // --- REGRAS ---

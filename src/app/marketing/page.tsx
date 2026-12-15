@@ -43,6 +43,7 @@ export default function MarketingPage() {
           </div>
           {/* Fica sempre à vista, para ninguém pensar que os números são verdadeiros */}
           <span className="mr-auto flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold px-2.5 py-1 whitespace-nowrap"><WrenchScrewdriverIcon className="h-4 w-4 hidden sm:block" />{t.construcao}</span>
+          <Link href="/marketing/campanhas" className="rounded-md border border-white/60 px-2.5 py-1 text-sm font-semibold whitespace-nowrap hover:bg-white/10">{t.cp_titulo}</Link>
           <BotaoSair className="border border-white/60 hover:bg-white/10" />
           <LanguageSwitcher />
         </div>

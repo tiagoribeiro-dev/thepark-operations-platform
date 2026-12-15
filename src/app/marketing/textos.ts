@@ -17,6 +17,28 @@ const pt = {
   passos: ['Viram o anúncio', 'Clicaram', 'Pediram informações', 'Reservaram'], passam: '{v} do passo anterior',
   campanhas: 'Todas as campanhas', c_campanha: 'Campanha', c_viram: 'Viram', c_por_euro: 'Volta por cada 1 €', total: 'Total', ativa: 'A decorrer', parada: 'Terminada',
   canal_gasto: 'Onde se gasta o dinheiro', canal_euro: 'Onde cada 1 € rende mais', canal_clique: 'Quanto custa um clique',
+  // Campanhas por email
+  cp_titulo: 'Campanhas por email', cp_nova: 'Nova campanha',
+  cp_nota: 'Só vai para clientes que aceitaram receber novidades por email. Cada email leva no fim o link para deixar de receber.',
+  cp_nome: 'Nome da campanha (só para nós)', cp_grupo: 'Quem recebe', cp_tipo: 'Fez uma reserva de', cp_todos: 'Qualquer tipo',
+  cp_de: 'Visita de', cp_ate: 'até', cp_lingua: 'Língua do cliente', cp_todas: 'Todas',
+  linguas: { pt: 'Português', en: 'Inglês', es: 'Espanhol', fr: 'Francês', nl: 'Neerlandês' } as Record<string, string>,
+  cp_ver: 'Ver quem recebe', cp_a_ver: 'A contar...', cp_recebem: '{n} clientes recebem', cp_e_mais: 'e mais {n}',
+  cp_template: 'Começar de um template', cp_assunto: 'Assunto', cp_texto: 'Texto',
+  cp_campos: 'Pode usar {{nome}} e {{apelido}}. O link para deixar de receber é posto sozinho no fim.',
+  cp_teste_para: 'Enviar um teste para', cp_teste: 'Enviar teste', cp_a_testar: 'A enviar...', cp_teste_ok: 'Teste enviado.',
+  cp_enviar: 'Enviar a {n} clientes', cp_enviar_curto: 'Enviar', cp_a_criar: 'A preparar...',
+  cp_confirmar: 'Enviar agora esta campanha a {n} clientes? Depois de enviada não se pode desfazer.',
+  cp_a_enviar: 'A enviar... {e} de {t}. Não feche esta página.', cp_fim: 'Campanha enviada a {e} clientes.',
+  cp_parada: 'O envio parou ({erro}). Os que faltam ficam guardados: carregue em «Continuar a enviar» daqui a uma hora.',
+  cp_lista: 'Campanhas', cp_vazia: 'Ainda não há campanhas.', cp_enviados: '{e} de {t} enviados', cp_erros: '{n} não receberam',
+  cp_continuar: 'Continuar a enviar', cp_por: 'por {u}',
+  cp_erro: {
+    nome: 'Falta o nome da campanha.', texto: 'Falta o assunto ou o texto.', email: 'O email do teste não é válido.',
+    envio: 'O email não foi enviado. Tente outra vez.', grupo: 'O grupo não é válido.',
+    ninguem: 'Nenhum cliente deste grupo aceitou receber emails.', ocupada: 'Esta campanha já está a ser enviada noutra janela.',
+    erro: 'Algo correu mal. Tente outra vez.',
+  } as Record<string, string>,
 }
 
 const en: typeof pt = {
@@ -35,6 +57,27 @@ const en: typeof pt = {
   passos: ['Saw the ad', 'Clicked', 'Asked for information', 'Booked'], passam: '{v} of the previous step',
   campanhas: 'All campaigns', c_campanha: 'Campaign', c_viram: 'Views', c_por_euro: 'Return per €1', total: 'Total', ativa: 'Running', parada: 'Finished',
   canal_gasto: 'Where the money is spent', canal_euro: 'Where each €1 returns most', canal_clique: 'What a click costs',
+  cp_titulo: 'Email campaigns', cp_nova: 'New campaign',
+  cp_nota: 'Only goes to customers who agreed to receive news by email. Every email ends with an unsubscribe link.',
+  cp_nome: 'Campaign name (internal)', cp_grupo: 'Who gets it', cp_tipo: 'Made a booking of', cp_todos: 'Any type',
+  cp_de: 'Visit from', cp_ate: 'to', cp_lingua: 'Customer language', cp_todas: 'All',
+  linguas: { pt: 'Portuguese', en: 'English', es: 'Spanish', fr: 'French', nl: 'Dutch' },
+  cp_ver: 'See who gets it', cp_a_ver: 'Counting...', cp_recebem: '{n} customers get it', cp_e_mais: 'and {n} more',
+  cp_template: 'Start from a template', cp_assunto: 'Subject', cp_texto: 'Text',
+  cp_campos: 'You can use {{nome}} (first name) and {{apelido}} (last name). The unsubscribe link is added at the end.',
+  cp_teste_para: 'Send a test to', cp_teste: 'Send test', cp_a_testar: 'Sending...', cp_teste_ok: 'Test sent.',
+  cp_enviar: 'Send to {n} customers', cp_enviar_curto: 'Send', cp_a_criar: 'Preparing...',
+  cp_confirmar: 'Send this campaign to {n} customers now? It cannot be undone.',
+  cp_a_enviar: 'Sending... {e} of {t}. Do not close this page.', cp_fim: 'Campaign sent to {e} customers.',
+  cp_parada: 'Sending stopped ({erro}). The rest are saved: press «Keep sending» in an hour.',
+  cp_lista: 'Campaigns', cp_vazia: 'No campaigns yet.', cp_enviados: '{e} of {t} sent', cp_erros: '{n} did not get it',
+  cp_continuar: 'Keep sending', cp_por: 'by {u}',
+  cp_erro: {
+    nome: 'The campaign name is missing.', texto: 'The subject or the text is missing.', email: 'The test email is not valid.',
+    envio: 'The email was not sent. Please try again.', grupo: 'The group is not valid.',
+    ninguem: 'No customer in this group agreed to receive emails.', ocupada: 'This campaign is already being sent in another window.',
+    erro: 'Something went wrong. Please try again.',
+  },
 }
 
 export function useTextosMarketing(): typeof pt {
