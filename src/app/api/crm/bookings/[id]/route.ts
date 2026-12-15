@@ -4,6 +4,7 @@ import Booking from '@/models/crm/Booking'
 import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
 import Enquiry from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
+import Atividade from '@/models/crm/Atividade'
 import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
@@ -30,9 +31,10 @@ export async function GET(_req: Request, { params }: Ctx) {
       .populate('enquiry', 'numero')
       .lean()
     if (!booking) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    const [historico, reserva] = await Promise.all([
+    const [historico, reserva, tarefasAbertas] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
       booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime').lean() : null,
+      Atividade.countDocuments({ entidade: 'booking', entidadeId: params.id, tipo: 'task', concluida: false }), // ex. nota baixa no inquérito
     ])
     const resto = porFaturar(booking)
     return NextResponse.json({
@@ -42,6 +44,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       // O que ainda não está em nenhuma fatura
       porFaturar: { bruto: totais(resto).bruto - emVoucher(resto), emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
       historico,
+      tarefasAbertas,
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)

@@ -18,6 +18,7 @@ export async function middleware(req: NextRequest) {
   const isPublicPath = pathname.startsWith('/checkin') || pathname.startsWith('/api/checkin') ||
     pathname.startsWith('/api/integracoes/') || pathname.startsWith('/pre-reserva/') ||
     pathname.startsWith('/reserva/') || pathname.startsWith('/api/reserva/') || // o cliente do site muda a reserva (link assinado)
+    pathname.startsWith('/inquerito/') || pathname.startsWith('/api/inquerito') || // inquérito de satisfação (token no link do email)
     pathname === '/api/entrar' || pathname === '/impressora'
 
   // --- REGRAS ---

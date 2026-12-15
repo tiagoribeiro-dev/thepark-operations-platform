@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { StarIcon } from '@heroicons/react/24/solid'
 import { useTextosBooking } from '../textos'
 
 export type Pessoa = { id: string; nome: string }
@@ -85,6 +86,62 @@ export default function PainelEquipa({ id, equipa, contactos, aoMudar }: { id: s
         </form>
       </div>
       {erro && <p className="text-sm text-rose-600">{erro}</p>}
+    </section>
+  )
+}
+
+export type Inquerito = { enviadoEm?: string; nota?: number; comentario?: string }
+
+/** O que o cliente respondeu ao inquérito de satisfação (vai por email 1 hora depois da visita). */
+export function PainelInquerito({ id, inquerito, tarefasAbertas, aoMudar }: { id: string; inquerito: Inquerito; tarefasAbertas: number; aoMudar: () => Promise<void> }) {
+  const t = useTextosBooking()
+  const [aGuardar, setAGuardar] = useState(false)
+  const [aEnviar, setAEnviar] = useState(false)
+  const [erro, setErro] = useState('')
+  const enviar = async () => {
+    setAEnviar(true)
+    setErro('')
+    const r = await fetch(`/api/crm/bookings/${id}/inquerito`, { method: 'POST' }).catch(() => null)
+    if (r?.ok) await aoMudar()
+    else setErro(t.iq_erro)
+    setAEnviar(false)
+  }
+  const fechar = async () => {
+    setAGuardar(true)
+    await fetch('/api/crm/tarefas', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ booking: id }) }).catch(() => null)
+    await aoMudar()
+    setAGuardar(false)
+  }
+  return (
+    <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 sm:p-6 space-y-3">
+      <h2 className="font-semibold text-gray-900">{t.iq_titulo}</h2>
+      {inquerito.nota ? (
+        <>
+          <div className="flex items-center gap-1" aria-label={`${inquerito.nota}/5`}>
+            {[1, 2, 3, 4, 5].map(n => <StarIcon key={n} className={`h-6 w-6 ${n <= inquerito.nota! ? 'text-amber-400' : 'text-gray-200'}`} />)}
+            <span className="ml-2 text-sm font-semibold text-gray-900">{inquerito.nota}/5</span>
+          </div>
+          <p className="text-sm text-gray-700 whitespace-pre-wrap">{inquerito.comentario || t.iq_sem_comentario}</p>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex-1 text-sm text-gray-500">
+            {inquerito.enviadoEm ? t.iq_sem_resposta.replace('{d}', new Date(inquerito.enviadoEm).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' })) : t.iq_por_enviar}
+          </p>
+          <button type="button" onClick={enviar} disabled={aEnviar} className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full border border-gray-200 text-gray-700 hover:bg-gray-50 disabled:opacity-60">
+            {aEnviar && roda}{aEnviar ? t.iq_a_enviar : t.iq_enviar}
+          </button>
+        </div>
+      )}
+      {erro && <p className="text-sm text-rose-600">{erro}</p>}
+      {tarefasAbertas > 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-amber-50 px-3 py-2">
+          <p className="flex-1 text-sm text-amber-800">{t.iq_tarefa}</p>
+          <button type="button" onClick={fechar} disabled={aGuardar} className="flex items-center gap-1.5 px-3 py-1.5 text-sm rounded-full bg-amber-600 text-white hover:bg-amber-700 disabled:opacity-60">
+            {aGuardar && roda}{aGuardar ? t.iq_a_fechar : t.iq_falado}
+          </button>
+        </div>
+      )}
     </section>
   )
 }

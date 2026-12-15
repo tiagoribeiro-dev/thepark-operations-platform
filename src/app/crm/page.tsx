@@ -13,7 +13,7 @@ type Resumo = {
   listaParadas: (Lead & { ultimoMovimento: string; responsavel: string })[]
   followUps: (Lead & { dataLimite: string; telefone?: string })[]
   bloqueios: (Lead & { data: string; hora: string; pessoas: number; ate: string; aceiteEm?: string })[]
-  tarefas: { _id: string; leadId: string; lead: string; assunto: string; dataLimite: string; quem: string; quemId: string }[]
+  tarefas: { _id: string; entidade?: string; leadId: string; lead: string; assunto: string; dataLimite: string; quem: string; quemId: string }[]
   emails: { _id: string; leadId: string; lead: string; assunto: string; texto: string; data: string }[]
 }
 
@@ -157,7 +157,7 @@ export default function CrmInicio() {
             </div>
           }>
             {tarefas.map(x => (
-              <Link key={x._id} href={`/crm/leads/${x.leadId}`} className={linha}>
+              <Link key={x._id} href={x.entidade === 'booking' ? `/bookings/${x.leadId}` : `/crm/leads/${x.leadId}`} className={linha}>
                 <span className="min-w-0 flex-1 truncate text-sm text-gray-900"><b className="font-medium">{x.assunto}</b><span className="text-gray-500"> · {x.lead}</span></span>
                 <span className="text-xs text-gray-600">{x.quem}</span>
                 {x.dataLimite && <span className={`${etiqueta} ${x.dataLimite < hoje() ? 'bg-red-100 text-red-800' : x.dataLimite === hoje() ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-700'}`}>{dataPT(x.dataLimite)}</span>}

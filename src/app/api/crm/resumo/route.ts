@@ -3,6 +3,7 @@ import Cliente from '@/models/crm/Cliente'
 import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
 import Atividade from '@/models/crm/Atividade'
 import EmailMensagem from '@/models/crm/EmailMensagem'
+import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
@@ -45,6 +46,9 @@ export async function GET(req: Request) {
     ])
     const leads = await Enquiry.find({ _id: { $in: [...tarefas, ...emails].map(x => x.entidadeId) } }).select('nome apelido').lean<any[]>()
     const porId = new Map(leads.map(l => [String(l._id), nome(l)]))
+    // Tarefas de reservas (ex. nota baixa no inquérito de satisfação)
+    const reservas = await Booking.find({ _id: { $in: tarefas.filter(x => x.entidade === 'booking').map(x => x.entidadeId) } }).select('nomeCliente').lean<any[]>()
+    for (const r of reservas) porId.set(String(r._id), r.nomeCliente ?? '')
     const daLeadQueExiste = (x: any) => x.entidade !== 'enquiry' || porId.has(x.entidadeId) // as das leads apagadas não aparecem
     return NextResponse.json({
       eu,
@@ -52,7 +56,7 @@ export async function GET(req: Request) {
       listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: l.responsavel?.nome ?? '' })),
       followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),
       bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio })),
-      tarefas: tarefas.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
+      tarefas: tarefas.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), entidade: x.entidade, leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
       emails: emails.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) || x.de, assunto: x.assunto, texto: String(x.texto ?? '').slice(0, 160), data: x.data })),
     })
   } catch (e) {

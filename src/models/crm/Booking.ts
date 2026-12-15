@@ -151,6 +151,8 @@ const BookingSchema = new Schema(
       default: [],
     },
     criadoPor: { id: String, nome: String },
+    // Inquérito de satisfação (lib/crm/inquerito): o link do email leva o token; tarefa = já se criou a tarefa da nota baixa
+    inquerito: { token: String, enviadoEm: Date, tentativas: Number, nota: Number, comentario: String, respondidoEm: Date, tarefa: Boolean },
     reservaOperacional: { type: Schema.Types.ObjectId }, // cópia em "reservations" (check-in e horários)
     referenciaExterna: { type: String }, // ex. encomenda do WooCommerce
   },
@@ -163,6 +165,7 @@ BookingSchema.index({ cliente: 1 })
 BookingSchema.index({ enquiry: 1 })
 BookingSchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 BookingSchema.index({ 'encomenda.id': 1 }, { sparse: true }) // encomendas do site
+BookingSchema.index({ 'inquerito.token': 1 }, { sparse: true })
 BookingSchema.index({ 'pagamentos.data': 1 }) // dashboards: pagamentos do período
 
 const Booking = models.Booking || model('Booking', BookingSchema)

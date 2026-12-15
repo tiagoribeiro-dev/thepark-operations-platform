@@ -14,7 +14,7 @@ import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
-import PainelEquipa, { type Pessoa, type Contacto } from './PainelEquipa'
+import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
 import PainelPacks, { type Packs } from './PainelPacks'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
@@ -36,7 +36,7 @@ type Encomenda = {
 type Booking = ValoresBooking & {
   _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
-  responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]
+  responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]; inquerito?: Inquerito
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
   barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
@@ -67,6 +67,7 @@ export default function PaginaBooking() {
   const [mudanca, setMudanca] = useState<Participantes | null>(null) // o que aconteceu ao mudar o nº de pessoas
   const [semEspaco, setSemEspaco] = useState<null | (() => void)>(null) // mais pessoas sem campos livres: guardar na mesma?
   const [checkins, setCheckins] = useState(0)
+  const [tarefasAbertas, setTarefasAbertas] = useState(0)
   const [packs, setPacks] = useState<Packs>({})
   const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
   const [estadoPagina, setEstadoPagina] = useState<'a_carregar' | 'ok' | 'nao_encontrada'>('a_carregar')
@@ -83,6 +84,7 @@ export default function PaginaBooking() {
     setPorFaturar(j.porFaturar)
     setHistorico(j.historico)
     setCheckins(j.checkins)
+    setTarefasAbertas(j.tarefasAbertas ?? 0)
     setPacks(j.packs ?? {})
     setListaCheckins(j.listaCheckins ?? [])
     setEstadoPagina('ok')
@@ -226,6 +228,7 @@ export default function PaginaBooking() {
               </Grelha>
             </Secao>
             <PainelEquipa id={id} equipa={b.equipa ?? []} contactos={b.contactos ?? []} aoMudar={carregar} />
+            {(b.inquerito?.enviadoEm || (b.emailCliente && !['sale', 'room_rental'].includes(b.tipo))) && <PainelInquerito id={id} inquerito={b.inquerito ?? {}} tarefasAbertas={tarefasAbertas} aoMudar={carregar} />}
 
             {(eFesta(b.tipo) || b.festa?.aniversariante) && (
               <Secao titulo={t.sec_festa}>

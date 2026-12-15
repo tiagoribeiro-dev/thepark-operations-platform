@@ -3,7 +3,7 @@ import mongoose from 'mongoose'
 import Atividade from '@/models/crm/Atividade'
 import Enquiry from '@/models/crm/Enquiry'
 import { ligarBD } from '@/lib/ligarBD'
-import { exigirSessao } from '@/lib/permissoesServidor'
+import { exigirQuadrado, exigirSessao } from '@/lib/permissoesServidor'
 import { marcarMovimento } from '@/lib/crm/enquiries'
 
 export const dynamic = 'force-dynamic'
@@ -38,6 +38,14 @@ export async function PATCH(req: Request) {
   const { sessao, erro } = await exigirSessao()
   if (erro) return erro
   const b = await req.json().catch(() => null)
+  // { booking } -> as tarefas dessa reserva ficam feitas (ex. já se falou com o cliente da nota baixa)
+  if (mongoose.Types.ObjectId.isValid(b?.booking)) {
+    const { erro: semAcesso } = await exigirQuadrado(['bookings', 'crm'])
+    if (semAcesso) return semAcesso
+    await ligarBD()
+    await Atividade.updateMany({ entidade: 'booking', entidadeId: String(b.booking), tipo: 'task', concluida: false }, { $set: { concluida: true } })
+    return NextResponse.json({ ok: true })
+  }
   if (!mongoose.Types.ObjectId.isValid(b?.id)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   try {
     await ligarBD()
