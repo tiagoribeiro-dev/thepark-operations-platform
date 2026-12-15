@@ -7,6 +7,9 @@ import { Barras, Cartao, Colunas, Numero, num, pct } from '../Graficos'
 import { useTextosDados } from '../textosDados'
 import { dataPT } from '../leads/textos'
 import { nomeMes } from '../dashboards/PainelLeads'
+import { lerTudo } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
+import { translations } from '@/lib/translations'
 
 type Par = { nome: string; valor: number }
 type Pessoa = { chave: string; nome: string; email: string; telefone: string; nascimento: string; cidade: string; ultima: string; tipo: string; visitas: number; conta: string }
@@ -48,6 +51,17 @@ export default function CheckIn() {
     return () => { atual = false }
   }, [dias, q, ordem, vista, pagina])
 
+  // Nos grupos vai uma linha por pessoa, com quem marcou e o dia
+  const paraExcel = async () => {
+    const { crm_email, crm_phone } = translations[language]
+    const url = `/api/crm/checkin?${new URLSearchParams({ dias, q, ordem, vista })}`
+    const pessoa = (p: Grupo['pessoas'][number]) => [p.nome, p.email, p.telefone, p.nascimento, p.cidade]
+    const cabecas = [t.c_nome, crm_email, crm_phone, t.ci_nascimento, t.ci_cidade]
+    return vista === 'pessoas'
+      ? [[...cabecas, t.ci_ultima, t.ci_tipo, t.ci_visitas], ...(await lerTudo<Pessoa>(url, 'pessoas')).map(p => [...pessoa(p), p.ultima, t.ci_tipos[p.tipo] ?? p.tipo, p.visitas])]
+      : [[t.ci_quem_marcou, t.ci_visita, t.ci_hora, t.ci_tipo, ...cabecas], ...(await lerTudo<Grupo>(url, 'grupos')).flatMap(g => g.pessoas.map(p => [g.nome, g.dia, g.hora, t.ci_tipos[g.tipo] ?? g.tipo, ...pessoa(p)]))]
+  }
+
   const campo = 'px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
   return (
     <div className="space-y-4">
@@ -83,6 +97,7 @@ export default function CheckIn() {
                   <option value="">{t.ci_recentes}</option>
                   <option value="visitas">{t.ci_mais_visitas}</option>
                 </select>}
+                <BotaoExcel nome={`${t.ci_titulo} - ${t.ci_vistas[vista]}`} tabela={paraExcel} />
               </div>
               <div className="overflow-x-auto">
                 {vista === 'grupos' ? (

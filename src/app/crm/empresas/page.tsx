@@ -7,6 +7,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import type { DadosEmpresa } from '@/lib/crm/clientes'
 import { EMPRESA_VAZIA, type EmpresaCRM } from './CamposEmpresa'
+import BotaoExcel from '@/app/components/BotaoExcel'
 import FormEmpresa from './FormEmpresa'
 
 export default function Empresas() {
@@ -34,6 +35,7 @@ export default function Empresas() {
     <div className="bg-white rounded-lg border border-gray-200">
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.crm_nav_companies}</h1>
+        {empresas && <BotaoExcel nome={t.crm_nav_companies} tabela={() => [[t.crm_company, t.crm_vat, t.crm_email, t.crm_address, t.crm_people], ...visiveis.map(e => [e.nome, e.nif, e.email, [e.morada, e.codigoPostal, e.cidade].filter(Boolean).join(', '), e.pessoas])]} />}
         <button onClick={() => setNova(true)} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
           <PlusIcon className="h-4 w-4" />{t.crm_new_company}
         </button>

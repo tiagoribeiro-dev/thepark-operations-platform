@@ -10,7 +10,7 @@ import { nomeMes } from './PainelLeads'
 const PARTES = ['experiencia', 'comBolo', 'semBolo', 'proprio', 'outros']
 const HORAS = ['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']
 
-export default function PainelReservas({ d }: { d: DadosReservas }) {
+export default function PainelReservas({ d, periodo }: { d: DadosReservas; periodo: string }) {
   const t = useTextosDados()
   const tl = useTextosEnquiry()
   const tb = useTextosBooking()
@@ -22,7 +22,7 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
   type Grupo = DadosReservas['origem']
   const grupos = (titulo: string, lista: Grupo, nome: (k: string) => string) => (
     <Cartao titulo={titulo}>
-      <Tabela cabecas={['', t.r_n, t.r_pessoas, t.r_c_valor]} linhas={lista.map(g => [nome(g.chave), g.n, g.pessoas, euros(g.valor)])} />
+      <Tabela excel={`${titulo} ${periodo}`} cabecas={['', t.r_n, t.r_pessoas, t.r_c_valor]} linhas={lista.map(g => [nome(g.chave), g.n, g.pessoas, euros(g.valor)])} />
     </Cartao>
   )
   const festas = d.festas.map(f => [
@@ -54,6 +54,7 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
 
       <Cartao titulo={t.r_atividades}>
         <Tabela
+          excel={`${t.r_atividades} ${periodo}`}
           cabecas={[t.r_atividade, ...t.dias, t.total, t.r_peso, t.r_pessoas, t.r_c_media, t.r_c_valor, t.r_c_ticket, t.r_c_pp]}
           linhas={d.atividades.map(a => [tb.tipos[a.tipo] ?? a.tipo, ...a.dias.map(n => n || '·'), <b key="n">{a.n}</b>, pct(a.peso), num(a.pessoas), num(a.media, 1), euros(a.valor), dinheiro(a.ticket), dinheiro(a.porPessoa)])}
           total={d.atividades.length ? [t.total, ...t.dias.map((_, i) => d.atividades.reduce((s, a) => s + a.dias[i], 0)), r.n, '100%', num(r.pessoas), num(r.media, 1), euros(r.valor), dinheiro(r.ticket), dinheiro(r.porPessoa)] : undefined}
@@ -66,6 +67,7 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
         <Cartao titulo={t.r_meses_valor}><Colunas series={[t.r_n, t.r_vendas]} formato={redondo} dados={d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: [m.valor, m.vendas] }))} /></Cartao>
         <Cartao titulo={t.r_festas} nota={t.r_festas_nota} className="lg:col-span-2">
           <Tabela
+            excel={`${t.r_festas} ${periodo}`}
             cabecas={['', t.r_festas_n, t.r_pessoas, ...PARTES.map(p => t.r_partes[p]), t.r_c_valor]}
             linhas={festas}
             total={[t.total, soma(f => f.n), soma(f => f.pessoas), ...PARTES.map(p => num(soma(f => f.partes[p].qtd))), euros(soma(f => f.valor))]}
@@ -73,7 +75,7 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
         </Cartao>
         <Cartao titulo={t.r_mapa} nota={t.r_mapa_nota}><MapaCalor linhas={t.dias} colunas={HORAS} valor={(l, c) => d.mapa[l][c] ?? 0} /></Cartao>
         <Cartao titulo={t.r_produtos} nota={t.r_produtos_nota} className="2xl:row-span-2">
-          <Tabela cabecas={[t.r_produto, t.r_qtd, t.r_c_valor]} linhas={d.produtos.map(p => [p.nome, num(p.qtd), euros(p.valor)])} />
+          <Tabela excel={`${t.r_produtos} ${periodo}`} cabecas={[t.r_produto, t.r_qtd, t.r_c_valor]} linhas={d.produtos.map(p => [p.nome, num(p.qtd), euros(p.valor)])} />
         </Cartao>
         <Cartao titulo={t.r_categorias}><Barras percentagem formato={euros} dados={d.categorias.map(c => ({ nome: tb.categorias[c.chave] ?? c.chave, valor: c.valor }))} /></Cartao>
         <Cartao titulo={t.r_metodos} nota={t.r_metodos_nota}><Barras percentagem formato={euros} dados={d.metodos.map(m => ({ nome: tb.metodos[m.chave] ?? m.chave, valor: m.valor }))} /></Cartao>
@@ -81,13 +83,13 @@ export default function PainelReservas({ d }: { d: DadosReservas }) {
         {grupos(t.r_cliente, d.tipoCliente, k => (k === 'B2B' ? tl.empresarial : tl.particular))}
         {grupos(t.r_equipa, d.equipa, k => k || t.r_site)}
         <Cartao titulo={t.r_iva}>
-          <Tabela cabecas={[t.r_iva_taxa, t.r_iva_base, t.r_iva_valor]} linhas={d.iva.map(x => [`${x.taxa}%`, euros(x.base), euros(x.iva)])} />
+          <Tabela excel={`${t.r_iva} ${periodo}`} cabecas={[t.r_iva_taxa, t.r_iva_base, t.r_iva_valor]} linhas={d.iva.map(x => [`${x.taxa}%`, euros(x.base), euros(x.iva)])} />
         </Cartao>
         {d.codigos.length > 0 && (
-          <Cartao titulo={t.r_codigos}><Tabela cabecas={[t.r_codigo, t.r_n, t.r_c_desconto, t.r_c_valor]} linhas={d.codigos.map(c => [c.chave, c.n, euros(c.desconto), euros(c.valor)])} /></Cartao>
+          <Cartao titulo={t.r_codigos}><Tabela excel={`${t.r_codigos} ${periodo}`} cabecas={[t.r_codigo, t.r_n, t.r_c_desconto, t.r_c_valor]} linhas={d.codigos.map(c => [c.chave, c.n, euros(c.desconto), euros(c.valor)])} /></Cartao>
         )}
         {d.autoconsumo.length > 0 && (
-          <Cartao titulo={t.r_auto} nota={t.r_auto_nota}><Tabela cabecas={[t.c_nome, t.r_qtd, t.r_c_valor]} linhas={d.autoconsumo.map(c => [c.nome, num(c.qtd), euros(c.valor)])} /></Cartao>
+          <Cartao titulo={t.r_auto} nota={t.r_auto_nota}><Tabela excel={`${t.r_auto} ${periodo}`} cabecas={[t.c_nome, t.r_qtd, t.r_c_valor]} linhas={d.autoconsumo.map(c => [c.nome, num(c.qtd), euros(c.valor)])} /></Cartao>
         )}
       </div>
     </div>

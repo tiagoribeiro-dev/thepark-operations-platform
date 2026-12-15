@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { CATEGORIAS_COMISSAO, PLANO_COMISSOES, ganho, outroMes, percentagensDoMes, type Bases, type CategoriaComissao, type Percentagens } from '@/lib/crm/comissoes'
+import { dinheiro, percentagem } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 import { useTextosBooking, euros } from '../textos'
 
 type Pessoa = { id: string; nome: string; proprias: Percentagens; anteriores: Percentagens; base: number; bases: Bases; outrosMeses: number }
@@ -81,7 +83,16 @@ export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes
   return (
     <section className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 space-y-3 border-b border-gray-100">
-        <h2 className="text-lg font-bold text-gray-900">{t.k_com_equipa.replace('{m}', nomeMes(mes))}</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold text-gray-900">{t.k_com_equipa.replace('{m}', nomeMes(mes))}</h2>
+          {pessoas && <BotaoExcel nome={`${t.k_comissoes} ${mes}`} tabela={() => [
+            [t.k_com_pessoa, ...CATEGORIAS_COMISSAO.map(c => `${t.k_cat[c]} %`), t.k_com_vendeu, t.k_com_ganha.replace('{m}', nomeMes(mes)), t.k_com_ano.replace('{a}', ano)],
+            ...linhas.map(l => {
+              const p = percentagensDoMes(total, l.p.proprias)
+              return [l.p.nome, ...CATEGORIAS_COMISSAO.map(c => percentagem(p[c])), dinheiro(l.p.base), dinheiro(l.valor), dinheiro(l.ano)]
+            }),
+          ]} />}
+        </div>
         {pessoas && <p className="font-semibold text-gray-900">{t.k_com_park.replace('{v}', euros(total)).replace('{m}', nomeMes(mes))}</p>}
         <PlanoComissoes linha={pessoas ? PLANO_COMISSOES.findIndex(e => total < e.ate) : undefined} />
         <p className="text-gray-600">{t.k_com_como.replace('{m}', nomeMes(mes))}</p>

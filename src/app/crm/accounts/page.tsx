@@ -8,6 +8,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import { normalizarRole } from '@/lib/permissoes'
 import { nomeOrigem } from '@/app/crm/textos'
+import { dia, lerTudo } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 
 type Linha = {
   _id: string
@@ -91,6 +93,11 @@ function ListaClientes() {
     }
   }
 
+  const paraExcel = async () => [
+    [t.crm_col_name, t.crm_col_last, t.crm_col_type, t.crm_company, t.crm_email, t.crm_phone, t.crm_city, t.crm_col_source, t.crm_col_created],
+    ...(await lerTudo<Linha>(`/api/crm/clientes?${new URLSearchParams({ q, tipo })}`, 'clientes')).map(c => [c.nome, c.apelido, c.tipo === 'B2B' ? t.crm_type_b2b : t.crm_type_b2c, c.empresa?.nome, c.email, c.telefone, c.cidade, nomeOrigem(t, c.origem), dia(c.createdAt)]),
+  ]
+
   return (
     <div className="bg-white rounded-lg border border-gray-200">
       {/* Cabeçalho da lista */}
@@ -99,6 +106,7 @@ function ListaClientes() {
           <h1 className="text-xl font-bold text-gray-900">{t.crm_clients_title}</h1>
           <p className="text-xs text-gray-500">{t.crm_total.replace('{n}', String(dados?.total ?? 0))}</p>
         </div>
+        <BotaoExcel nome={t.crm_clients_title} tabela={paraExcel} />
         {isAdmin && (
           <button
             onClick={importar}

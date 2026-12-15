@@ -50,6 +50,7 @@ export default function Dashboards() {
     </label>
   )
   const mostra = dados?.que === aba ? dados.d : null
+  const periodo = [de, ate].filter(Boolean).join(' a ') // vai no nome dos ficheiros Excel
 
   return (
     <div className="space-y-4">
@@ -78,7 +79,7 @@ export default function Dashboards() {
       {erro && <p role="alert" className="rounded-md bg-red-50 text-red-800 px-4 py-2 text-sm">{t.erro}</p>}
       {!mostra ? !erro && <p className="py-16 text-center text-gray-400">{t.a_carregar}</p> : (
         <div className={aCarregar ? 'opacity-60' : ''} aria-busy={aCarregar}>
-          {aba === 'leads' ? <PainelLeads d={mostra as DadosLeads} /> : <PainelReservas d={mostra as DadosReservas} />}
+          {aba === 'leads' ? <PainelLeads d={mostra as DadosLeads} periodo={periodo} /> : <PainelReservas d={mostra as DadosReservas} periodo={periodo} />}
         </div>
       )}
       </>}

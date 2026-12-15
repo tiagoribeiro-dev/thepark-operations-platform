@@ -13,7 +13,7 @@ export const nomeMes = (mes: string, i: number, lingua: string) => {
   return i === 0 || mes.endsWith('-01') ? `${nome} ${mes.slice(2, 4)}` : nome
 }
 
-export default function PainelLeads({ d }: { d: DadosLeads }) {
+export default function PainelLeads({ d, periodo }: { d: DadosLeads; periodo: string }) {
   const t = useTextosDados()
   const tl = useTextosEnquiry()
   const { language } = useLanguage()
@@ -25,6 +25,7 @@ export default function PainelLeads({ d }: { d: DadosLeads }) {
   const grupos = (titulo: string, lista: Grupo, nome: (k: string) => string) => (
     <Cartao titulo={titulo}>
       <Tabela
+        excel={`${titulo} ${periodo}`}
         cabecas={['', t.c_recebidas, t.c_ganhas, t.c_perdidas, t.c_abertas, t.c_conversao, t.c_contacto]}
         linhas={lista.map(g => [nome(g.chave) || t.sem_nome, g.recebidas, g.ganhas, g.perdidas, g.abertas, pct(g.conversao), horas(g.horasContacto)])}
       />
@@ -34,7 +35,7 @@ export default function PainelLeads({ d }: { d: DadosLeads }) {
     <Cartao titulo={`${titulo} (${lista.length})`}>
       {lista.length === 0 ? <p className="text-sm text-gray-400">{t.l_nenhuma}</p> : (
         <div className="max-h-80 overflow-y-auto">
-          <Tabela cabecas={[t.c_lead, t.c_fase, t.f_responsavel, cabeca]} linhas={lista.map(l => [
+          <Tabela excel={titulo} cabecas={[t.c_lead, t.c_fase, t.f_responsavel, cabeca]} linhas={lista.map(l => [
             <Link key={l._id} href={`/crm/leads/${l._id}`} className="text-park-700 hover:underline">{l.nome}{l.empresa && <span className="text-gray-500"> · {l.empresa}</span>}</Link>,
             tl.fases[l.fase] ?? l.fase, l.responsavel || '—', l.extra,
           ])} />
@@ -78,7 +79,7 @@ export default function PainelLeads({ d }: { d: DadosLeads }) {
         {d.campanha.length > 0 && grupos(t.l_campanha, d.campanha, k => k)}
         {d.formulario.length > 0 && grupos(t.l_formulario, d.formulario, k => k)}
         <Cartao titulo={t.l_trabalho} nota={t.l_trabalho_nota}>
-          <Tabela cabecas={['', t.c_chamadas, t.c_atendidas, t.c_emails, t.c_notas, t.c_tarefas, t.c_feitas, t.c_atrasadas]} linhas={d.trabalho.map(x => [x.nome, x.chamadas, x.atendidas, x.emails, x.notas, x.tarefas, x.feitas, x.atrasadas])} />
+          <Tabela excel={`${t.l_trabalho} ${periodo}`} cabecas={['', t.c_chamadas, t.c_atendidas, t.c_emails, t.c_notas, t.c_tarefas, t.c_feitas, t.c_atrasadas]} linhas={d.trabalho.map(x => [x.nome, x.chamadas, x.atendidas, x.emails, x.notas, x.tarefas, x.feitas, x.atrasadas])} />
         </Cartao>
         <Cartao titulo={t.l_motivos}><Barras percentagem dados={d.perdas.motivos.map(m => ({ nome: tl.motivos[m.chave] ?? t.sem_nome, valor: m.n }))} /></Cartao>
         <Cartao titulo={t.l_perdas_fase}><Barras percentagem dados={d.perdas.fases.map(f => ({ nome: tl.fases[f.chave] ?? f.chave, valor: f.n }))} /></Cartao>

@@ -10,6 +10,8 @@ import { useTextosBooking, euros, hojeISO } from '../textos'
 import { ICONE } from '../Diario'
 import Caixa from '../Caixa'
 import Equipa, { PlanoComissoes } from './Equipa'
+import { dinheiro, percentagem } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 
 type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number }
 type Mes = { mes: string; base: number; valor: number }
@@ -62,7 +64,16 @@ export default function Comissoes() {
         </div>
         <div className="grid lg:grid-cols-5 gap-4 items-start">
           <section className="lg:col-span-3 bg-white rounded-2xl shadow-sm border border-gray-100">
-            <h2 className="p-4 font-semibold text-gray-900 border-b border-gray-100">{t.k_com_vendas_de.replace('{m}', nomeMes(mes))}</h2>
+            <div className="p-4 flex flex-wrap items-center justify-between gap-3 border-b border-gray-100">
+              <h2 className="font-semibold text-gray-900">{t.k_com_vendas_de.replace('{m}', nomeMes(mes))}</h2>
+              <BotaoExcel nome={`${t.k_com_vendas_de.replace('{m}', nomeMes(mes))} ${ano}`} tabela={() => [
+                [t.col_data, t.col_numero, t.col_cliente, t.col_tipo, t.p_titulo, t.k_com_vendi, '%', t.k_com_ganhei],
+                ...minha.itens.map(v => {
+                  const p = minha.percentagens[v.tipo] ?? 0
+                  return [v.pagoEm, v.numero, v.nome, t.k_cat[v.tipo], v.produtos, dinheiro(v.base), percentagem(p), dinheiro(Math.round((v.base * p) / 100))]
+                }),
+              ]} />
+            </div>
             <div className="divide-y divide-gray-100">
               {[...CATEGORIAS_COMISSAO, 'fora'].filter(tipo => tipo !== 'fora' || minha.itens.some(x => x.tipo === 'fora')).map(tipo => (
                 <Tipo key={`${mes}-${tipo}`} tipo={tipo} vendas={minha.itens.filter(x => x.tipo === tipo)} percentagem={minha.percentagens[tipo] ?? 0} />

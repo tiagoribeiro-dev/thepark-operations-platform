@@ -6,6 +6,8 @@ import { eGestor } from '@/lib/permissoes'
 import { arrumarCodigo, estadoCartao, ESTADOS_CARTAO, type Cartao } from '@/lib/crm/cartoes'
 import { useTextosBooking, euros, dataPT, hojeISO, paraCentimos, somarDias } from '../textos'
 import { postJSON } from '../Loja'
+import { dia, dinheiro } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 
 const COR: Record<string, string> = { ativo: 'bg-green-100 text-green-800', usado: 'bg-gray-200 text-gray-700', acabou: 'bg-amber-100 text-amber-800', bloqueado: 'bg-red-100 text-red-800' }
 const campo = 'px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
@@ -95,7 +97,13 @@ export default function CartoesPresente() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-gray-900">{t.gc_titulo}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-gray-900">{t.gc_titulo}</h1>
+        {lista && <BotaoExcel nome={t.gc_titulo} tabela={() => [
+          [t.p_codigo, t.gc_estado, t.gc_saldo, t.gc_xl[0], t.gc_comprado, t.col_cliente, t.emailCliente, t.gc_xl[1], t.k_cod_ate],
+          ...vistos.map(c => [c.codigo, t.gc_estados[estadoCartao(c, hoje)], dinheiro(c.saldoCentimos), dinheiro(c.valorCentimos), c.movimentos[0] ? dia(new Date(c.movimentos[0].quando * 1000).toISOString()) : '', c.encomenda?.cliente ?? t.gc_aqui, c.encomenda?.email, c.encomenda && `#${c.encomenda.numero}`, c.validade]),
+        ]} />}
+      </div>
 
       {gestor && lista && (
         <dl className="grid grid-cols-1 sm:grid-cols-3 gap-3">

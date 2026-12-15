@@ -1,5 +1,7 @@
 'use client'
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
+import { doEcra } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 import { useTextosDados } from './textosDados'
 
 // Peças dos dashboards. Duas cores que se distinguem bem (também por daltónicos): verde-azulado e laranja.
@@ -120,13 +122,16 @@ export function MapaCalor({ linhas, colunas, valor }: { linhas: string[]; coluna
   )
 }
 
-export function Tabela({ cabecas, linhas, total }: { cabecas: string[]; linhas: ReactNode[][]; total?: ReactNode[] }) {
+/** excel = o nome do ficheiro que o botão gera; sem ele, não há botão */
+export function Tabela({ cabecas, linhas, total, excel }: { cabecas: string[]; linhas: ReactNode[][]; total?: ReactNode[]; excel?: string }) {
   const t = useTextosDados()
+  const tabela = useRef<HTMLTableElement>(null)
   if (!linhas.length) return <p className="text-sm text-gray-400">{t.sem_dados}</p>
   const lado = (i: number) => (i ? 'text-right tabular-nums' : 'text-left')
   return (
     <div className="overflow-x-auto">
-      <table className="w-full text-sm">
+      {excel && <BotaoExcel nome={excel} tabela={() => Array.from(tabela.current!.rows, r => Array.from(r.cells, c => doEcra(c.innerText)))} className="ml-auto mb-1 text-xs font-medium text-park-700 hover:underline" />}
+      <table ref={tabela} className="w-full text-sm">
         <thead><tr className="border-b border-gray-200 text-xs text-gray-500">{cabecas.map((c, i) => <th key={i} scope="col" className={`py-1.5 px-2 first:pl-0 last:pr-0 font-medium ${lado(i)}`}>{c}</th>)}</tr></thead>
         <tbody className="divide-y divide-gray-100">
           {linhas.map((l, j) => <tr key={j} className="hover:bg-gray-50">{l.map((v, i) => <td key={i} className={`py-1.5 px-2 first:pl-0 last:pr-0 ${lado(i)} ${i ? 'text-gray-700 whitespace-nowrap' : 'text-gray-900'}`}>{v}</td>)}</tr>)}

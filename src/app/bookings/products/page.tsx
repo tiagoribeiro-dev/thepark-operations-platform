@@ -5,7 +5,9 @@ import { PlusIcon, ArrowDownTrayIcon, MagnifyingGlassIcon } from '@heroicons/rea
 import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
 import Categorias, { NomeCategoria } from './Categorias'
-import Descontos, { CamposDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
+import { dinheiro, percentagem, type Tabela } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
+import Descontos, { CamposDesconto, comDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
 
 const VAZIO: Produto = { nome: '', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 0, porPessoa: false, ativo: true, codigo: '' }
 
@@ -137,10 +139,25 @@ export default function Products() {
   const mudarCategoria = (c: string) => { mudar('categoria', c); setTemStock(!SEM_STOCK.includes(c)) }
   const mudar = <K extends keyof Produto>(k: K, v: Produto[K]) => setAtual(a => (a ? { ...a, [k]: v } : a))
 
+  const nomeCategoria = (c: string) => t.categorias[c] ?? c
+  // O Excel leva o separador que está aberto
+  const paraExcel = (): Tabela =>
+    aba === 'descontos'
+      ? [[t.produto, t.k_desc_normal, t.desconto, t.k_desc_final, t.k_desc_de, t.k_cod_ate, t.p_ativo], ...lista.filter(p => p.desconto).map(p => {
+          const d = p.desconto!
+          return [p.nome, dinheiro(p.precoCentimos), d.emPercentagem ? percentagem(d.valor) : dinheiro(d.valor), dinheiro(comDesconto(p, d)), d.de, d.ate, p.ativo ? t.sim : t.nao]
+        })]
+      : aba === 'categorias'
+        ? [[t.p_categoria, t.p_titulo], ...[...nossas, ...Object.keys(t.categorias)].map(c => [nomeCategoria(c), lista.filter(p => p.categoria === c).length])]
+        : [[t.p_nome, t.p_categoria, t.p_preco, t.p_porPessoa, t.p_taxa, t.p_stock, t.k_minimo, t.p_duracao, t.p_codigo, t.k_comissoes, t.p_ativo], ...aMostrar.map(p => [
+            p.nome, nomeCategoria(p.categoria), dinheiro(precoUnitario(p, 1)), p.porPessoa ? t.sim : t.nao, percentagem(p.taxaIva), p.posId ? stock[p.posId] : null, p.stockMinimo, p.duracaoMinutos || null, p.codigo, t.k_cat_curto[categoriaDaLinha(p)], p.ativo ? t.sim : t.nao,
+          ])]
+
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.p_titulo}</h1>
+        <BotaoExcel nome={aba === 'descontos' ? t.k_desc_aba.replace(' ({n})', '') : aba === 'categorias' ? t.cat_aba : t.p_titulo} tabela={paraExcel} className="px-3 py-1.5 text-sm border border-gray-200 rounded-full text-gray-700 hover:bg-gray-50" />
         <button onClick={importarPos} className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-200 rounded-full text-gray-700 hover:bg-gray-50">
           <ArrowDownTrayIcon className="h-4 w-4" />
           {t.p_importar_pos}

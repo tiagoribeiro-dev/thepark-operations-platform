@@ -31,7 +31,7 @@ export function CamposDesconto({ v, aoMudar }: { v: Campos; aoMudar: (c: Campos)
 }
 
 // Preço com o desconto, mesmo que as datas ainda não tenham chegado
-const comDesconto = (p: Produto, d: Desconto) => precoUnitario({ precoCentimos: p.precoCentimos, desconto: { ...d, de: '', ate: '' } }, 1)
+export const comDesconto = (p: Produto, d: Desconto) => precoUnitario({ precoCentimos: p.precoCentimos, desconto: { ...d, de: '', ate: '' } }, 1)
 
 export default function Descontos({ lista, aoGuardar }: { lista: Produto[]; aoGuardar: () => Promise<void> }) {
   const t = useTextosBooking()

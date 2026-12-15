@@ -6,6 +6,7 @@ import { ROLES, GRUPOS, quadradosDaRole, normalizarRole, type Role, type Quadrad
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
+import BotaoExcel from '@/app/components/BotaoExcel'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 
 export default function FuncionariosPage(): JSX.Element {
@@ -454,9 +455,13 @@ export default function FuncionariosPage(): JSX.Element {
 
         {/* Lista de funcionários */}
         <div className="bg-white rounded-xl shadow-lg p-4 sm:p-6">
-          <h2 className="text-xl sm:text-2xl font-semibold mb-5 text-gray-800">
-            {t.existing_employees} ({employees.length})
-          </h2>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-xl sm:text-2xl font-semibold text-gray-800">
+              {t.existing_employees} ({employees.length})
+            </h2>
+            {/* Sem os PINs, de propósito */}
+            <BotaoExcel nome={t.existing_employees} tabela={() => [[t.crm_col_name, t.tag_display, t.role_label.split(' (')[0], t.crm_email, t.crm_phone], ...employees.map(e => [e.name, e.code, nomeRole(e.role), e.email, e.telefone])]} />
+          </div>
 
           {employees.length === 0 ? (
             <p className="text-gray-500 text-center py-4">{t.no_employees}</p>

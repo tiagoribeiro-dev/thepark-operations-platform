@@ -31,7 +31,7 @@ const pt = {
   cp_confirmar: 'Enviar agora esta campanha? Clientes que a recebem: {n}. Depois de enviada não se pode desfazer.',
   cp_a_enviar: 'A enviar... {e} de {t}. Não feche esta página.', cp_fim: 'Campanha enviada. Clientes que a receberam: {e}.',
   cp_parada: 'O envio parou ({erro}). Os que faltam ficam guardados: carregue em «Continuar a enviar» daqui a uma hora.',
-  cp_lista: 'Campanhas', cp_vazia: 'Ainda não há campanhas.', cp_enviados: '{e} de {t} enviados', cp_erros: 'não receberam: {n}',
+  cp_lista: 'Campanhas', cp_xl: ['Data', 'Campanha', 'Assunto', 'Quem recebe', 'Feita por', 'Clientes', 'Enviados', 'Não receberam'], cp_vazia: 'Ainda não há campanhas.', cp_enviados: '{e} de {t} enviados', cp_erros: 'não receberam: {n}',
   cp_continuar: 'Continuar a enviar', cp_por: 'por {u}',
   cp_erro: {
     nome: 'Falta o nome da campanha.', texto: 'Falta o assunto ou o texto.', email: 'O email do teste não é válido.',
@@ -70,7 +70,7 @@ const en: typeof pt = {
   cp_confirmar: 'Send this campaign now? Customers who get it: {n}. It cannot be undone.',
   cp_a_enviar: 'Sending... {e} of {t}. Do not close this page.', cp_fim: 'Campaign sent. Customers who got it: {e}.',
   cp_parada: 'Sending stopped ({erro}). The rest are saved: press «Keep sending» in an hour.',
-  cp_lista: 'Campaigns', cp_vazia: 'No campaigns yet.', cp_enviados: '{e} of {t} sent', cp_erros: 'did not get it: {n}',
+  cp_lista: 'Campaigns', cp_xl: ['Date', 'Campaign', 'Subject', 'Who gets it', 'Made by', 'Customers', 'Sent', 'Did not get it'], cp_vazia: 'No campaigns yet.', cp_enviados: '{e} of {t} sent', cp_erros: 'did not get it: {n}',
   cp_continuar: 'Keep sending', cp_por: 'by {u}',
   cp_erro: {
     nome: 'The campaign name is missing.', texto: 'The subject or the text is missing.', email: 'The test email is not valid.',

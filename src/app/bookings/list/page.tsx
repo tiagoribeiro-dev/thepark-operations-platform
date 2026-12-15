@@ -3,6 +3,8 @@ import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PreReservas from '@/app/components/PreReservas'
+import BotaoExcel from '@/app/components/BotaoExcel'
+import { dinheiro, lerTudo } from '@/lib/excel'
 import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias, type Autores } from '../textos'
 
 type Linha = {
@@ -53,18 +55,22 @@ function ListaBookings() {
     [params, router],
   )
 
+  const url = `/api/crm/bookings?${new URLSearchParams({ q, estado, ...intervalo(vista), ordem: vista === 'passadas' || vista === 'vendas' ? 'desc' : '', vendas: vista === 'vendas' ? 'so' : '' })}`
   useEffect(() => {
     if (vista === 'pre') return
     setACarregar(true)
-    const { de, ate } = intervalo(vista)
-    fetch(`/api/crm/bookings?${new URLSearchParams({ q, estado, de, ate, pagina: String(pagina), ordem: vista === 'passadas' || vista === 'vendas' ? 'desc' : '', vendas: vista === 'vendas' ? 'so' : '' })}`)
+    fetch(`${url}&pagina=${pagina}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [q, estado, vista, pagina])
+  }, [url, vista, pagina])
 
   const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, pre: t.k_pre, passadas: t.vista_passadas, todas: t.vista_todas, vendas: t.v_vendas }
   const linhas = dados?.bookings ?? []
+  const paraExcel = async () => [
+    [t.col_numero, t.col_data, t.col_hora, t.col_cliente, t.descricao, t.col_tipo, t.col_pessoas, t.col_total, t.col_falta, t.feito_por, t.col_estado],
+    ...(await lerTudo<Linha>(url, 'bookings')).map(b => [b.numero, b.data, b.hora, b.nomeCliente, b.descricao, t.tipos[b.tipo], b.pessoas || null, dinheiro(b.total), dinheiro(b.emFalta), b.autores?.criou, t.estados[b.estado]]),
+  ]
 
   return (
     <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
@@ -73,6 +79,7 @@ function ListaBookings() {
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>
           {vista !== 'pre' && <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>}
         </div>
+        {vista !== 'pre' && <BotaoExcel nome={`${t.titulo} - ${nomeVista[vista as keyof typeof nomeVista] ?? vista}`} tabela={paraExcel} />}
       </div>
 
       <div className="p-4 flex flex-wrap gap-3 border-b border-gray-200 items-center">

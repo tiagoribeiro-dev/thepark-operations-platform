@@ -6,6 +6,9 @@ import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, Chec
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
 import { lerFiltro, escreverFiltro } from '@/lib/crm/filtroLeads'
+import { tipoLead } from '@/lib/crm/tipoLead'
+import { dia, lerTudo } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 import AvisoLeads, { MUDOU } from './AvisoLeads'
 import { useAndarTabela } from './andarTabela'
 import EtiquetaTipo from './EtiquetaTipo'
@@ -180,6 +183,13 @@ function ListaEnquiries() {
   // Sem escolher nada, a lista já vem ordenada: as mais novas primeiro ou, nas Paradas, as que estão há mais tempo sem mexer
   const ordemAtual = ordem || (vista === 'paradas' ? '-parada' : vista === 'apagadas' ? '' : '-createdAt')
   const nColunas = colunas.length + (podeMarcar ? 2 : 1)
+  const paraExcel = async () => [
+    [t.col_numero, t.col_nome, t.col_apelido, t.empresa, t.tipoCliente, t.col_evento, t.col_fase, t.col_owner, t.col_data, t.col_pessoas, t.origem, t.telefone, t.email, t.col_criado, t.criadaPor, t.col_modificada],
+    ...(await lerTudo<Linha>(`/api/crm/enquiries?${chave}`, 'enquiries')).map(e => [
+      e.numero, e.nome, e.apelido, e.empresa, tipoLead(e).replace('ST', 'School trip'), t.tiposEvento[e.tipoEvento ?? ''], t.fases[e.fase],
+      e.enviada?.todos ? t.todos_func : e.responsavel?.nome, e.dataPretendida, e.pessoas || null, (t.origens[e.origem] ?? e.origem).split(' (')[0], e.telefone, e.email, dia(e.createdAt), e.criadoPor?.nome, dia(e.ultimoMovimento),
+    ]),
+  ]
 
   return (
     <>
@@ -203,8 +213,9 @@ function ListaEnquiries() {
         </div>
         <div className="w-full sm:w-auto flex flex-col sm:items-end gap-3">
           <div className="flex self-start sm:self-auto rounded-md border border-gray-300 bg-white divide-x divide-gray-300 overflow-hidden text-sm font-semibold text-park-700">
-            <Link href="/crm/leads/new" className="px-4 py-2 hover:bg-park-50">{t.nova}</Link>
-            {podeMarcar && <button type="button" disabled={aMarcar} onClick={() => { setMensagem(''); setAMudar(true) }} className={`px-4 py-2 disabled:opacity-50 ${marcadas.size ? 'bg-park-600 text-white hover:bg-park-700' : 'hover:bg-park-50'}`}>{t.ev_botao}{marcadas.size > 0 && ` (${marcadas.size})`}</button>}
+            <Link href="/crm/leads/new" className="px-2.5 sm:px-4 py-2 hover:bg-park-50">{t.nova}</Link>
+            <BotaoExcel nome={`${t.titulo} - ${nomeVista[vista as keyof typeof nomeVista] ?? vista}`} tabela={paraExcel} className="px-2.5 sm:px-4 py-2 hover:bg-park-50" />
+            {podeMarcar && <button type="button" disabled={aMarcar} onClick={() => { setMensagem(''); setAMudar(true) }} className={`px-2.5 sm:px-4 py-2 disabled:opacity-50 ${marcadas.size ? 'bg-park-600 text-white hover:bg-park-700' : 'hover:bg-park-50'}`}>{t.ev_botao}{marcadas.size > 0 && ` (${marcadas.size})`}</button>}
           </div>
           <div className="flex gap-2">
           <form onSubmit={e => { e.preventDefault(); irPara({ q: pesquisa.trim() }) }} className="relative flex-1 sm:w-80">

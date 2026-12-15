@@ -4,6 +4,8 @@ import { useSession } from 'next-auth/react'
 import { normalizarRole } from '@/lib/permissoes'
 import { useTextosBooking, euros, dataPT, hojeISO, paraCentimos } from '../textos'
 import { postJSON } from '../Loja'
+import { dinheiro, percentagem } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 
 type Codigo = {
   _id: string; codigo: string; emPercentagem: boolean; valor: number; categorias: string[]; ate: string; ativo: boolean; nota?: string; criadoPor?: { nome?: string }
@@ -71,7 +73,13 @@ export default function Codigos() {
   const botaoOpcao = (sim: boolean) => `px-3 py-1 text-sm rounded-full border ${sim ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`
   return (
     <div className="max-w-5xl mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-gray-900">{t.k_cod_titulo}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-2xl font-bold text-gray-900">{t.k_cod_titulo}</h1>
+        {lista && <BotaoExcel nome={t.k_cod_titulo} tabela={() => [
+          [t.p_codigo, t.desconto, t.k_cod_xl[0], t.k_cod_ate, t.k_cod_xl[1], t.k_cod_limite, t.k_cod_xl[2], t.nota, t.feito_por, t.p_ativo],
+          ...lista.map(c => [c.codigo, c.emPercentagem ? percentagem(c.valor) : dinheiro(c.valor), c.categorias.length ? c.categorias.map(x => t.categorias[x] ?? x).join(', ') : t.k_cod_tudo, c.ate, c.usos, c.limite || null, regras(c), c.nota, c.criadoPor?.nome, c.ativo ? t.sim : t.nao]),
+        ]} />}
+      </div>
       {admin && (
         <form onSubmit={criar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
           <p className="font-semibold text-gray-800">{t.k_cod_novo}</p>

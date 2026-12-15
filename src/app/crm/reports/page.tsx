@@ -20,14 +20,14 @@ function Peca({ b }: { b: Bloco }) {
   if (b.tipo === 'texto') {
     return <Cartao titulo={b.titulo} className="lg:col-span-2"><p className="max-w-prose whitespace-pre-line text-gray-700">{b.texto}</p></Cartao>
   }
-  if (b.tipo === 'tabela') return <Cartao titulo={b.titulo} className="lg:col-span-2"><Tabela cabecas={b.cabecas} linhas={b.linhas} /></Cartao>
+  if (b.tipo === 'tabela') return <Cartao titulo={b.titulo} className="lg:col-span-2"><Tabela excel={b.titulo} cabecas={b.cabecas} linhas={b.linhas} /></Cartao>
   const formato = FORMATOS[b.unidade]
   const series = b.series.slice(0, 2)
   const dados = b.dados.map(d => ({ nome: d.nome, valores: d.valores.slice(0, 2) }))
   return (
     <Cartao titulo={b.titulo}>
       {dados.some(d => d.valores.some(v => v < 0))
-        ? <Tabela cabecas={['', ...series]} linhas={dados.map(d => [d.nome, ...d.valores.map(formato)])} />
+        ? <Tabela excel={b.titulo} cabecas={['', ...series]} linhas={dados.map(d => [d.nome, ...d.valores.map(formato)])} />
         : b.forma === 'colunas'
           ? <Colunas series={series} dados={dados} formato={formato} />
           : <Barras dados={dados.map(d => ({ nome: d.nome, valor: d.valores[0] ?? 0 }))} formato={formato} />}

@@ -12,6 +12,7 @@ import {
 import { useLanguage } from '@/context/LanguageContext';
 import { translations } from '@/lib/translations';
 import LanguageSwitcher from '@/app/components/LanguageSwitcher';
+import BotaoExcel from '@/app/components/BotaoExcel';
 
 interface ClientData {
   _id: string;
@@ -138,6 +139,7 @@ export default function ClientesDatabase() {
                     </h1>
                     <p className="text-gray-500 mt-1">{t.cl_subtitle}</p>
                 </div>
+                {activeTab === 'database' && !loading && <BotaoExcel nome={t.database} tabela={() => [[t.cl_col_name, t.crm_email, t.crm_phone, t.cl_col_birth, t.cl_col_last_visit, t.cl_visits], ...filteredClients.map(c => [`${c.firstName} ${c.lastName}`, c.email, c.phone, c.dob, c.visitDate, c.totalVisits || 1])]} />}
             </div>
         </div>
 
@@ -333,6 +335,7 @@ function TopPromoters() {
 
     return (
         <div className="space-y-6">
+            <BotaoExcel nome={t.cl_ranking_title} tabela={() => [[t.cl_col_name, t.cl_unique_people], ...promoters.map(p => [p.name || t.cl_unnamed_client, p.totalBrought])]} />
             {/* Header Section */}
             <div className="bg-gradient-to-r from-park-900 to-park-700 rounded-2xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
                 <div className="relative z-10">

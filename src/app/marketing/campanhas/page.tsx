@@ -8,6 +8,8 @@ import Voltar from '@/app/components/Voltar'
 import { useTextosBooking } from '@/app/bookings/textos'
 import { campo } from '@/app/crm/Periodo'
 import { useTextosMarketing } from '../textos'
+import { dia } from '@/lib/excel'
+import BotaoExcel from '@/app/components/BotaoExcel'
 
 type Grupo = { tipoReserva: string; de: string; ate: string; idioma: string }
 type Campanha = { _id: string; nome: string; assunto: string; createdAt: string; criadoPor?: { nome?: string }; grupo?: Partial<Grupo>; total: number; enviados: number; erros: number; falta: number }
@@ -178,7 +180,10 @@ export default function CampanhasPage() {
         </section>
 
         <section className="bg-white rounded-lg border border-gray-200 p-4">
-          <h2 className="text-lg font-bold text-gray-900 mb-2">{t.cp_lista}</h2>
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-gray-900">{t.cp_lista}</h2>
+            {lista && <BotaoExcel nome={t.cp_lista} tabela={() => [t.cp_xl, ...lista.map(c => [dia(c.createdAt), c.nome, c.assunto, resumoGrupo(c.grupo), c.criadoPor?.nome, c.total, c.enviados, c.erros])]} />}
+          </div>
           {lista === null ? <div className="mx-auto my-6 h-8 w-8 rounded-full border-4 border-park-200 border-t-park-600 animate-spin" />
             : !lista.length ? <p className="py-6 text-center text-gray-400">{t.cp_vazia}</p>
             : (
