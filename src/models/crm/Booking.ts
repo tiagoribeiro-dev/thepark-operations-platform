@@ -144,6 +144,12 @@ const BookingSchema = new Schema(
     motivoCancelamento: { type: String, maxlength: 500, default: '' },
     dataCancelamento: { type: Date },
     responsavel: { id: String, nome: String },
+    equipa: { type: [new Schema({ id: String, nome: String }, { _id: false, id: false })], default: [] }, // quem acompanha o grupo (pode não ser quem marcou)
+    // Outros contactos (ex. professor, quem paga). Os emails da reserva vão só para o principal (emailCliente).
+    contactos: {
+      type: [new Schema({ nome: { type: String, maxlength: 100 }, telefone: { type: String, maxlength: 30 }, email: { type: String, maxlength: 200 }, funcao: { type: String, maxlength: 60 } }, { _id: false })],
+      default: [],
+    },
     criadoPor: { id: String, nome: String },
     reservaOperacional: { type: Schema.Types.ObjectId }, // cópia em "reservations" (check-in e horários)
     referenciaExterna: { type: String }, // ex. encomenda do WooCommerce

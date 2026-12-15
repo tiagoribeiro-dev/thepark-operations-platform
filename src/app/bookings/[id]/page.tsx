@@ -14,6 +14,7 @@ import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
+import PainelEquipa, { type Pessoa, type Contacto } from './PainelEquipa'
 import PainelPacks, { type Packs } from './PainelPacks'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
@@ -35,7 +36,7 @@ type Encomenda = {
 type Booking = ValoresBooking & {
   _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
-  responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string
+  responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
   barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
@@ -224,6 +225,7 @@ export default function PaginaBooking() {
                 <Item rotulo={t.notas} valor={b.notas} largo />
               </Grelha>
             </Secao>
+            <PainelEquipa id={id} equipa={b.equipa ?? []} contactos={b.contactos ?? []} aoMudar={carregar} />
 
             {(eFesta(b.tipo) || b.festa?.aniversariante) && (
               <Secao titulo={t.sec_festa}>
@@ -331,6 +333,7 @@ function mostrar(t: TextosBooking, campo: string, v: unknown): string {
   if (campo === 'tipo') return t.tipos[String(v)] ?? String(v)
   if (campo === 'origem') return t.origens[String(v)] ?? String(v)
   if (campo === 'descontoCentimos') return euros(Number(v))
+  if (Array.isArray(v)) return v.map(x => (x && typeof x === 'object' ? [x.nome, x.funcao, x.telefone, x.email].filter(Boolean).join(' ') : String(x))).join(', ') || '—'
   if (typeof v === 'object') return Object.values(v as object).filter(x => x != null && x !== '').join(', ') || '—'
   return String(v)
 }

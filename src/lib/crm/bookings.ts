@@ -11,6 +11,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 const HORA = /^\d{2}:\d{2}$/
 
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const lista = (v: unknown, max: number): any[] => (Array.isArray(v) ? v.slice(0, max) : [])
 const formato = (re: RegExp, v: unknown) => (typeof v === 'string' && re.test(v) ? v : '')
 const umDe = <T extends readonly string[]>(lista: T, v: unknown, padrao: T[number]) =>
   ((lista as readonly unknown[]).includes(v) ? v : padrao) as T[number]
@@ -63,7 +64,12 @@ export function validarBooking(b: any) {
     },
     notas: txt(b.notas, 5000),
     motivoCancelamento: txt(b.motivoCancelamento, 500),
+    equipa: lista(b.equipa, 20).map(p => ({ id: txt(p?.id, 40), nome: txt(p?.nome, 100) })).filter(p => p.id && p.nome),
+    contactos: lista(b.contactos, 10)
+      .map(c => ({ nome: txt(c?.nome, 100), telefone: txt(c?.telefone, 30), email: txt(c?.email, 200).toLowerCase(), funcao: txt(c?.funcao, 60) }))
+      .filter(c => c.nome || c.telefone || c.email),
   }
+  if (dados.contactos.some(c => c.email && !EMAIL.test(c.email))) return { erro: 'email' as const }
   if (!dados.data || !dados.hora) return { erro: 'data_hora' as const }
   if (!dados.nomeCliente) return { erro: 'obrigatorio' as const }
   return { dados }
