@@ -673,10 +673,41 @@ function thepark_crm_codigo($codigo)
             }
         }
     }
+    // O carrinho recalcula muitas vezes: guarda-se 1 minuto
+    $chave = 'thepark_codigo_' . md5($codigo . '|' . $data . '|' . $hora);
+    $guardado = get_transient($chave);
+    if (is_array($guardado)) {
+        return $vistos[$codigo] = $guardado['c'];
+    }
     $endereco = add_query_arg(['codigo' => $codigo, 'data' => $data, 'hora' => $hora], $config[0] . '/api/integracoes/wordpress/codigo');
     $resposta = wp_remote_get($endereco, ['timeout' => 5, 'headers' => ['X-ThePark-Secret' => $config[1]]]);
-    $c = !is_wp_error($resposta) && wp_remote_retrieve_response_code($resposta) === 200 ? json_decode(wp_remote_retrieve_body($resposta), true) : null;
-    return $vistos[$codigo] = is_array($c) ? $c : null;
+    $estado = is_wp_error($resposta) ? 0 : wp_remote_retrieve_response_code($resposta);
+    $c = $estado === 200 ? json_decode(wp_remote_retrieve_body($resposta), true) : null;
+    $c = is_array($c) ? $c : null;
+    if ($estado === 200 || $estado === 404) {
+        set_transient($chave, ['c' => $c], MINUTE_IN_SECONDS);
+    }
+    return $vistos[$codigo] = $c;
+}
+
+/** Os dados do Office se este cupão for um código do Office (os cupões do WooCommerce ficam como estão) */
+function thepark_crm_codigo_do_cupao($cupao)
+{
+    return is_object($cupao) && $cupao->get_virtual() ? thepark_crm_codigo($cupao->get_code()) : null;
+}
+
+/** Há alguma linha no carrinho onde o código vale? */
+function thepark_crm_codigo_tem_linhas($c)
+{
+    if (!function_exists('WC') || !WC()->cart) {
+        return true;
+    }
+    foreach (WC()->cart->get_cart() as $linha) {
+        if (thepark_crm_codigo_na_linha($c, $linha['data'] ?? null, $linha)) {
+            return true;
+        }
+    }
+    return false;
 }
 
 /** O código do Office aplica-se a esta linha do carrinho? */
@@ -705,7 +736,7 @@ add_filter('woocommerce_get_shop_coupon_data', function ($dados, $codigo) {
     // Desconto máximo: se a percentagem passar dele, fica esse valor fixo
     $maximo = ((float) ($c['maxDescontoCentimos'] ?? 0)) / 100;
     if ($percentagem && $maximo > 0 && function_exists('WC') && WC()->cart) {
-        $base = 0;
+        $base = 0; // preços com IVA, como no Office
         foreach (WC()->cart->get_cart() as $linha) {
             if (thepark_crm_codigo_na_linha($c, $linha['data'] ?? null, $linha)) {
                 $base += (float) $linha['data']->get_price() * (int) $linha['quantity'];
@@ -721,22 +752,24 @@ add_filter('woocommerce_get_shop_coupon_data', function ($dados, $codigo) {
 
 // Porque é que o código não serve (ex. dia da semana): o WooCommerce mostra a mensagem ao cliente
 add_filter('woocommerce_coupon_is_valid', function ($valido, $cupao) {
-    if (!$valido || !is_object($cupao) || !$cupao->get_virtual()) {
-        return $valido;
-    }
-    $c = thepark_crm_codigo($cupao->get_code());
+    $c = $valido ? thepark_crm_codigo_do_cupao($cupao) : null;
     if ($c && !empty($c['motivo'])) {
         throw new Exception(esc_html((string) $c['motivo']));
+    }
+    if ($c && !thepark_crm_codigo_tem_linhas($c)) {
+        throw new Exception('Este código não vale para o que está no carrinho.');
     }
     return $valido;
 }, 10, 2);
 
+// O WooCommerce põe os descontos em valor em todas as linhas (cartões presente incluídos): assim só vão para as linhas certas
+add_filter('woocommerce_coupon_is_valid_for_cart', function ($valido, $cupao) {
+    return thepark_crm_codigo_do_cupao($cupao) ? false : $valido;
+}, 10, 2);
+
 add_filter('woocommerce_coupon_is_valid_for_product', function ($valido, $produto, $cupao, $linha) {
-    if (!is_object($cupao) || !$cupao->get_virtual()) {
-        return $valido;
-    }
-    $c = thepark_crm_codigo($cupao->get_code());
-    return $c ? $valido && thepark_crm_codigo_na_linha($c, $produto, $linha) : $valido;
+    $c = thepark_crm_codigo_do_cupao($cupao);
+    return $c ? thepark_crm_codigo_na_linha($c, $produto, $linha) : $valido;
 }, 10, 4);
 
 // ---------------------------------------------------------------------------
