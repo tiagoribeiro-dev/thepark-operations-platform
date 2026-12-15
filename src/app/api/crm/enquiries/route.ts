@@ -16,11 +16,11 @@ import { FILTRO_TIPO } from '@/lib/crm/tipoLead'
 
 export const dynamic = 'force-dynamic'
 
-const POR_PAGINA = 25
+const POR_PAGINA = 50 // a lista vai pedindo mais à medida que se desce
 
 const DIAS_PARADA = 3
 
-// GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
+// GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1&por=50
 //   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
 //   &tipoCliente=B2B|B2C|ST (School trip) &tipoEvento= &parada=<dias sem ninguém mexer>
 //   fase, origem, tipoCliente, tipoEvento e responsavel aceitam vários, separados por vírgulas
@@ -37,6 +37,7 @@ export async function GET(req: Request) {
   const fases = varios('fase', FASES)
   const vista = p.get('vista') ?? 'abertas'
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
+  const por = Math.max(1, Math.min(5000, parseInt(p.get('por') ?? '') || POR_PAGINA))
 
   const filtro: Record<string, any> = {}
   if (fases.length) filtro.fase = { $in: fases }
@@ -75,13 +76,14 @@ export async function GET(req: Request) {
     // "apagada" tem de ficar cá em cima: é aí que o modelo vê se a pesquisa pede as leads apagadas
     const visiveis = { $and: [await leadsVisiveis(sessao), filtro], ...(vista === 'apagadas' ? { apagada: { $exists: true } } : {}) }
     if (p.get('so') === 'ids') return NextResponse.json({ ids: (await Enquiry.find(visiveis).select('_id').lean<any[]>()).map(e => String(e._id)) })
-    const porDefeito: Record<string, 1 | -1> = vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 }
-    const salto = (pagina - 1) * POR_PAGINA
+    // O _id desempata as que têm a mesma data: sem ele, ao ler por blocos faltavam umas e repetiam-se outras
+    const porDefeito: Record<string, 1 | -1> = { ...(vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 }), _id: -1 }
+    const salto = (pagina - 1) * por
     // shortcut: ordenar por uma coluna lê todas as leads que passam nos filtros; passar para a base de dados se chegarem às 20 mil
     const ordem = p.get('ordem') ?? ''
     const ordenadas = ordem ? ordenarLeads(await Enquiry.find(visiveis).sort(porDefeito).select(CAMPOS_ORDEM).lean<any[]>(), ordem) : null
-    const ids = ordenadas?.slice(salto, salto + POR_PAGINA).map(l => String(l._id))
-    const pesquisa = ids ? Enquiry.find({ ...visiveis, _id: { $in: ids } }) : Enquiry.find(visiveis).sort(porDefeito).skip(salto).limit(POR_PAGINA)
+    const ids = ordenadas?.slice(salto, salto + por).map(l => String(l._id))
+    const pesquisa = ids ? Enquiry.find({ ...visiveis, _id: { $in: ids } }) : Enquiry.find(visiveis).sort(porDefeito).skip(salto).limit(por)
     const [enquiries, total] = await Promise.all([
       pesquisa
         .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos apagada')
@@ -90,7 +92,7 @@ export async function GET(req: Request) {
       ordenadas ? ordenadas.length : Enquiry.countDocuments(visiveis),
     ])
     if (ids) enquiries.sort((a, b) => ids.indexOf(String(a._id)) - ids.indexOf(String(b._id)))
-    return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
+    return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / por)) })
   } catch (e) {
     console.error('Erro ao listar enquiries:', e)
     return NextResponse.json({ error: 'Erro ao listar' }, { status: 500 })
