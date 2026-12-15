@@ -5,33 +5,37 @@ assert.deepStrictEqual(camposDoGrupo(8), { precisa: 2, campos: 2, rondas: 1 })
 assert.deepStrictEqual(camposDoGrupo(33), { precisa: 6, campos: 3, rondas: 2 })
 const r = [{ hora: '15:00', pessoas: 12 }] // 2 campos 15:00-15:45
 assert.strictEqual(camposOcupados(r, '15:30'), 2)
-assert.strictEqual(camposOcupados(r, '15:45'), 0)
+assert.strictEqual(camposOcupados(r, '15:45'), 2) // 15 min para limpar os óculos
+assert.strictEqual(camposOcupados(r, '16:00'), 0)
 assert.deepStrictEqual(verHora(r, '15:15', 8), { livres: 1, precisa: 2, rondas: 2 }) // 8 -> 4 de cada vez
 const cheio = [{ hora: '15:00', pessoas: 18 }]
 assert.strictEqual(verHora(cheio, '15:30', 2).rondas, 0)
-assert.deepStrictEqual(horasLivres(cheio, '15:30', 2, 2), ['15:45', '16:00'])
+assert.deepStrictEqual(horasLivres(cheio, '15:30', 2, 2), ['16:00', '16:15'])
 assert.strictEqual(camposOcupados([{ hora: '15:00', pessoas: 33 }], '16:00'), 3) // 2.ª ronda
 assert(cabe(r, '15:00', 6) && !cabe(r, '15:00', 7))
 assert(!cabe([{ hora: '15:45', pessoas: 6 }], '15:00', 20)) // a 2.ª ronda apanha a reserva seguinte
-assert.deepStrictEqual(horasCheias(cheio, 2), ['14:30', '14:45', '15:00', '15:15', '15:30'])
+assert.deepStrictEqual(horasCheias(cheio, 2), ['14:15', '14:30', '14:45', '15:00', '15:15', '15:30', '15:45'])
 assert.deepStrictEqual(horasCheias([], 40), [])
 // Arrumar pelos campos: campo, início e fim de cada bloco
 const ver = (l: { hora: string; pessoas: number }[]) => arrumar(l).map(b => [b.campo, b.ini, b.ate, b.aMais])
 assert.deepStrictEqual(ver([{ hora: '17:00', pessoas: 4 }, { hora: '15:00', pessoas: 12 }]), [[0, 900, 945, false], [1, 900, 945, false], [0, 1020, 1065, false]])
-assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 6 }, { hora: '15:15', pessoas: 6 }, { hora: '16:00', pessoas: 6 }]).map(x => x[0]), [0, 1, 1]) // vai para o que vagou há menos tempo
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 6 }, { hora: '15:15', pessoas: 6 }, { hora: '16:00', pessoas: 6 }]).map(x => x[0]), [0, 1, 0]) // o campo 2 vagou às 16:00, sem intervalo
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 6 }, { hora: '15:15', pessoas: 6 }, { hora: '16:15', pessoas: 6 }]).map(x => x[0]), [0, 1, 1]) // vai para o que vagou há menos tempo
+assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 18 }, { hora: '15:45', pessoas: 6 }]).map(x => x[3]), [false, false, false, false]) // as antigas sem intervalo não ficam "por cima"
 assert.deepStrictEqual(ver([{ hora: '10:00', pessoas: 36 }]), [[0, 600, 690, false], [1, 600, 690, false], [2, 600, 690, false]]) // 2 rondas
 assert.deepStrictEqual(ver([{ hora: '10:00', pessoas: 18 }, { hora: '10:30', pessoas: 2 }]).at(-1), [0, 630, 675, true]) // por cima de outra
 const dia = arrumar([{ hora: '18:30', pessoas: 6 }])
-assert.deepStrictEqual([1065, 1080, 1140, 1155].map(m => campoLivre(dia, 0, m)), [true, false, false, true])
+assert.deepStrictEqual([1050, 1065, 1155, 1170].map(m => campoLivre(dia, 0, m)), [true, false, false, true])
 assert(campoLivre(dia, 1, 1110))
 // Duração marcada à mão: 15:00-17:00
 const longa = [{ hora: '15:00', pessoas: 18, minutos: 120 }]
 assert.strictEqual(camposOcupados(longa, '16:45'), 3)
-assert.strictEqual(camposOcupados(longa, '17:00'), 0)
+assert.strictEqual(camposOcupados(longa, '17:00'), 3)
+assert.strictEqual(camposOcupados(longa, '17:15'), 0)
 assert.deepStrictEqual(ver(longa)[0], [0, 900, 1020, false])
 assert.strictEqual(verHora(longa, '14:00', 2).rondas, 1)
 assert.strictEqual(verHora(longa, '14:00', 2, 75).rondas, 0) // até às 15:15 já apanha a outra
-assert(campoLivre(dia, 0, 1050, 60) && !campoLivre(dia, 0, 1050, 75))
+assert(campoLivre(dia, 0, 1035, 60) && !campoLivre(dia, 0, 1035, 75))
 // Campos escolhidos à mão: ficam onde se marcou e os outros arrumam-se à volta
 assert.deepStrictEqual(lerCampos([3, 1, 1, 4, 'x']), [1, 3])
 assert.deepStrictEqual(lerCampos(undefined), [])
@@ -43,7 +47,7 @@ assert.strictEqual(camposOcupados([{ hora: '15:00', pessoas: 2, campos: [2, 3] }
 // Pré-reservas: bloqueiam as horas e os campos delas, e mais nada
 const pre = { hora: '10:00', pessoas: 30, campos: [1, 2, 3], preReserva: true } // 2 rondas: 10:00-11:30
 const bate = (dia: any[], nova: any) => preReservaNoCaminho(dia, nova) !== undefined
-assert.deepStrictEqual(['09:15', '09:30', '10:00', '11:15', '11:30'].map(hora => bate([pre], { hora, pessoas: 2 })), [false, true, true, true, false])
+assert.deepStrictEqual(['09:00', '09:15', '10:00', '11:30', '11:45'].map(hora => bate([pre], { hora, pessoas: 2 })), [false, true, true, true, false])
 assert.strictEqual(bate([{ hora: '10:00', pessoas: 30 }], { hora: '10:00', pessoas: 2 }), false) // uma reserva normal só avisa
 const meia = { hora: '10:00', pessoas: 12, campos: [2, 3], preReserva: true }
 assert.deepStrictEqual([6, 7].map(pessoas => bate([meia], { hora: '10:00', pessoas })), [false, true]) // sobra 1 campo

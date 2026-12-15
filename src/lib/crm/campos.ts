@@ -3,6 +3,9 @@
 export const CAMPOS = 3
 export const POR_CAMPO = 6
 export const SESSAO_MIN = 45
+// Entre grupos diferentes fica um intervalo para limpar os óculos (não entre rondas do mesmo grupo, nem depois de horas fechadas).
+// Com as horas de 15 em 15, qualquer intervalo até 15 min dá o mesmo: o grupo seguinte começa 1 hora depois, e não aos 45 min.
+export const INTERVALO_MIN = 15
 
 // O que se marcou à mão: minutos = quanto tempo (senão são 45 min por ronda); campos = quais, de 1 a 3 (senão os que estiverem livres)
 export type Ocupacao = { hora: string; pessoas: number; minutos?: number; campos?: number[] }
@@ -71,12 +74,13 @@ export function arrumar<T extends Ocupacao>(reservas: T[]) {
     const estado = CADA_CAMPO.map(campo => {
       const dele = blocos.filter(b => b.campo === campo)
       const porCima = dele.filter(b => b.ini < ate && b.ate > ini)
-      return { campo, cheio: porCima.length > 0, vaga: Math.max(0, ...(porCima.length ? porCima : dele.filter(b => b.ate <= ini)).map(b => b.ate)) }
+      const junto = dele.some(b => b.ini < ate + folga(b) && b.ate + folga(b) > ini) // sem tempo para limpar os óculos
+      return { campo, cheio: porCima.length > 0, junto, vaga: Math.max(0, ...(porCima.length ? porCima : dele.filter(b => b.ate <= ini)).map(b => b.ate)) }
     })
-    // Sem campos escolhidos: primeiro o que vagou há menos tempo, para os outros ficarem seguidos; se não há, o que vaga mais cedo
+    // Sem campos escolhidos: um com o intervalo; desses, o que vagou há menos tempo, para os outros ficarem seguidos; se não há, o que vaga mais cedo
     const onde = reserva.campos?.length
       ? estado.filter(e => reserva.campos!.includes(e.campo + 1))
-      : estado.sort((a, b) => Number(a.cheio) - Number(b.cheio) || (a.cheio ? a.vaga - b.vaga : b.vaga - a.vaga) || a.campo - b.campo).slice(0, quantos(reserva))
+      : estado.sort((a, b) => Number(a.cheio) - Number(b.cheio) || Number(a.junto) - Number(b.junto) || (a.cheio ? a.vaga - b.vaga : b.vaga - a.vaga) || a.campo - b.campo).slice(0, quantos(reserva))
     blocos.push(...onde.map(e => ({ campo: e.campo, ini, ate, aMais: e.cheio, reserva })))
   }
   return blocos
@@ -87,13 +91,16 @@ export function arrumar<T extends Ocupacao>(reservas: T[]) {
 export function preReservaNoCaminho<T extends Ocupacao & { preReserva?: boolean; fechado?: boolean }>(doDia: T[], nova: Ocupacao): T | undefined {
   const ini = minutos(nova.hora)
   const ate = ini + duracao(nova)
-  const nesseTempo = arrumar(doDia).filter(b => b.ini < ate && b.ate > ini)
+  const nesseTempo = arrumar(doDia).filter(b => b.ini < ate + folga(b) && b.ate + folga(b) > ini)
   const bloqueados = nesseTempo.filter(b => b.reserva.preReserva || b.reserva.fechado)
   if (nova.campos?.length) return bloqueados.find(b => nova.campos!.includes(b.campo + 1))?.reserva
   const livres = CADA_CAMPO.filter(c => !nesseTempo.some(b => b.campo === c)).length
   return quantos(nova) > livres ? bloqueados[0]?.reserva : undefined
 }
 
-/** O campo está livre a partir deste minuto, durante uma sessão (ou o tempo que se quiser)? */
-export const campoLivre = (blocos: { campo: number; ini: number; ate: number }[], campo: number, ini: number, durante = SESSAO_MIN) =>
-  !blocos.some(b => b.campo === campo && b.ini < ini + durante && b.ate > ini)
+/** O intervalo que um bloco pede antes e depois dele: nenhum se são horas fechadas. */
+const folga = (b: { reserva?: object }) => ((b.reserva as { fechado?: boolean } | undefined)?.fechado ? 0 : INTERVALO_MIN)
+
+/** O campo está livre a partir deste minuto, durante uma sessão (ou o tempo que se quiser), com o intervalo antes e depois? */
+export const campoLivre = (blocos: { campo: number; ini: number; ate: number; reserva?: object }[], campo: number, ini: number, durante = SESSAO_MIN) =>
+  !blocos.some(b => b.campo === campo && b.ini < ini + durante + folga(b) && b.ate + folga(b) > ini)
