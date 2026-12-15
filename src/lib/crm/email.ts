@@ -6,6 +6,7 @@
 import { randomUUID } from 'crypto'
 import { ImapFlow } from 'imapflow'
 import nodemailer, { type SendMailOptions } from 'nodemailer'
+import { escapar } from './templates'
 
 const SERVIDOR = 'ssl0.ovh.net' // enviar (465) e receber (993)
 
@@ -39,9 +40,6 @@ async function guardarNosEnviados(mensagem: SendMailOptions) {
     await cliente.logout().catch(() => {})
   }
 }
-
-const escapar = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
 /** Texto simples -> HTML (mantém parágrafos e quebras de linha). */
 export const textoParaHtml = (texto: string) =>

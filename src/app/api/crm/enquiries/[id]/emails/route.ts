@@ -7,7 +7,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { configEmail } from '@/lib/crm/email'
 import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
-import { MAX_ANEXOS } from '@/lib/crm/templates'
+import { MAX_ANEXOS, MAX_HTML, paginaHtml } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
 import { leadsVisiveis, podeVerLead } from '@/lib/crm/acessoLeads'
 import type { Session } from 'next-auth'
@@ -60,7 +60,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST (formulário) dados = JSON { para, cc, bcc, assunto, corpo, templateId, respondeA }, anexos = ficheiros -> envia o email e guarda-o na conversa
+// POST (formulário) dados = JSON { para, cc, bcc, assunto, corpo, html, templateId, respondeA } (html só nos modelos com imagens), anexos = ficheiros -> envia o email e guarda-o na conversa
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -77,7 +77,8 @@ export async function POST(req: Request, { params }: Ctx) {
   const bcc = b?.bcc ? enderecos(b.bcc) : []
   const assunto = txt(b?.assunto, 300)
   const corpo = txt(b?.corpo, 50000)
-  if (!para?.length || !cc || !bcc || !assunto || !corpo) return NextResponse.json({ error: 'email_invalido' }, { status: 400 })
+  const html = typeof b?.html === 'string' ? b.html : ''
+  if (!para?.length || !cc || !bcc || !assunto || !corpo || html.length > MAX_HTML) return NextResponse.json({ error: 'email_invalido' }, { status: 400 })
 
   try {
     await ligarBD()
@@ -96,7 +97,7 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     const anexos = await Promise.all(ficheiros.map(async f => ({ filename: f.name, content: Buffer.from(await f.arrayBuffer()), contentType: f.type || undefined })))
-    await enviarEmailDaLead(enquiry, quem(sessao), { para: para.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), assunto, texto: corpo, inReplyTo, references, anexos, templateId: txt(b.templateId, 50) })
+    await enviarEmailDaLead(enquiry, quem(sessao), { para: para.join(', '), cc: cc.join(', '), bcc: bcc.join(', '), assunto, texto: corpo, html: html ? paginaHtml(html) : undefined, inReplyTo, references, anexos, templateId: txt(b.templateId, 50) })
     return NextResponse.json({ ok: true }, { status: 201 })
   } catch (e: any) {
     console.error('Erro ao enviar email:', e?.message ?? e)

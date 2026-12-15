@@ -5,6 +5,7 @@ import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ChevronRightIcon, Cl
 import { useLanguage } from '@/context/LanguageContext'
 import { preencherTemplate, MAX_ANEXOS } from '@/lib/crm/templates'
 import { assuntoBase, emConversas, semCitacao } from '@/lib/crm/conversas'
+import EmailHtml from '../../EmailHtml'
 import { useTextosEnquiry, dataPT, hoje } from '../textos'
 
 export type Atividade = { _id: string; tipo: string; assunto: string; descricao?: string; dataLimite?: string; resultado?: string; concluida: boolean; responsavel?: { nome?: string }; utilizador?: { nome?: string }; createdAt: string }
@@ -13,8 +14,8 @@ type Email = {
   _id: string; direcao: 'enviado' | 'recebido'; de: string; para: string; cc?: string; bcc?: string; assunto: string
   texto: string; data: string; lido: boolean; messageId?: string; inReplyTo?: string; utilizador?: { nome?: string }; anexos?: { nome: string; tamanho: number }[]
 }
-type Template = { _id: string; nome: string; assunto: string; corpo: string; idioma: string }
-type Compor = { para: string; cc: string; bcc: string; assunto: string; corpo: string; templateId: string; respondeA: string }
+type Template = { _id: string; nome: string; assunto: string; corpo: string; html?: string; idioma: string }
+type Compor = { para: string; cc: string; bcc: string; assunto: string; corpo: string; html: string; templateId: string; respondeA: string }
 
 const TXT = {
   pt: {
@@ -37,7 +38,7 @@ const TXT = {
   },
 }
 
-const VAZIO: Compor = { para: '', cc: '', bcc: '', assunto: '', corpo: '', templateId: '', respondeA: '' }
+const VAZIO: Compor = { para: '', cc: '', bcc: '', assunto: '', corpo: '', html: '', templateId: '', respondeA: '' }
 const porLer = (e: Email) => e.direcao === 'recebido' && !e.lido
 /** "Ana Silva <ana@x.pt>" -> "Ana Silva" */
 const nomeDe = (de: string) => de.replace(/<.*>/, '').replace(/"/g, '').trim() || de.replace(/[<>]/g, '')
@@ -119,7 +120,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
 
   const escolherTemplate = (tid: string) => {
     const tp = templates.find(x => x._id === tid)
-    setCompor(c => (tp ? { ...c, templateId: tid, assunto: c.respondeA ? c.assunto : preencherTemplate(tp.assunto, lead), corpo: preencherTemplate(tp.corpo, lead) } : { ...c, templateId: '' }))
+    setCompor(c => (tp ? { ...c, templateId: tid, assunto: c.respondeA ? c.assunto : preencherTemplate(tp.assunto, lead), corpo: preencherTemplate(tp.corpo, lead), html: preencherTemplate(tp.html ?? '', lead, true) } : { ...c, templateId: '', html: '', corpo: c.html ? '' : c.corpo }))
   }
 
   const enviarEmail = async (ev: FormEvent) => {
@@ -262,7 +263,9 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
           <input value={compor.bcc} onChange={e => setCompor({ ...compor, bcc: e.target.value })} placeholder={te.bcc} aria-label={te.bcc} className={campo} />
         </div>
         <input value={compor.assunto} onChange={e => setCompor({ ...compor, assunto: e.target.value })} placeholder={t.assunto} aria-label={t.assunto} maxLength={300} className={campo} />
-        <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} autoFocus={!!compor.respondeA} rows={10} maxLength={50000} className={campo} />
+        {compor.html
+          ? <EmailHtml key={compor.templateId} html={compor.html} titulo={te.mensagem} aoMudar={(html, corpo) => setCompor(c => ({ ...c, html, corpo }))} />
+          : <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} autoFocus={!!compor.respondeA} rows={10} maxLength={50000} className={campo} />}
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-park-500">
             <PaperClipIcon className="h-4 w-4" />{te.anexar}

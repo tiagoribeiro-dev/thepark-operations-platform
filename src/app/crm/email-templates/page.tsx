@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { CAMPOS_TEMPLATE, preencherTemplate } from '@/lib/crm/templates'
+import EmailHtml from '../EmailHtml'
 
-type Template = { _id?: string; nome: string; assunto: string; corpo: string; idioma: 'pt' | 'en'; ativo: boolean; uso?: string }
+type Template = { _id?: string; nome: string; descricao?: string; assunto: string; corpo: string; html?: string; idioma: 'pt' | 'en'; ativo: boolean; uso?: string }
 
 const VAZIO: Template = { nome: '', assunto: '', corpo: '', idioma: 'pt', ativo: true }
 
@@ -24,6 +25,7 @@ const TXT = {
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
     erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
     escolha: 'Escolha um modelo à esquerda ou crie um novo.',
+    descricao: 'Descrição (só a equipa a vê)', mexer: 'É assim que o cliente o recebe. Clique no texto para o mudar.',
     usos: {
       pre_reserva: { nota: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]' },
       carrinho: { nota: 'Este email é enviado sozinho 1 hora depois de alguém começar uma reserva no site e não pagar. O {{reserva}} é o que escolheu e o {{botao}} é o botão "Concluir a reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
@@ -35,6 +37,7 @@ const TXT = {
     campos: 'Click to insert a merge field:', previa: 'Preview (sample data)', guardado: 'Saved.',
     erro: 'Fill in the name, subject and body.', confirmar: 'Delete this template?', inativo: 'inactive',
     escolha: 'Pick a template on the left or create a new one.',
+    descricao: 'Description (team only)', mexer: 'This is what the customer gets. Click the text to change it.',
     usos: {
       pre_reserva: { nota: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]' },
       carrinho: { nota: 'This email is sent 1 hour after someone starts a booking on the website and does not pay. {{reserva}} is what they chose and {{botao}} is the "Concluir a reserva" button. Our address, email and phone always go at the end.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
@@ -49,6 +52,7 @@ export default function EmailTemplates() {
   const [atual, setAtual] = useState<Template | null>(null)
   const [aviso, setAviso] = useState('')
   const corpoRef = useRef<HTMLTextAreaElement>(null)
+  const molduraRef = useRef<HTMLIFrameElement>(null)
   const uso = atual?.uso ? t.usos[atual.uso] : undefined
 
   const carregar = useCallback(async () => {
@@ -61,6 +65,12 @@ export default function EmailTemplates() {
 
   // Insere {{campo}} onde está o cursor na mensagem
   const inserir = (campo: string) => {
+    const d = molduraRef.current?.contentDocument
+    if (d) {
+      d.body.focus()
+      d.execCommand('insertText', false, `{{${campo}}}`)
+      return
+    }
     const el = corpoRef.current
     if (!el || !atual) return
     const marca = `{{${campo}}}`
@@ -144,6 +154,12 @@ export default function EmailTemplates() {
                 </select>
               </label>
             </div>
+            {!uso && (
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">{t.descricao}</span>
+                <input value={atual.descricao ?? ''} onChange={e => mudar('descricao', e.target.value)} maxLength={500} className={campo} />
+              </label>
+            )}
             <label className="block">
               <span className="block text-xs font-medium text-gray-600 mb-1">{t.assunto}</span>
               <input value={atual.assunto} onChange={e => mudar('assunto', e.target.value)} maxLength={300} className={campo} />
@@ -158,10 +174,17 @@ export default function EmailTemplates() {
                 ))}
               </div>
             </div>
-            <label className="block">
-              <span className="block text-xs font-medium text-gray-600 mb-1">{t.corpo}</span>
-              <textarea ref={corpoRef} value={atual.corpo} onChange={e => mudar('corpo', e.target.value)} maxLength={20000} rows={12} className={campo} />
-            </label>
+            {atual.html ? (
+              <div>
+                <p className="text-xs text-gray-600 mb-1">{t.mexer}</p>
+                <EmailHtml key={atual._id} moldura={molduraRef} html={atual.html} titulo={t.corpo} aoMudar={(html, corpo) => setAtual(a => (a ? { ...a, html, corpo } : a))} />
+              </div>
+            ) : (
+              <label className="block">
+                <span className="block text-xs font-medium text-gray-600 mb-1">{t.corpo}</span>
+                <textarea ref={corpoRef} value={atual.corpo} onChange={e => mudar('corpo', e.target.value)} maxLength={20000} rows={12} className={campo} />
+              </label>
+            )}
             {!atual.uso && (
               <label className="flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
@@ -169,13 +192,13 @@ export default function EmailTemplates() {
               </label>
             )}
 
-            <div className="border border-gray-200 rounded-md">
+            {!atual.html && <div className="border border-gray-200 rounded-md">
               <p className="px-3 py-1.5 text-xs text-gray-500 border-b border-gray-200 bg-gray-50">{t.previa}</p>
               <div className="p-3 text-sm">
                 <p className="font-semibold text-gray-900">{preencherTemplate(atual.assunto, EXEMPLO)}</p>
                 <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}')}</p>
               </div>
-            </div>
+            </div>}
 
             <div className="flex justify-end gap-2">
               {atual._id && !atual.uso && <button onClick={apagar} className="px-4 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}

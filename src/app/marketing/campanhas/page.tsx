@@ -13,7 +13,7 @@ import BotaoExcel from '@/app/components/BotaoExcel'
 
 type Grupo = { tipoReserva: string; de: string; ate: string; idioma: string }
 type Campanha = { _id: string; nome: string; assunto: string; createdAt: string; criadoPor?: { nome?: string }; grupo?: Partial<Grupo>; total: number; enviados: number; erros: number; falta: number }
-type Template = { _id: string; nome: string; assunto: string; corpo: string; uso?: string }
+type Template = { _id: string; nome: string; assunto: string; corpo: string; uso?: string; html?: string } // os que têm html são para leads: falam da data e das pessoas
 
 const TIPOS = ['experience', 'kids_party', 'teambuilding', 'school', 'room_rental', 'other']
 const LINGUAS = ['pt', 'en', 'es', 'fr', 'nl']
@@ -42,7 +42,7 @@ export default function CampanhasPage() {
   const carregar = () => fetch('/api/crm/campanhas').then(r => (r.ok ? r.json() : [])).then(setLista).catch(() => setLista([]))
   useEffect(() => {
     carregar()
-    fetch('/api/crm/email-templates?ativos=1').then(r => (r.ok ? r.json() : [])).then((l: Template[]) => setTemplates(l.filter(x => !x.uso))).catch(() => {})
+    fetch('/api/crm/email-templates?ativos=1').then(r => (r.ok ? r.json() : [])).then((l: Template[]) => setTemplates(l.filter(x => !x.uso && !x.html))).catch(() => {})
   }, [])
   const mudarGrupo = (m: Partial<Grupo>) => { setGrupo(g => ({ ...g, ...m })); setQuem(null) } // a contagem antiga já não vale
 
