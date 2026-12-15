@@ -29,12 +29,13 @@ export async function GET(req: Request) {
     const minhas = await leadsVisiveis(sessao)
     const abertas = { ...minhas, fase: { $nin: FASES_FECHADAS } }
     const gestor = eGestor(sessao.user.role)
+    const reais = { email: { $not: /@example\.com$/ } } // as fichas de demonstração não contam
     const eu = String(sessao.user.id)
     const delas = gestor ? {} : { entidadeId: { $in: (await Enquiry.distinct('_id', minhas)).map(String) } }
     const paradas = { ...abertas, ultimoMovimento: { $lt: new Date(Date.now() - DIAS_PARADA * DIA) } }
     const [clientes, novos30, nAbertas, nNovas, nParadas, listaParadas, followUps, bloqueios, tarefas, emails] = await Promise.all([
-      gestor ? Cliente.countDocuments() : 0,
-      gestor ? Cliente.countDocuments({ createdAt: { $gte: new Date(Date.now() - 30 * DIA) } }) : 0,
+      gestor ? Cliente.countDocuments(reais) : 0,
+      gestor ? Cliente.countDocuments({ ...reais, createdAt: { $gte: new Date(Date.now() - 30 * DIA) } }) : 0,
       Enquiry.countDocuments(abertas),
       Enquiry.countDocuments({ ...minhas, fase: 'new' }),
       Enquiry.countDocuments(paradas),

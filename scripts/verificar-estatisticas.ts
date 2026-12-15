@@ -1,6 +1,7 @@
 // Verificação das contas dos dashboards: npx tsx scripts/verificar-estatisticas.ts
 import assert from 'node:assert'
 import { dozeMeses, estatisticasLeads, estatisticasReservas, somarDias, diaDaSemana, type Lead, type Reserva } from '../src/lib/crm/estatisticas'
+import { NUMERO_DE_TESTE } from '../src/lib/crm/testes'
 
 assert.equal(somarDias('2026-03-01', -1), '2026-02-28')
 assert.equal(diaDaSemana('2026-12-07'), 0) // segunda
@@ -46,4 +47,6 @@ assert.deepStrictEqual(r.metodos.map(m => [m.chave, m.valor]), [['cash', 5000], 
 assert.deepStrictEqual(r.atividades.map(a => [a.tipo, a.n, a.peso]).sort(), [['kids_party', 1, 0.5], ['teambuilding', 1, 0.5]])
 assert.equal(r.mapa[0]['15'], 20)
 assert.deepStrictEqual([r.meses[10].n, r.meses[11].n, r.meses[11].vendas], [1, 2, 400])
+// As reservas de teste ficam de fora das contas; as verdadeiras (a partir da 19) não
+assert.deepStrictEqual(['DEMO-01', 'BKN-0000000001', 'BKN-0000000018', 'BKN-0000000019', 'BKN-0000000021', 'BKN-0000000022', 'BKN-0000000113', 'VND-000004', 'VND-000005', 'VND-000021'].filter(n => !NUMERO_DE_TESTE.test(n)), ['BKN-0000000019', 'BKN-0000000021', 'BKN-0000000113', 'VND-000005', 'VND-000021'])
 console.log('ok')

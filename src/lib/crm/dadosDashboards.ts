@@ -7,6 +7,7 @@ import Booking, { TIPOS_BOOKING } from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import Autoconsumo from '@/models/crm/Autoconsumo'
 import Reservation from '@/models/Reservation'
+import { SEM_TESTES } from './testes'
 import { diasEntre, dozeMeses, estatisticasLeads, estatisticasReservas, somarDias, type Lead, type Mudanca, type Reserva } from './estatisticas'
 
 export type Filtros = { de: string; ate: string; tipoCliente?: string; origem?: string; responsavel?: string; tipo?: string }
@@ -33,13 +34,18 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
   if (f.origem) filtro.origem = f.origem
   if (f.responsavel) filtro['responsavel.nome'] = f.responsavel
   const campos = 'fase faseAnterior faseDesde createdAt contactadaEm ultimoMovimento dataPretendida tipoCliente tipoEvento origem motivoPerda nome apelido empresa responsavel.nome proveniencia'
-  const [recentes, abertas, atividades, emails, equipa] = await Promise.all([
+  const [recentes, abertas, todasAtividades, todosEmails, equipa] = await Promise.all([
     Enquiry.find({ ...filtro, createdAt: comFolga(inicio(f), f.ate) }).select(campos).lean<any[]>(),
     Enquiry.find({ ...filtro, fase: { $nin: FASES_FECHADAS } }).select(campos).lean<any[]>(),
-    Atividade.find({ createdAt: comFolga(f.de, f.ate) }).select('tipo resultado concluida dataLimite responsavel utilizador').lean<any[]>(),
-    EmailMensagem.find({ direcao: 'enviado', data: comFolga(f.de, f.ate) }).select('utilizador').lean<any[]>(),
+    Atividade.find({ createdAt: comFolga(f.de, f.ate) }).select('tipo resultado concluida dataLimite responsavel utilizador entidade entidadeId').lean<any[]>(),
+    EmailMensagem.find({ direcao: 'enviado', data: comFolga(f.de, f.ate) }).select('utilizador entidade entidadeId').lean<any[]>(),
     Enquiry.distinct('responsavel.nome'),
   ])
+  // O que se fez em leads entretanto apagadas (as de teste) não conta como trabalho
+  const mexidas = [...todasAtividades, ...todosEmails].filter(x => x.entidade === 'enquiry').map(x => x.entidadeId)
+  const existem = new Set((await Enquiry.distinct('_id', { _id: { $in: mexidas } })).map(String))
+  const conta = (x: any) => x.entidade !== 'enquiry' || existem.has(x.entidadeId)
+  const atividades = todasAtividades.filter(conta), emails = todosEmails.filter(conta)
   const historico = await Historico.find({ entidade: 'enquiry', entidadeId: { $in: recentes.map(l => String(l._id)) }, 'alteracoes.campo': 'fase' })
     .sort({ createdAt: 1 }).select('entidadeId alteracoes createdAt').lean<any[]>()
   const mudancas = new Map<string, Mudanca[]>()
@@ -62,7 +68,7 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
   }
   for (const a of atividades) {
     if (a.tipo === 'call') { const t = de(a.utilizador?.nome); t.chamadas++; if (a.resultado === 'answered') t.atendidas++ }
-    if (a.tipo === 'note') de(a.utilizador?.nome).notas++
+    if (a.tipo === 'note' && a.utilizador?.id) de(a.utilizador.nome).notas++ // sem id foi o cliente, ao aceitar a pré-reserva
     if (a.tipo === 'task') {
       const t = de(a.responsavel?.nome ?? a.utilizador?.nome)
       t.tarefas++
@@ -82,7 +88,7 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
 const TIPO_ANTIGO: Record<string, string> = { birthday: 'kids_party', teambuilding: 'teambuilding', experiencia: 'experience' }
 
 export async function dadosReservas(f: Filtros) {
-  const filtro: Record<string, unknown> = {}
+  const filtro: Record<string, unknown> = { ...SEM_TESTES }
   if (f.tipoCliente) filtro.tipoCliente = f.tipoCliente
   if (f.tipo) filtro.tipo = f.tipo
   const desde = inicio(f)
@@ -94,7 +100,7 @@ export async function dadosReservas(f: Filtros) {
     Produto.find().select('codigo categoria').lean<any[]>(),
     Autoconsumo.find({ data: { $gte: f.de, $lte: f.ate } }).select('quem linhas').lean<any[]>(),
     Booking.aggregate([
-      { $match: { cliente: { $ne: null }, tipo: { $ne: 'sale' }, estado: { $nin: ['cancelled', 'no_show'] }, data: { $lte: f.ate } } },
+      { $match: { ...SEM_TESTES, cliente: { $ne: null }, tipo: { $ne: 'sale' }, estado: { $nin: ['cancelled', 'no_show'] }, data: { $lte: f.ate } } },
       { $group: { _id: '$cliente', primeira: { $min: '$data' }, ultima: { $max: '$data' } } },
       { $match: { ultima: { $gte: f.de } } },
     ]),
