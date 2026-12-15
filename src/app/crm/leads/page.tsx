@@ -5,6 +5,7 @@ import { useSearchParams } from 'next/navigation'
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, CheckCircleIcon, FunnelIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
+import { lerFiltro, escreverFiltro } from '@/lib/crm/filtroLeads'
 import AvisoLeads, { MUDOU } from './AvisoLeads'
 import { useAndarTabela } from './andarTabela'
 import EtiquetaTipo from './EtiquetaTipo'
@@ -163,11 +164,13 @@ function ListaEnquiries() {
     }
     if (!opcoes) return undefined
     const chave = c.chave as (typeof FILTROS)[number]
-    const escolhidas = f[chave].split(',').filter(Boolean)
+    const { diferente, valores: escolhidas } = lerFiltro(f[chave])
+    const nomes = escolhidas.map(v => opcoes.find(o => o[0] === v)?.[1] ?? v).join(', ')
     return {
-      nome, opcoes, soUma, escolhidas,
-      valor: escolhidas.map(v => opcoes.find(o => o[0] === v)?.[1] ?? v).join(', '),
-      escolher: v => irPara({ [chave]: soUma ? v : (escolhidas.includes(v) ? escolhidas.filter(x => x !== v) : [...escolhidas, v]).join(',') }),
+      nome, opcoes, soUma, escolhidas, diferente,
+      valor: nomes && diferente ? `${t.f_diferente} ${nomes}` : nomes,
+      mudarOperador: soUma ? undefined : d => irPara({ [chave]: escreverFiltro(d, escolhidas) }),
+      escolher: v => irPara({ [chave]: soUma ? v : escreverFiltro(diferente, escolhidas.includes(v) ? escolhidas.filter(x => x !== v) : [...escolhidas, v]) }),
       limpar: () => irPara({ [chave]: '' }),
     }
   }

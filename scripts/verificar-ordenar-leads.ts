@@ -2,6 +2,7 @@
 import assert from 'node:assert'
 import { ordenarLeads } from '../src/lib/crm/ordenarLeads'
 import { tipoLead } from '../src/lib/crm/tipoLead'
+import { lerFiltro, escreverFiltro } from '../src/lib/crm/filtroLeads'
 const leads = [
   { n: 1, nome: 'Zé', empresa: '', fase: 'offer_sent', pessoas: 10, ultimoMovimento: '2026-12-10', dataPretendida: '2026-12-20' },
   { n: 2, nome: 'ália', empresa: 'Beta', fase: 'new', pessoas: 9, ultimoMovimento: '2026-12-01', dataPretendida: '' },
@@ -19,4 +20,9 @@ assert.deepStrictEqual(ordem('dataPretendida'), [3, 1, 2])
 assert.strictEqual(ordem('constructor'), undefined)
 assert.deepStrictEqual(leads.map(l => l.n), [1, 2, 3]) // não mexe na lista original
 assert.deepStrictEqual([{ tipoCliente: 'B2B' }, {}, { tipoCliente: 'B2B', tipoEvento: 'school' }, { tipoCliente: 'B2C', tipoEvento: 'school' }].map(tipoLead), ['B2B', 'B2C', 'ST', 'ST'])
+assert.deepStrictEqual([null, '', '!', 'new,lost', '!new,lost'].map(lerFiltro), [
+  { diferente: false, valores: [] }, { diferente: false, valores: [] }, { diferente: true, valores: [] },
+  { diferente: false, valores: ['new', 'lost'] }, { diferente: true, valores: ['new', 'lost'] },
+])
+assert.strictEqual(escreverFiltro(true, ['new', 'lost']), '!new,lost')
 console.log('ok')

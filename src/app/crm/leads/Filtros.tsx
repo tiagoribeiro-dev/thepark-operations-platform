@@ -11,6 +11,8 @@ export type Filtro = {
   opcoes?: [string, string][] // a primeira é a de "todos"
   escolhidas: string[]
   soUma?: boolean
+  diferente?: boolean // mostra todas menos as escolhidas
+  mudarOperador?: (diferente: boolean) => void // sem isto não se escolhe o operador
   datas?: { de: string; ate: string }
   escolher: (valor: string, qual?: 'De' | 'Ate') => void
   limpar: () => void
@@ -26,7 +28,15 @@ function Opcoes({ filtro: f }: { filtro: Filtro }) {
   }
   return (
     <div className="py-1 text-sm">
-      {f.opcoes?.map(([v, n]) => (
+      {f.mudarOperador && (
+        <label className="flex items-center gap-2 px-3 pt-1 pb-2 mb-1 border-b border-gray-200 text-gray-600">{t.f_operador}
+          <select value={f.diferente ? 'diferente' : 'igual'} onChange={e => f.mudarOperador!(e.target.value === 'diferente')} className="flex-1 min-w-0 px-2 py-1 text-gray-900 bg-white border border-gray-300 rounded-md cursor-pointer focus:outline-none focus:ring-2 focus:ring-park-500">
+            <option value="igual">{t.f_igual}</option>
+            <option value="diferente">{t.f_diferente}</option>
+          </select>
+        </label>
+      )}
+      {f.opcoes?.filter(([v]) => v || !f.diferente).map(([v, n]) => (
         <label key={v} className="flex items-center gap-2.5 px-3 py-1.5 cursor-pointer hover:bg-park-50">
           <input type={f.soUma ? 'radio' : 'checkbox'} checked={v ? f.escolhidas.includes(v) : !f.escolhidas.length} onChange={() => (v ? f.escolher(v) : f.limpar())} className="h-4 w-4 shrink-0 accent-park-600" />{n}
         </label>
@@ -78,6 +88,9 @@ export function Cabecalho({ nome, ordem, aoOrdenar, filtro }: { nome: string; or
 export function PainelFiltros({ filtros, aoLimpar, aoFechar }: { filtros: Filtro[]; aoLimpar: () => void; aoFechar: () => void }) {
   const t = useTextosEnquiry()
   const [aberto, setAberto] = useState('')
+  const cartao = useRef<HTMLDivElement>(null)
+  // O cartão que se abre sobe para o cimo do painel, para se verem logo as opções (só mexe no painel, não na página)
+  useEffect(() => { const c = cartao.current, lista = c?.parentElement; if (c && lista) lista.scrollTop = c.offsetTop - lista.offsetTop - 12 }, [aberto])
   return (
     <aside aria-label={t.f_por} className="shrink-0 lg:w-80 bg-gray-50 border-b lg:border-b-0 lg:border-l border-gray-200 flex flex-col max-h-[60vh] lg:max-h-none">
       <div className="flex items-center justify-between px-4 py-2 bg-white border-b border-gray-200">
@@ -86,7 +99,7 @@ export function PainelFiltros({ filtros, aoLimpar, aoFechar }: { filtros: Filtro
       </div>
       <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
         {filtros.map(f => (
-          <div key={f.nome} className={`bg-white border rounded-md shadow-sm ${f.valor ? 'border-park-600' : 'border-gray-300'}`}>
+          <div key={f.nome} ref={aberto === f.nome ? cartao : undefined} className={`bg-white border rounded-md shadow-sm ${f.valor ? 'border-park-600' : 'border-gray-300'}`}>
             <div className="flex items-center">
               <button type="button" aria-expanded={aberto === f.nome} onClick={() => setAberto(aberto === f.nome ? '' : f.nome)} className="flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 text-left rounded-md hover:bg-gray-50">
                 <span className="min-w-0">

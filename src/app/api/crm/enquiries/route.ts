@@ -13,6 +13,7 @@ import { eAdmin } from '@/lib/permissoesServidor'
 import { inicio } from '@/lib/crm/alterarReserva'
 import { CAMPOS_ORDEM, ordenarLeads } from '@/lib/crm/ordenarLeads'
 import { FILTRO_TIPO } from '@/lib/crm/tipoLead'
+import { lerFiltro } from '@/lib/crm/filtroLeads'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,7 +24,7 @@ const DIAS_PARADA = 3
 // GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1&por=50
 //   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
 //   &tipoCliente=B2B|B2C|ST (School trip) &tipoEvento= &parada=<dias sem ninguém mexer>
-//   fase, origem, tipoCliente, tipoEvento e responsavel aceitam vários, separados por vírgulas
+//   fase, origem, tipoCliente, tipoEvento e responsavel aceitam vários, separados por vírgulas; com ! à frente são todas menos essas (fase=!new,lost)
 //   &ordem=nome | -nome (ao contrário), e o mesmo para as outras colunas da lista
 //   &so=ids -> só os ids de todas as que passam nos filtros (para as escolher de uma vez)
 export async function GET(req: Request) {
@@ -33,26 +34,28 @@ export async function GET(req: Request) {
   const p = new URL(req.url).searchParams
   const q = (p.get('q') ?? '').trim().slice(0, 100)
   // Os valores escolhidos num filtro, só os que existem
-  const varios = (k: string, permitidos: readonly string[]) => (p.get(k) ?? '').split(',').filter(v => permitidos.includes(v))
+  const varios = (k: string, permitidos: readonly string[]) => lerFiltro(p.get(k)).valores.filter(v => permitidos.includes(v))
+  const operador = (k: string) => (lerFiltro(p.get(k)).diferente ? '$nin' : '$in')
   const fases = varios('fase', FASES)
   const vista = p.get('vista') ?? 'abertas'
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
   const por = Math.max(1, Math.min(5000, parseInt(p.get('por') ?? '') || POR_PAGINA))
 
   const filtro: Record<string, any> = {}
-  if (fases.length) filtro.fase = { $in: fases }
-  else if (vista !== 'todas' && vista !== 'apagadas') filtro.fase = { $nin: FASES_FECHADAS }
+  if (fases.length) filtro.fase = { [operador('fase')]: fases }
+  // "Igual a" mostra as fases pedidas mesmo que estejam fechadas; "diferente de" só tira mais fases à vista
+  if (!filtro.fase?.$in && vista !== 'todas' && vista !== 'apagadas') filtro.fase = { $nin: [...FASES_FECHADAS, ...fases] }
   if (vista === 'apagadas') {
     if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'Sem acesso' }, { status: 403 })
   }
   if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
   const origens = varios('origem', ORIGENS_ENQUIRY)
-  if (origens.length) filtro.origem = { $in: origens }
+  if (origens.length) filtro.origem = { [operador('origem')]: origens }
   const tipos = varios('tipoCliente', Object.keys(FILTRO_TIPO))
-  if (tipos.length) filtro.$or = tipos.map(x => FILTRO_TIPO[x])
+  if (tipos.length) filtro[operador('tipoCliente') === '$in' ? '$or' : '$nor'] = tipos.map(x => FILTRO_TIPO[x])
   const eventos = varios('tipoEvento', TIPOS_EVENTO)
-  if (eventos.length) filtro.tipoEvento = { $in: eventos }
+  if (eventos.length) filtro.tipoEvento = { [operador('tipoEvento')]: eventos }
   const parada = Math.min(3650, parseInt(p.get('parada') ?? '') || 0)
   if (parada > 0) filtro.ultimoMovimento = { $lt: new Date(Date.now() - parada * 86_400_000) }
   if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
@@ -62,8 +65,8 @@ export async function GET(req: Request) {
   const diaSeguinte = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
   if (criadaDe || criadaAte) filtro.createdAt = { ...(criadaDe ? { $gte: inicio(criadaDe, '00:00') } : {}), ...(criadaAte ? { $lt: inicio(diaSeguinte(criadaAte), '00:00') } : {}) }
   if (expDe || expAte) filtro.dataPretendida = { $gt: '', ...(expDe ? { $gte: expDe } : {}), ...(expAte ? { $lte: expAte } : {}) }
-  const responsaveis = (p.get('responsavel') ?? '').slice(0, 2000).split(',').filter(Boolean)
-  if (responsaveis.length && eAdmin(sessao)) filtro['responsavel.id'] = { $in: responsaveis.flatMap(r => (r === 'nenhum' ? [null, ''] : [r])) }
+  const responsaveis = lerFiltro((p.get('responsavel') ?? '').slice(0, 2000)).valores
+  if (responsaveis.length && eAdmin(sessao)) filtro['responsavel.id'] = { [operador('responsavel')]: responsaveis.flatMap(r => (r === 'nenhum' ? [null, ''] : [r])) }
   if (q) {
     filtro.$and = q.split(/\s+/).map(s => {
       const r = new RegExp(escaparRegex(s), 'i')
