@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
+import { foraDoHorario } from '@/lib/permissoes'
 import { useTextosBooking } from '../textos'
 
 export type Pessoa = { id: string; nome: string }
@@ -18,7 +19,8 @@ export default function PainelEquipa({ id, equipa, contactos, aoMudar }: { id: s
   const [aGuardar, setAGuardar] = useState('') // id da pessoa, 'juntar' ou 'tirar-N'
   const [novo, setNovo] = useState<Contacto>(vazio)
   const [erro, setErro] = useState('')
-  useEffect(() => { fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setFuncionarios).catch(() => {}) }, [])
+  // Só os hosts acompanham grupos
+  useEffect(() => { fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then((l: { id: string; name: string; role: string }[]) => setFuncionarios(l.filter(f => !foraDoHorario(f.role)))).catch(() => {}) }, [])
 
   const guardar = async (qual: string, corpo: Record<string, unknown>) => {
     setAGuardar(qual)
@@ -34,7 +36,7 @@ export default function PainelEquipa({ id, equipa, contactos, aoMudar }: { id: s
     e.preventDefault()
     if (await guardar('juntar', { contactos: [...contactos, novo] })) setNovo(vazio)
   }
-  // Quem já saiu da lista de funcionários continua a aparecer, para se poder tirar
+  // Quem já lá está e saiu da lista (ou deixou de ser host) continua a aparecer, para se poder tirar
   const nomes = [...funcionarios.map(f => ({ id: f.id, nome: f.name })), ...equipa.filter(e => !funcionarios.some(f => f.id === e.id))]
 
   return (
