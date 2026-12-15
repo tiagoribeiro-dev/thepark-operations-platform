@@ -6,6 +6,7 @@ import { ArrowRightIcon, LockClosedIcon, CheckCircleIcon, FunnelIcon, Magnifying
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
 import AvisoLeads, { MUDOU } from './AvisoLeads'
+import EtiquetaTipo from './EtiquetaTipo'
 import { Cabecalho, PainelFiltros, type Filtro } from './Filtros'
 import type { Funcionario } from './EnviarLead'
 import EnviarVarias from './EnviarVarias'
@@ -101,7 +102,7 @@ function ListaEnquiries() {
   type Coluna = { nome: string; chave: string; opcoes?: [string, string][]; soUma?: boolean; datas?: 'criada' | 'experiencia' }
   const colunas: Coluna[] = [
     { nome: t.col_nome, chave: 'nome' }, { nome: t.col_apelido, chave: 'apelido' }, { nome: t.col_numero, chave: 'numero' }, { nome: t.empresa, chave: 'empresa' },
-    { nome: t.tipoCliente, chave: 'tipoCliente', opcoes: [['', t.f_tipo], ['B2C', 'B2C'], ['B2B', 'B2B']] },
+    { nome: t.tipoCliente, chave: 'tipoCliente', opcoes: [['', t.f_tipo], ['B2C', 'B2C'], ['B2B', 'B2B'], ['ST', 'School trip']] },
     { nome: t.col_evento, chave: 'tipoEvento', opcoes: [['', t.f_eventos], ...Object.entries(t.tiposEvento)] },
     { nome: t.col_fase, chave: 'fase', opcoes: [['', t.todas_fases], ...ORDEM_FASES.map((x): [string, string] => [x, t.fases[x]])] },
     { nome: t.col_parada, chave: 'parada', soUma: true, opcoes: [['', t.f_parada], ...PARADA_DIAS.map((n): [string, string] => [String(n), t.f_parada_n.replace('{n}', String(n))])] },
@@ -240,7 +241,7 @@ function ListaEnquiries() {
                     <Link href={`/crm/leads/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
                   </td>
                   <td title={e.empresa} className="px-3 py-2 text-gray-700 max-w-[13rem] truncate">{gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
-                  <td className="px-3 py-2"><span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${e.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{e.tipoCliente === 'B2B' ? 'B2B' : 'B2C'}</span></td>
+                  <td className="px-3 py-2"><EtiquetaTipo lead={e} /></td>
                   <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
                   <td className="px-3 py-2 whitespace-nowrap">
                     {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}

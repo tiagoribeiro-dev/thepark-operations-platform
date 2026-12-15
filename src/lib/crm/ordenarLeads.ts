@@ -1,4 +1,5 @@
 import { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY, TIPOS_EVENTO } from '@/models/crm/Enquiry'
+import { tipoLead } from './tipoLead'
 
 const naLista = (lista: readonly string[], v: string) => { const i = lista.indexOf(v); return i < 0 ? undefined : i }
 const data = (v: unknown) => (v ? +new Date(v as string) : undefined)
@@ -6,7 +7,7 @@ const data = (v: unknown) => (v ? +new Date(v as string) : undefined)
 /** O que se compara em cada coluna da lista. Fase, evento e origem seguem a ordem do menu dos filtros, e não o alfabeto. */
 const VALORES: Record<string, (l: any) => string | number | undefined> = {
   nome: l => l.nome, apelido: l => l.apelido, numero: l => l.numero, empresa: l => l.empresa, contacto: l => l.telefone || l.email,
-  tipoCliente: l => (l.tipoCliente === 'B2B' ? 'B2B' : 'B2C'),
+  tipoCliente: tipoLead,
   tipoEvento: l => naLista(TIPOS_EVENTO, l.tipoEvento), fase: l => naLista(FASES, l.fase), origem: l => naLista(ORIGENS_ENQUIRY, l.origem),
   parada: l => (FASES_FECHADAS.includes(l.fase) ? undefined : -data(l.ultimoMovimento ?? l.createdAt)!), // menos dias sem mexer primeiro; as fechadas não mostram dias
   responsavel: l => (l.enviada?.todos ? 'Todos os funcionários' : l.responsavel?.nome),

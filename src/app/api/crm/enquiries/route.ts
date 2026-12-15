@@ -12,6 +12,7 @@ import { eGestor } from '@/lib/permissoes'
 import { eAdmin } from '@/lib/permissoesServidor'
 import { inicio } from '@/lib/crm/alterarReserva'
 import { CAMPOS_ORDEM, ordenarLeads } from '@/lib/crm/ordenarLeads'
+import { FILTRO_TIPO } from '@/lib/crm/tipoLead'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,7 @@ const DIAS_PARADA = 3
 
 // GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
 //   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
-//   &tipoCliente=B2B|B2C &tipoEvento= &parada=<dias sem ninguém mexer>
+//   &tipoCliente=B2B|B2C|ST (School trip) &tipoEvento= &parada=<dias sem ninguém mexer>
 //   fase, origem, tipoCliente, tipoEvento e responsavel aceitam vários, separados por vírgulas
 //   &ordem=nome | -nome (ao contrário), e o mesmo para as outras colunas da lista
 //   &so=ids -> só os ids de todas as que passam nos filtros (para as escolher de uma vez)
@@ -47,8 +48,8 @@ export async function GET(req: Request) {
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
   const origens = varios('origem', ORIGENS_ENQUIRY)
   if (origens.length) filtro.origem = { $in: origens }
-  const tipos = varios('tipoCliente', ['B2B', 'B2C'])
-  if (tipos.length === 1) filtro.tipoCliente = tipos[0] === 'B2B' ? 'B2B' : { $ne: 'B2B' } // as duas = todas
+  const tipos = varios('tipoCliente', Object.keys(FILTRO_TIPO))
+  if (tipos.length) filtro.$or = tipos.map(x => FILTRO_TIPO[x])
   const eventos = varios('tipoEvento', TIPOS_EVENTO)
   if (eventos.length) filtro.tipoEvento = { $in: eventos }
   const parada = Math.min(3650, parseInt(p.get('parada') ?? '') || 0)

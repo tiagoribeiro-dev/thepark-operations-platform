@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import { BellAlertIcon } from '@heroicons/react/24/outline'
 import { eGestor } from '@/lib/permissoes'
 import EnviarLead, { type Funcionario } from './EnviarLead'
+import EtiquetaTipo from './EtiquetaTipo'
 import { useTextosEnquiry, haQuanto } from './textos'
 
 type Aviso = { _id: string; nome: string; apelido?: string; empresa?: string; tipoCliente?: string; tipoEvento?: string; createdAt: string; criadoPor?: { id?: string; nome?: string }; responsavel?: { nome?: string }; enviada?: { todos?: boolean; por?: { nome?: string }; em?: string } }
@@ -52,7 +53,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
               <div className="min-w-0 mr-auto">
                 <p className="text-sm">{t.enviada_por} <b className="text-gray-900">{(registada ? '' : a.enviada?.por?.nome) || a.criadoPor?.nome || '—'}</b> <span className="text-gray-500">· {t.ha.replace('{t}', haQuanto(t, registada ? a.createdAt : a.enviada?.em ?? a.createdAt))}</span></p>
                 <p className="text-sm text-gray-600 mt-0.5">
-                  <span className={`text-xs font-semibold px-2 py-0.5 rounded-full mr-1.5 ${a.tipoCliente === 'B2B' ? 'bg-indigo-100 text-indigo-800' : 'bg-gray-100 text-gray-700'}`}>{a.tipoCliente === 'B2B' ? 'B2B' : 'B2C'}</span>
+                  <EtiquetaTipo lead={a} className="mr-1.5" />
                   {[[a.nome, a.apelido].filter(Boolean).join(' '), a.empresa, t.tiposEvento[a.tipoEvento ?? '']].filter(Boolean).join(' · ')}
                 </p>
               </div>
