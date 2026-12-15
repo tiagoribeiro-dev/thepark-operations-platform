@@ -56,7 +56,7 @@ export function Cabecalho({ nome, ordem, aoOrdenar, filtro }: { nome: string; or
   const aberto = !!onde
   useEffect(() => {
     if (!aberto) return
-    const fechar = (e: Event) => { const x = e.target as Node; if (!painel.current?.contains(x) && !botao.current?.contains(x)) setOnde(null) }
+    const fechar = ({ target: x }: Event) => { if (!(x instanceof Node) || (!painel.current?.contains(x) && !botao.current?.contains(x))) setOnde(null) } // no resize o alvo é a janela, que não é um Node
     const eventos = ['scroll', 'resize', 'pointerdown']
     eventos.forEach(n => window.addEventListener(n, fechar, true))
     return () => eventos.forEach(n => window.removeEventListener(n, fechar, true))
