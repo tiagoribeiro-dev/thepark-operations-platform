@@ -1,8 +1,8 @@
 <?php
 /**
  * Plugin Name: The Park CRM
- * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park.
- * Version: 1.10.0
+ * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
+ * Version: 1.11.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -174,6 +174,8 @@ function thepark_crm_enviar_encomenda($orderId)
                 ],
             ],
             'linhas' => $linhas,
+            // Códigos de desconto usados (os do Office contam lá os usos)
+            'cupoes' => array_values(array_map('strtoupper', $order->get_coupon_codes())),
             // Cartões presente usados para pagar (o total da encomenda já vem sem eles)
             'cartoes' => array_map(function ($item) {
                 return ['valor' => (float) $item->get_amount()];
@@ -637,6 +639,105 @@ add_action('rest_api_init', function () {
         'callback' => 'thepark_crm_cartoes',
     ]);
 });
+
+// ---------------------------------------------------------------------------
+// Códigos de desconto do Office (Bookings > Códigos): valem no site como cupões, com as regras de lá
+// (prazo, usos, dias e horas da visita, onde vale, categorias, desconto máximo). Cartões presente nunca têm desconto.
+// Um cupão criado no WooCommerce com o mesmo nome ganha. O uso conta no Office quando a encomenda lá chega.
+// ---------------------------------------------------------------------------
+
+/** O código no Office para a visita que está no carrinho; null se não existir lá ou se o Office não responder. */
+function thepark_crm_codigo($codigo)
+{
+    static $vistos = [];
+    $codigo = strtoupper(trim((string) $codigo));
+    if (!preg_match('/^[A-Z0-9_-]{3,30}$/', $codigo)) {
+        return null;
+    }
+    if (array_key_exists($codigo, $vistos)) {
+        return $vistos[$codigo];
+    }
+    $config = thepark_crm_config();
+    if (!$config) {
+        return null;
+    }
+    // A visita é a primeira reserva do carrinho (sem nenhuma, o Office usa o dia e a hora de agora)
+    $data = '';
+    $hora = '';
+    if (function_exists('WC') && WC()->cart) {
+        foreach (WC()->cart->get_cart() as $linha) {
+            if (!empty($linha['tp_date']) && !empty($linha['tp_time']) && empty($linha['tp_parent_key'])) {
+                $data = (string) $linha['tp_date'];
+                $hora = (string) $linha['tp_time'];
+                break;
+            }
+        }
+    }
+    $endereco = add_query_arg(['codigo' => $codigo, 'data' => $data, 'hora' => $hora], $config[0] . '/api/integracoes/wordpress/codigo');
+    $resposta = wp_remote_get($endereco, ['timeout' => 5, 'headers' => ['X-ThePark-Secret' => $config[1]]]);
+    $c = !is_wp_error($resposta) && wp_remote_retrieve_response_code($resposta) === 200 ? json_decode(wp_remote_retrieve_body($resposta), true) : null;
+    return $vistos[$codigo] = is_array($c) ? $c : null;
+}
+
+/** O código do Office aplica-se a esta linha do carrinho? */
+function thepark_crm_codigo_na_linha($c, $produto, $linha)
+{
+    if (!is_object($produto) || $produto->get_type() === 'pw-gift-card') {
+        return false;
+    }
+    if (!isset($c['ofertas']) || !is_array($c['ofertas'])) {
+        return true; // sem categorias escolhidas: em tudo
+    }
+    $oferta = is_array($linha) && !empty($linha['tp_offer']) && empty($linha['tp_parent_key']) ? (string) $linha['tp_offer'] : '';
+    return $oferta !== '' ? in_array($oferta, $c['ofertas'], true) : in_array((int) $produto->get_id(), (array) ($c['produtos'] ?? []), true);
+}
+
+add_filter('woocommerce_get_shop_coupon_data', function ($dados, $codigo) {
+    if ($dados !== false || !is_string($codigo) || wc_get_coupon_id_by_code($codigo)) {
+        return $dados;
+    }
+    $c = thepark_crm_codigo($codigo);
+    if (!$c) {
+        return $dados;
+    }
+    $percentagem = !empty($c['emPercentagem']);
+    $valor = $percentagem ? (float) $c['valor'] : ((float) $c['valor']) / 100;
+    // Desconto máximo: se a percentagem passar dele, fica esse valor fixo
+    $maximo = ((float) ($c['maxDescontoCentimos'] ?? 0)) / 100;
+    if ($percentagem && $maximo > 0 && function_exists('WC') && WC()->cart) {
+        $base = 0;
+        foreach (WC()->cart->get_cart() as $linha) {
+            if (thepark_crm_codigo_na_linha($c, $linha['data'] ?? null, $linha)) {
+                $base += (float) $linha['data']->get_price() * (int) $linha['quantity'];
+            }
+        }
+        if ($base * $valor / 100 > $maximo) {
+            $percentagem = false;
+            $valor = $maximo;
+        }
+    }
+    return ['discount_type' => $percentagem ? 'percent' : 'fixed_cart', 'amount' => $valor, 'individual_use' => true];
+}, 10, 2);
+
+// Porque é que o código não serve (ex. dia da semana): o WooCommerce mostra a mensagem ao cliente
+add_filter('woocommerce_coupon_is_valid', function ($valido, $cupao) {
+    if (!$valido || !is_object($cupao) || !$cupao->get_virtual()) {
+        return $valido;
+    }
+    $c = thepark_crm_codigo($cupao->get_code());
+    if ($c && !empty($c['motivo'])) {
+        throw new Exception(esc_html((string) $c['motivo']));
+    }
+    return $valido;
+}, 10, 2);
+
+add_filter('woocommerce_coupon_is_valid_for_product', function ($valido, $produto, $cupao, $linha) {
+    if (!is_object($cupao) || !$cupao->get_virtual()) {
+        return $valido;
+    }
+    $c = thepark_crm_codigo($cupao->get_code());
+    return $c ? $valido && thepark_crm_codigo_na_linha($c, $produto, $linha) : $valido;
+}, 10, 4);
 
 // ---------------------------------------------------------------------------
 // Ferramentas > The Park CRM: envia as encomendas que já existiam antes de instalar o plugin.

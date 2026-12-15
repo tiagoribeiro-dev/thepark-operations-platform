@@ -195,6 +195,8 @@ export async function POST(req: Request) {
           cliente, nomeCliente: [nome, apelido].filter(Boolean).join(' ').slice(0, 160),
           emailCliente: email, telefoneCliente: txt(c.telefone, 30), tipoCliente: empresa ? 'B2B' : 'B2C',
           empresa: dadosFatura,
+          // Código de desconto usado no site (os do Office contam assim os usos)
+          codigoPromocional: txt(Array.isArray(e.cupoes) ? e.cupoes[0] : '', 50).toUpperCase(),
           festa: tipo === 'kids_party' && menus.length ? { comida: menus.join(', ') } : undefined,
           linhas,
           pagamentos: paga ? pagamentos(1, encomenda.pagaEm ?? new Date(), notaSite) : [],
