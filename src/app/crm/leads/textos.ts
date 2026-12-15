@@ -104,7 +104,7 @@ const pt = {
   percurso: 'Percurso',
   overdue: 'Em atraso',
   parada: 'Ninguém mexe há {t}',
-  mexida: 'Mexida há {t}',
+  mexida: 'Modificada há {t}',
   dias: '{n} dias', dia: '1 dia', h: '{n} h', min: '{n} min',
   tudo: 'Tudo',
   emails: 'Emails',
