@@ -4,6 +4,7 @@ import { usePathname } from 'next/navigation'
 import { signOut, useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
+import { normalizarRole } from '@/lib/permissoes'
 
 // Em desenvolvimento não sai sozinho
 const PARADO_MS = process.env.NODE_ENV === 'production' ? 5 * 60_000 : Infinity
@@ -11,10 +12,14 @@ const AVISO_MS = 10_000
 // Quando alguém mexeu pela última vez. Fica no localStorage para valer em todos os separadores do browser (0 = saiu)
 const CHAVE = 'ultima-acao'
 
+// Só os hosts saem por estarem parados. Fica guardado para se saber logo ao abrir a página, antes de a sessão chegar
+const SEM_TEMPO = 'sem-tempo'
+const paradoMs = () => (localStorage.getItem(SEM_TEMPO) ? Infinity : PARADO_MS)
+
 const ultimaAcao = () => Number(localStorage.getItem(CHAVE))
 export const marcarAcao = () => localStorage.setItem(CHAVE, String(Date.now()))
 /** Alguém entrou com o PIN neste aparelho e ainda está a mexer nele? Sem isto não se vê nenhuma página, mesmo com o cookie válido. */
-export const sessaoViva = () => ultimaAcao() > 0 && Date.now() - ultimaAcao() < PARADO_MS
+export const sessaoViva = () => ultimaAcao() > 0 && Date.now() - ultimaAcao() < paradoMs()
 
 const ePublica = (caminho: string) => caminho === '/' || caminho.startsWith('/checkin') || caminho.startsWith('/pre-reserva/') || caminho.startsWith('/reserva/') || caminho.startsWith('/inquerito/') || caminho.startsWith('/deixar-de-receber/') || caminho === '/impressora'
 // Nas listas que gravam os filtros vai sem eles: quem entrar a seguir fica com os seus, e não com os de quem saiu
@@ -29,6 +34,7 @@ export async function sair(voltarA = '') {
   if (aSair) return
   aSair = true
   localStorage.setItem(CHAVE, '0')
+  localStorage.removeItem(SEM_TEMPO)
   // O browser guarda a página para o "voltar atrás": fica guardada em branco
   document.body.style.visibility = 'hidden'
   // Um pedido a meio que renovasse o cookie depois de sair voltava a pôr a pessoa lá dentro
@@ -37,9 +43,10 @@ export async function sair(voltarA = '') {
   window.location.replace(voltarA ? `/?callbackUrl=${encodeURIComponent(voltarA)}` : '/')
 }
 
-/** Ao fim de 5 minutos sem ninguém mexer, sai da conta. */
+/** Os hosts saem da conta ao fim de 5 minutos sem ninguém mexer. Os admins, managers e marketing só saem no botão. */
 export default function SairParado() {
-  const { status } = useSession()
+  const { status, data } = useSession()
+  const role = data?.user?.role
   const publica = ePublica(usePathname())
   const { language } = useLanguage()
   const [faltam, setFaltam] = useState(0) // segundos até sair (0 = ainda não se avisa)
@@ -58,12 +65,18 @@ export default function SairParado() {
   }, [publica, status])
 
   useEffect(() => {
+    if (!role) return
+    if (normalizarRole(role) === 'host') localStorage.removeItem(SEM_TEMPO)
+    else localStorage.setItem(SEM_TEMPO, '1')
+  }, [role])
+
+  useEffect(() => {
     if (publica) return
     let renovada = Date.now()
 
     const ver = () => {
       if (!sessaoViva()) sair(estaPagina())
-      const resto = PARADO_MS - (Date.now() - ultimaAcao())
+      const resto = paradoMs() - (Date.now() - ultimaAcao())
       setFaltam(resto <= AVISO_MS ? Math.max(1, Math.ceil(resto / 1000)) : 0)
     }
     const mexeu = () => {

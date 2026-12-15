@@ -2,6 +2,7 @@
 
 import { NextAuthOptions } from 'next-auth'
 import CredentialsProvider from 'next-auth/providers/credentials'
+import { encode } from 'next-auth/jwt'
 import { cookies } from 'next/headers'
 import { getEmployeeForAuth, gravarPin } from '@/lib/employeeService'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
@@ -61,9 +62,12 @@ export const authOptions: NextAuthOptions = {
   ],
   session: {
     strategy: 'jwt',
-    // Ao fim de 5 minutos parado sai (components/SairParado.tsx). O cookie dura mais porque acaba pela hora do aparelho,
-    // e um relógio adiantado não deixava entrar
-    maxAge: process.env.NODE_ENV === 'production' ? 16 * 60 : 30 * 24 * 60 * 60,
+    maxAge: 30 * 24 * 60 * 60, // conta desde a última vez que se usou o site
+  },
+  jwt: {
+    // Os hosts saem ao fim de 5 minutos parados (components/SairParado.tsx). A sessão deles dura mais um bocado,
+    // para um relógio adiantado no aparelho não os impedir de entrar
+    encode: p => encode({ ...p, maxAge: process.env.NODE_ENV === 'production' && normalizarRole(p.token?.role) === 'host' ? 16 * 60 : p.maxAge }),
   },
   callbacks: {
     async jwt({ token, user }: any) {
