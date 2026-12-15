@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { registarHistorico } from './historico'
 import { formatoTalao } from './impressao'
-import { modo, produtosPos, metodosPos, caixaDaReserva, pagaNoSite, procurarFatura, emitir, prepararFatura, porFaturar, refFatura, ErroPos } from './faturacao'
+import { modo, produtosPos, metodosPos, caixaDaReserva, pagaNoSite, procurarFatura, emitir, prepararFatura, porFaturar, refFatura, documentosDaReserva, ErroPos } from './faturacao'
 
 type Pedido = { nif: string; nome: string; po?: string; ligacoes?: Record<string, unknown>; utilizador: { id: string; nome: string } }
 type Doc = NonNullable<Awaited<ReturnType<typeof procurarFatura>>>
@@ -49,7 +49,9 @@ export async function faturarReserva(id: string, p: Pedido): Promise<{ doc: Doc;
     preso = true
 
     // Só o que ainda não está noutra fatura
-    const resto = { ...porFaturar(b, m), numero: refFatura(b, m) }
+    const resto: ReturnType<typeof porFaturar> & { numero: string } = { ...porFaturar(b, m), numero: refFatura(b, m) }
+    // Um orçamento ou uma pró-forma juntados à reserva podem já ter virado fatura no Cloudware (as anuladas não contam)
+    if (b.documentos?.length) resto.documentos = (await documentosDaReserva({ pagamentos: [], documentos: b.documentos })).flatMap(d => [d, ...d.ligados]).filter(d => !d.anulado).map(d => d.numero)
     const ligacoes = await ligacoesGuardadas(b)
     const novas: { produto: unknown; posId: number }[] = []
     for (const l of b.linhas) {

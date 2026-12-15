@@ -1,5 +1,6 @@
 // Verificação da fatura: npx tsx scripts/verificar-faturacao.ts (não liga à internet)
 import assert from 'node:assert'
+import { eFatura, emailDocumento, numeroDoc } from '../src/lib/crm/documentos'
 import { produtoDaOferta } from '../src/lib/crm/catalogoSite'
 import { emVoucher, faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
@@ -55,4 +56,11 @@ assert(pagaNoSite({ pagamentos: [{ metodo: 'stripe' }] }) && !pagaNoSite({ pagam
 assert(pagaNoSite({ pagamentos: [{ metodo: 'voucher' }, { metodo: 'stripe' }] }) && !pagaNoSite({ pagamentos: [{ metodo: 'voucher' }] }))
 assert.deepStrictEqual(['2026-12-09', '2026-12-12', '2026-12-25'].map(d => produtoDaOferta('aniversarios', d)), ['aniversarios-semana', 'aniversarios-fim-de-semana', 'aniversarios-fim-de-semana'])
 assert(produtoDaOferta('roboclash', '2026-12-12') === 'roboclash')
+// Documentos juntados à mão: uma fatura trava outra igual no Office; um orçamento ou uma pró-forma não
+assert.match(erro({ modo: 'normal', booking: { ...base.booking, documentos: ['OT 1/1', 'FT 1/2'] } }), /FT 1\/2/)
+assert.equal(erro({ modo: 'normal', booking: { ...base.booking, documentos: ['OT 1/1', 'PF 1/3', 'NC 1/4'] } }), undefined)
+assert(numeroDoc(' ft01cp2026/345 ') === 'FT 01CP2026/345' && eFatura('fr 1/2') && !eFatura('PF 1/2'))
+const doc = { numero: 'NC 01CP2026/79', teste: false, nome: 'Maria Silva', data: '2027-01-21', venda: false, idioma: 'pt' }
+assert(emailDocumento(doc).assunto === 'Nota de crédito NC 01CP2026/79 | The Park VR Porto' && /^Olá Maria,[\s\S]+21\/01\/2027/.test(emailDocumento(doc).texto) && emailDocumento(doc).ficheiro === 'NC-01CP2026-79.pdf')
+assert(/^TESTE - Credit note/.test(emailDocumento({ ...doc, teste: true, nome: '', idioma: 'en' }).assunto) && /^Hi,/.test(emailDocumento({ ...doc, nome: '', idioma: 'en' }).texto))
 console.log('ok')

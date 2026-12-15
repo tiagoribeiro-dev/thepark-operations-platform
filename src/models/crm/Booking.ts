@@ -117,6 +117,7 @@ const BookingSchema = new Schema(
     },
 
     fatura: { type: FaturaSchema, default: undefined }, // a última
+    documentos: { type: [String], default: undefined }, // nºs dos feitos no Cloudware e juntados à mão (FT, OT, PF, NC...)
     faturasAntigas: { type: [FaturaSchema], default: undefined }, // as anteriores (ex. antes de se juntarem mais pessoas)
 
     // Birthday Party

@@ -1,5 +1,6 @@
 // Faturação no Cloudware (POS da Cegid/Vendus). Só servidor.
 // Sem FATURACAO_MODO=normal tudo sai em modo de testes (não vai para as Finanças).
+import { eFatura, numeroDoc, semEspacos } from './documentos'
 import { totais } from './precos'
 
 const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
@@ -68,15 +69,18 @@ const referencia = (numero: string, m: string) => (m === 'tests' ? `TESTE-${nume
 
 export type DocLigado = { id: number; numero: string; total: string; anulado: boolean }
 export type DocReserva = DocLigado & { modo: string; ligados: DocLigado[] }
-const semEspacos = (n: string) => n.replace(/\s/g, '').toUpperCase()
 
-/** Todos os documentos da reserva no Cloudware: as faturas (FR/FT, do Office ou escritas à mão nos pagamentos)
- *  e, de cada uma, os recibos (RG) e as notas de crédito (NC) que o Cloudware lhe ligou. */
+/** Um documento feito no Cloudware (de qualquer tipo), pelo número. */
+export const procurarDocumento = async (numero: string) =>
+  (await pos<Documento[]>(`documents/?mode=normal&q=${encodeURIComponent(numeroDoc(numero))}`))?.find(x => semEspacos(x.number) === semEspacos(numero))
+
+/** Todos os documentos da reserva no Cloudware: as faturas (do Office ou escritas à mão nos pagamentos), os juntados à mão
+ *  (orçamentos, pró-formas...) e, de cada um, os que o Cloudware lhe ligou (recibos, notas de crédito...). */
 export async function documentosDaReserva(b: any): Promise<DocReserva[]> {
   const doOffice = faturas(b, 'tests').map((f: any) => ({ id: f.id as number, modo: f.modo as string }))
-  const aMao = Array.from(new Set<string>(b.pagamentos.map((p: any) => p.fatura).filter(Boolean)))
+  const aMao = Array.from(new Set<string>([...b.pagamentos.map((p: any) => p.fatura), ...(b.documentos ?? [])].filter(Boolean)))
   const achados = await Promise.all(aMao.map(async n => {
-    const d = (await pos<Documento[]>(`documents/?mode=normal&q=${encodeURIComponent(n)}`))?.find(x => semEspacos(x.number) === semEspacos(n))
+    const d = await procurarDocumento(n)
     return d && { id: d.id, modo: 'normal' }
   }))
   const lista = [...doOffice, ...achados].filter((x): x is { id: number; modo: string } => !!x?.id)
@@ -89,6 +93,11 @@ export async function documentosDaReserva(b: any): Promise<DocReserva[]> {
     }
   }))
 }
+
+/** Um documento, só se for desta reserva. */
+export const documentoDaReserva = async (b: any, id: string): Promise<{ id: number; numero: string; modo: string } | undefined> =>
+  faturas(b, 'tests').find(x => String(x.id) === id)
+    ?? (await documentosDaReserva(b)).flatMap(d => [d, ...d.ligados.map(l => ({ ...l, modo: d.modo }))]).find(x => String(x.id) === id)
 
 /** Fatura já emitida com esta referência (para nunca emitir duas vezes). */
 export async function procurarFatura(numero: string) {
@@ -229,7 +238,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
   if (t.emFalta !== 0) return { erro: t.emFalta > 0 ? `Ainda faltam pagar ${eur(t.emFalta)} €.` : `Está pago a mais: ${eur(-t.emFalta)} €.` }
   // Os pagamentos com nº já têm a fatura feita à mão no Cloudware: não se fatura duas vezes (nas de teste não faz mal)
-  const aMao = Array.from(new Set(b.pagamentos.map((p: any) => p.fatura).filter(Boolean)))
+  const aMao = Array.from(new Set([...b.pagamentos.map((p: any) => p.fatura).filter(Boolean), ...(b.documentos ?? []).filter(eFatura)]))
   if (m === 'normal' && aMao.length) return { erro: `Já há fatura feita à mão (${aMao.join(', ')}). Faça o resto também no Cloudware.` }
   const voucher = emVoucher(b)
   if (voucher < 0) return { erro: 'Foi devolvido mais em voucher do que o que tinha sido pago. Faça a fatura no Cloudware.' }

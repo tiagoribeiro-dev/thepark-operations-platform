@@ -12,7 +12,7 @@ import { registarHistorico } from '@/lib/crm/historico'
 
 const ANON = 'Anonimizado'
 // Campos do histórico que podem ter dados da pessoa (o "de" e o "para" guardam os valores antigos)
-const PESSOAIS = /^(nome|apelido|email|telefone|dataNascimento|nif|morada|codigoPostal|cidade|funcao|notas|comentario|titulo|motivoPerdaTexto|nomeCliente|emailCliente|telefoneCliente|empresa|consentimentos|festa\.(aniversariante|dietas|extras)|encomenda\.notaCliente)/
+const PESSOAIS = /^(nome|apelido|email|telefone|dataNascimento|nif|morada|codigoPostal|cidade|funcao|notas|comentario|titulo|motivoPerdaTexto|nomeCliente|emailCliente|telefoneCliente|empresa|consentimentos|festa\.(aniversariante|dietas|extras)|encomenda\.notaCliente|documento enviado)/
 
 async function daPessoa(id: string) {
   const cliente: any = await Cliente.findById(id).lean()

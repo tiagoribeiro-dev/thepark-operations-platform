@@ -1,5 +1,6 @@
 // Textos das reservas, vendas e produtos.
 import { useLanguage } from '@/context/LanguageContext'
+import { TIPOS_DOC } from '@/lib/crm/documentos'
 
 const pt = {
   // Nova reserva, venda e pagamentos (reunião de 7/12)
@@ -197,7 +198,10 @@ const pt = {
   valor: 'Valor (€)', metodo: 'Método', nota: 'Nota', registar: 'Registar pagamento', reembolso: 'É um reembolso',
   w_faturar: 'Emitir fatura', w_criar_faturar: 'Criar e faturar',
   fat_falhou: 'A reserva ficou criada, mas a fatura não saiu: {e}',
-  sec_fatura: 'Faturas, notas de crédito e recibos', doc_tipos: { FR: 'Fatura-recibo', FT: 'Fatura', NC: 'Nota de crédito', RG: 'Recibo' } as Record<string, string>, doc_anulado: 'anulado', fat_botao: 'Faturar', fat_a_emitir: 'A emitir...', fat_nif: 'NIF (opcional)', fat_nome: 'Nome na fatura',
+  sec_fatura: 'Faturas e outros documentos', doc_tipos: TIPOS_DOC.pt, doc_anulado: 'anulado',
+  doc_enviar: 'Enviar por email', doc_enviar_ja: 'Enviar', doc_a_enviar: 'A enviar...', doc_enviado: '{d} enviado para {e}.', doc_da_reserva: 'Email da reserva', doc_outro: 'Outro email', doc_outro_ph: 'nome@empresa.pt', doc_teste: 'Documento de teste, sem valor: não o envie a clientes.',
+  doc_juntar: 'Juntar documento do Cloudware', doc_juntar_nota: 'Fatura, orçamento, pró-forma, nota de crédito ou outro. Os recibos e as notas de crédito de uma fatura aparecem sozinhos.', doc_juntar_ph: 'Nº, ex. FT 01CP2026/345', doc_juntar_ja: 'Juntar', doc_a_juntar: 'A procurar...', doc_tirar: 'Tirar', doc_tirar_confirmar: 'Tirar {d} desta reserva? No Cloudware fica igual.',
+  fat_botao: 'Faturar', fat_a_emitir: 'A emitir...', fat_nif: 'NIF (opcional)', fat_nome: 'Nome na fatura',
   fat_teste: 'Modo de teste: não conta para as Finanças.', fat_sem_caixa: 'Falta criar no Cloudware uma caixa do tipo API para o balcão. Até lá não dá para emitir.',
   fat_ligar: 'Qual é este produto no Cloudware?', fat_escolher: 'Escolher...', fat_so_pago: 'Só dá para faturar quando a reserva estiver toda paga.', fat_voucher: 'Foi tudo pago com voucher ou cartão presente: não precisa de fatura.',
   fat_confirmar: 'Emitir a fatura de {v}? Depois não se apaga. Confirme que ainda não foi faturada no balcão.', fat_pdf: 'Abrir PDF', fat_imprimir: 'Imprimir', fat_a_imprimir: 'A imprimir...',
@@ -473,7 +477,10 @@ const en: typeof pt = {
   valor: 'Amount (€)', metodo: 'Method', nota: 'Note', registar: 'Record payment',
   w_faturar: 'Issue invoice', w_criar_faturar: 'Create and invoice',
   fat_falhou: 'The booking was created, but the invoice was not issued: {e}',
-  sec_fatura: 'Invoices, credit notes and receipts', doc_tipos: { FR: 'Invoice-receipt', FT: 'Invoice', NC: 'Credit note', RG: 'Receipt' }, doc_anulado: 'cancelled', fat_botao: 'Issue invoice', fat_a_emitir: 'Issuing...', fat_nif: 'Tax number (optional)', fat_nome: 'Name on invoice',
+  sec_fatura: 'Invoices and other documents', doc_tipos: TIPOS_DOC.en, doc_anulado: 'cancelled',
+  doc_enviar: 'Send by email', doc_enviar_ja: 'Send', doc_a_enviar: 'Sending...', doc_enviado: '{d} sent to {e}.', doc_da_reserva: 'Booking email', doc_outro: 'Another email', doc_outro_ph: 'name@company.com', doc_teste: 'Test document, not valid: do not send it to customers.',
+  doc_juntar: 'Add a Cloudware document', doc_juntar_nota: 'Invoice, quote, pro forma, credit note or other. Receipts and credit notes of an invoice show up by themselves.', doc_juntar_ph: 'No., e.g. FT 01CP2026/345', doc_juntar_ja: 'Add', doc_a_juntar: 'Searching...', doc_tirar: 'Remove', doc_tirar_confirmar: 'Remove {d} from this booking? It stays the same in Cloudware.',
+  fat_botao: 'Issue invoice', fat_a_emitir: 'Issuing...', fat_nif: 'Tax number (optional)', fat_nome: 'Name on invoice',
   fat_teste: 'Test mode: not reported to the tax office.', fat_sem_caixa: 'An API register for the counter must be created in Cloudware before invoices can be issued.',
   fat_ligar: 'Which Cloudware product is this?', fat_escolher: 'Choose...', fat_so_pago: 'The booking must be fully paid before it can be invoiced.', fat_voucher: 'Fully paid by voucher or gift card: no invoice needed.',
   fat_confirmar: 'Issue the invoice for {v}? It cannot be deleted. Check that it was not already invoiced at the counter.', fat_pdf: 'Open PDF', fat_imprimir: 'Print', fat_a_imprimir: 'Printing...',

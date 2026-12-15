@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import {
   TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
@@ -14,11 +14,14 @@ import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
+import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
 import PainelPacks, { type Packs } from './PainelPacks'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
+import { eFatura, semEspacos } from '@/lib/crm/documentos'
+import { nomePais } from '@/lib/crm/paises'
 import { useTextosBooking, euros, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
 const ICONE: Record<string, typeof CakeIcon> = {
@@ -40,6 +43,7 @@ type Booking = ValoresBooking & {
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
   barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
+  documentos?: string[] // nºs dos feitos no Cloudware e juntados à mão
 }
 type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
@@ -257,6 +261,7 @@ export default function PaginaBooking() {
                   <Item rotulo={t.empresaNome} valor={b.empresa?.nome} />
                   <Item rotulo={t.empresaEmail} valor={b.empresa?.email} />
                   <Item rotulo={t.empresaMorada} valor={[b.empresa?.morada, b.empresa?.codigoPostal, b.empresa?.cidade].filter(Boolean).join(', ')} largo />
+                  <Item rotulo={t.k_pais} valor={nomePais(b.empresa?.pais, language)} />
                   <Item rotulo={t.empresaNif} valor={b.empresa?.nif} />
                   <Item rotulo={t.empresaPo} valor={b.empresa?.po} />
                 </Grelha>
@@ -507,7 +512,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
   const soma = valores.reduce((s, v) => s + v, 0)
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
   // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
-  const sai = !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
+  const sai = !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && !b.documentos?.some(eFatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
   const aMao = !reembolso && !sai // dá para escrever o nº de uma feita no Cloudware, para não se faturar a dobrar
   const pedir = () => {
     const falta = !valores.every(v => v > 0) ? t.k_valor_mal : ''
@@ -603,12 +608,28 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   const linhas = b.linhas.filter(l => l.precoCentimos > 0 && resto.linhas.includes(l._id))
   // Do Cloudware: cada fatura com os recibos e as notas de crédito que lhe pertencem
   const [docs, setDocs] = useState<DocReserva[]>([])
-  const chaveDocs = [...faturas.map(f => f.id), ...Array.from(aMao.keys())].join()
+  const chaveDocs = [...faturas.map(f => f.id), ...Array.from(aMao.keys()), ...(b.documentos ?? [])].join()
   useEffect(() => {
     if (!chaveDocs) return setDocs([])
     fetch(`${url}?docs=1`).then(r => (r.ok ? r.json() : null)).then(j => j?.docs && setDocs(j.docs)).catch(() => {})
   }, [chaveDocs, url])
   const doc = (numero?: string) => docs.find(d => semEspacos(d.numero) === semEspacos(numero ?? ''))
+  // Os juntados à mão que ainda não aparecem noutro sítio do painel
+  const jaVistos = new Set([...Array.from(aMao.keys()), ...faturas.map(f => f.numero ?? '')].map(semEspacos))
+  const juntos = (b.documentos ?? []).filter(n => !jaVistos.has(semEspacos(n)))
+  const [aEnviar, setAEnviar] = useState<DocParaEnviar | null>(null)
+  const [enviado, setEnviado] = useState('')
+  const enviarDoc = (d: DocParaEnviar) => { setEnviado(''); setAEnviar(d) }
+
+  const tirar = async (numero: string) => {
+    if (!confirm(t.doc_tirar_confirmar.replace('{d}', numero))) return
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(`/api/crm/bookings/${id}/documentos?${new URLSearchParams({ numero })}`, { method: 'DELETE' }).catch(() => null)
+    if (r?.ok) await aoMudar()
+    else setErro(t.erro)
+    setOcupado(false)
+  }
   const emVoucher = b.pagamentos.reduce((s, p) => s + (p.metodo === 'voucher' ? p.valorCentimos : 0), 0) // não vai à fatura
 
   // Vindo do New Booking com a fatura recusada: mostra porquê e abre logo o formulário
@@ -668,9 +689,9 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             <TipoDoc numero={doc(numero)?.numero ?? numero} />
             <span className="font-bold text-gray-900">{numero}</span>
             <span className="text-gray-700 mr-auto">{euros(valor)}</span>
-            {doc(numero) && <a href={`${url}?pdf=${doc(numero)!.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>}
+            {doc(numero) && <AcoesDoc d={doc(numero)!} url={url} aoEnviar={enviarDoc} />}
           </p>
-          <Ligados d={doc(numero)} url={url} />
+          <Ligados d={doc(numero)} url={url} aoEnviar={enviarDoc} />
         </div>
       ))}
       {faturas.map(f => (
@@ -680,13 +701,33 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             <span className="text-lg font-bold text-gray-900">{f.numero}</span>
             {f.modo !== 'normal' && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
-            <a href={`${url}?pdf=${f.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+            <AcoesDoc d={{ id: f.id!, numero: f.numero ?? '', modo: f.modo }} url={url} aoEnviar={enviarDoc} />
             <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="text-park-700 hover:underline disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
           </p>
           <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
-          <Ligados d={doc(f.numero)} url={url} />
+          <Ligados d={doc(f.numero)} url={url} aoEnviar={enviarDoc} />
         </div>
       ))}
+      {juntos.map(numero => (
+        <div key={numero} className="mb-2 text-sm">
+          <p className="flex flex-wrap items-center gap-3">
+            <TipoDoc numero={numero} />
+            <span className={`font-bold text-gray-900 ${doc(numero)?.anulado ? 'line-through' : ''}`}>{numero}</span>
+            {doc(numero)?.anulado && <span className="text-xs text-red-700">{t.doc_anulado}</span>}
+            <span className="text-gray-700 mr-auto">{doc(numero) ? euros(Math.round(Number(doc(numero)!.total) * 100)) : ''}</span>
+            {doc(numero) && <AcoesDoc d={doc(numero)!} url={url} aoEnviar={enviarDoc} />}
+            <button onClick={() => tirar(numero)} disabled={ocupado} className="text-red-700 hover:underline disabled:opacity-50">{t.doc_tirar}</button>
+          </p>
+          <Ligados d={doc(numero)} url={url} aoEnviar={enviarDoc} />
+        </div>
+      ))}
+      {enviado && <p role="status" className="mb-3 rounded-lg bg-park-50 text-park-800 px-3 py-2 text-sm">{enviado}</p>}
+      {aEnviar && (
+        <EnviarDocumento
+          bookingId={id} d={aEnviar} daReserva={b.emailCliente} daFatura={b.empresa?.email} aoFechar={() => setAEnviar(null)}
+          aoEnviar={para => { setEnviado(t.doc_enviado.replace('{d}', aEnviar.numero).replace('{e}', para)); setAEnviar(null); aoMudar() }}
+        />
+      )}
       {(faturas.length > 0 || d) && <div className="mb-3"><EscolherImpressora /></div>}
       {faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto - emVoucher && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
       {tudoAMao ? (
@@ -721,23 +762,70 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
         </div>
       )}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
+      <JuntarDocumento id={id} aoMudar={aoMudar} />
     </Secao>
   )
 }
 
-type DocLigado = { id: number; numero: string; total: string; anulado: boolean }
-type DocReserva = DocLigado & { ligados: DocLigado[] }
-const semEspacos = (n: string) => n.replace(/\s/g, '').toUpperCase()
+/** Um documento feito no Cloudware que não está em nenhum pagamento: orçamento, pró-forma, fatura por pagar... */
+function JuntarDocumento({ id, aoMudar }: { id: string; aoMudar: () => Promise<void> }) {
+  const t = useTextosBooking()
+  const [aberto, setAberto] = useState(false)
+  const [numero, setNumero] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [erro, setErro] = useState('')
 
-/** FR, FT, NC ou RG por extenso, tirado do início do número. */
+  const juntar = async (e: FormEvent) => {
+    e.preventDefault()
+    setErro('')
+    setOcupado(true)
+    const r = await fetch(`/api/crm/bookings/${id}/documentos`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ numero }) }).catch(() => null)
+    const j = await r?.json().catch(() => null)
+    if (r?.ok) {
+      await aoMudar()
+      setNumero('')
+      setAberto(false)
+    } else setErro(j?.error && !['nao_encontrado', 'invalido'].includes(j.error) ? j.error : t.erro)
+    setOcupado(false)
+  }
+
+  if (!aberto) return <button onClick={() => setAberto(true)} className="mt-3 flex items-center gap-1 text-sm font-semibold text-park-700 hover:underline"><PlusIcon className="h-4 w-4" />{t.doc_juntar}</button>
+  return (
+    <form onSubmit={juntar} className="mt-3 rounded-lg border border-gray-200 p-3">
+      <p className="text-xs text-gray-600">{t.doc_juntar_nota}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input value={numero} onChange={e => setNumero(e.target.value)} autoFocus required maxLength={60} placeholder={t.doc_juntar_ph} aria-label={t.doc_juntar_ph} className={`${caixa} flex-1 min-w-[160px]`} />
+        <button type="submit" disabled={ocupado || !numero.trim()} className="px-4 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-full hover:bg-park-700 disabled:opacity-40">{ocupado ? t.doc_a_juntar : t.doc_juntar_ja}</button>
+        <button type="button" onClick={() => setAberto(false)} disabled={ocupado} className="px-3 py-1.5 text-sm rounded-full border border-gray-200 hover:bg-gray-50">{t.cancelar}</button>
+      </div>
+      {erro && <p role="alert" className="mt-2 text-sm text-red-700">{erro}</p>}
+    </form>
+  )
+}
+
+type DocLigado = { id: number; numero: string; total: string; anulado: boolean }
+type DocReserva = DocLigado & { modo: string; ligados: DocLigado[] }
+
+/** Abrir o PDF e enviar por email: igual em todos os documentos. */
+function AcoesDoc({ d, url, aoEnviar }: { d: DocParaEnviar; url: string; aoEnviar: (d: DocParaEnviar) => void }) {
+  const t = useTextosBooking()
+  return (
+    <>
+      <a href={`${url}?pdf=${d.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+      <button type="button" onClick={() => aoEnviar({ id: d.id, numero: d.numero, modo: d.modo })} className="text-park-700 hover:underline">{t.doc_enviar}</button>
+    </>
+  )
+}
+
+/** O tipo por extenso (fatura, nota de crédito, orçamento...), tirado do início do número. */
 function TipoDoc({ numero }: { numero?: string }) {
   const t = useTextosBooking()
   const tipo = t.doc_tipos[(numero ?? '').trim().slice(0, 2).toUpperCase()]
   return tipo ? <span className="px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 text-xs font-semibold">{tipo}</span> : null
 }
 
-/** Os recibos e as notas de crédito ligados a uma fatura. */
-function Ligados({ d, url }: { d?: DocReserva; url: string }) {
+/** Os recibos, as notas de crédito e os outros documentos ligados a este. */
+function Ligados({ d, url, aoEnviar }: { d?: DocReserva; url: string; aoEnviar: (d: DocParaEnviar) => void }) {
   const t = useTextosBooking()
   if (!d?.ligados.length) return null
   return (
@@ -748,7 +836,7 @@ function Ligados({ d, url }: { d?: DocReserva; url: string }) {
           <span className={`font-semibold text-gray-900 ${l.anulado ? 'line-through' : ''}`}>{l.numero}</span>
           {l.anulado && <span className="text-xs text-red-700">{t.doc_anulado}</span>}
           <span className="text-gray-700 mr-auto">{euros(Math.round(Number(l.total) * 100))}</span>
-          <a href={`${url}?pdf=${l.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
+          <AcoesDoc d={{ ...l, modo: d.modo }} url={url} aoEnviar={aoEnviar} />
         </li>
       ))}
     </ul>

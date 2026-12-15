@@ -4,7 +4,7 @@ import Enquiry from '@/models/crm/Enquiry'
 import EmailMensagem from '@/models/crm/EmailMensagem'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
-import { configEmail } from '@/lib/crm/email'
+import { configEmail, enderecos } from '@/lib/crm/email'
 import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
 import { MAX_ANEXOS, MAX_HTML, paginaHtml } from '@/lib/crm/templates'
@@ -15,14 +15,7 @@ import type { Session } from 'next-auth'
 export const dynamic = 'force-dynamic'
 
 type Ctx = { params: { id: string } }
-const EMAIL = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
-
-/** "a@x.pt, b@y.pt" -> lista válida (no máximo 10), ou null se algum endereço for inválido */
-function enderecos(v: unknown): string[] | null {
-  const lista = txt(v, 1000).split(/[,;]/).map(s => s.trim()).filter(Boolean)
-  return lista.length <= 10 && lista.every(e => EMAIL.test(e)) ? lista : null
-}
 
 /** Esta lead e as outras do mesmo cliente (as que a pessoa pode ver): a conversa é toda a mesma. */
 async function leadsDoCliente(id: string, sessao: Session): Promise<string[]> {

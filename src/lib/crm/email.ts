@@ -45,6 +45,13 @@ async function guardarNosEnviados(mensagem: SendMailOptions) {
 export const textoParaHtml = (texto: string) =>
   `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
 
+const ENDERECO = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
+/** "a@x.pt, b@y.pt" -> lista válida (no máximo 10), ou null se algum endereço for inválido */
+export function enderecos(v: unknown): string[] | null {
+  const lista = (typeof v === 'string' ? v.slice(0, 1000) : '').split(/[,;]/).map(s => s.trim()).filter(Boolean)
+  return lista.length <= 10 && lista.every(e => ENDERECO.test(e)) ? lista : null
+}
+
 export async function enviarEmail(m: {
   para: string
   cc?: string
