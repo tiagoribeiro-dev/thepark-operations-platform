@@ -13,7 +13,7 @@ export async function GET() {
   try {
     await ligarBD()
     const leads = await Enquiry.find({ porVer: String(sessao.user.id), ...(await leadsVisiveis(sessao)) })
-      .sort({ createdAt: -1 }).limit(50).select('numero nome apelido empresa tipoCliente tipoEvento criadoPor responsavel enviada createdAt').lean()
+      .sort({ createdAt: -1 }).limit(1000).select('numero nome apelido empresa tipoCliente tipoEvento criadoPor responsavel enviada createdAt').lean()
     return NextResponse.json(leads)
   } catch (e) {
     console.error('Erro nos avisos de leads:', e)

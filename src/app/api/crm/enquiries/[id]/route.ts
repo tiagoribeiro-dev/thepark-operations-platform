@@ -10,7 +10,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
 import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
-import { getEmployeeById } from '@/lib/employeeService'
+import { lerDestino, mudancaDeEnvio } from '@/lib/crm/enviarLeads'
 import { equipaCrm, podeVerLead } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 
@@ -71,20 +71,13 @@ export async function PATCH(req: Request, { params }: Ctx) {
     const tirar: Record<string, 1> = d.fase === 'lost' ? { bloqueio: 1 } : {}
 
     // Enviar a lead a um funcionário (passa a ser o responsável), a todos, ou tirá-la a quem foi enviada ("ninguem"): só admins e managers.
-    // Quem a tinha recebido antes deixa de ter o aviso (foi enviada por engano).
     if (typeof corpo.responsavelId === 'string') {
       if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'gestor' }, { status: 403 })
-      const todos = corpo.responsavelId === 'todos', ninguem = corpo.responsavelId === 'ninguem'
-      const emp = todos || ninguem ? null : await getEmployeeById(corpo.responsavelId)
-      if (!todos && !ninguem && !emp) return NextResponse.json({ error: 'invalido' }, { status: 400 })
-      const funcionarios = todos || antes.enviada?.todos ? (await equipaCrm()).funcionarios : []
-      const antigos = antes.enviada ? (antes.enviada.todos ? funcionarios : [antes.responsavel?.id]) : []
-      const avisar = todos ? funcionarios : emp ? [corpo.responsavelId] : []
-      novo.porVer = Array.from(new Set([...(antes.porVer ?? []).filter((x: string) => !antigos.includes(x)), ...avisar])).filter(x => x !== autor.id)
-      if (emp) novo.responsavel = { id: corpo.responsavelId, nome: emp.name }
-      else tirar.responsavel = 1
-      if (ninguem) tirar.enviada = 1
-      else novo.enviada = { todos, por: autor, em: new Date() }
+      const destino = await lerDestino(corpo.responsavelId)
+      if (!destino) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+      const { set, unset } = mudancaDeEnvio(antes, destino, (await equipaCrm()).funcionarios, autor)
+      Object.assign(novo, set)
+      Object.assign(tirar, unset)
     }
 
     await Enquiry.updateOne({ _id: params.id }, { $set: novo, ...(Object.keys(tirar).length ? { $unset: tirar } : {}) }, { runValidators: true })

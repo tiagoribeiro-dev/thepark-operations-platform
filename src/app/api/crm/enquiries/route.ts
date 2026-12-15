@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import Enquiry, { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY } from '@/models/crm/Enquiry'
+import Enquiry, { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY, TIPOS_EVENTO } from '@/models/crm/Enquiry'
 import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
@@ -20,6 +20,8 @@ const DIAS_PARADA = 3
 
 // GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
 //   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
+//   &tipoCliente=B2B|B2C &tipoEvento= &parada=<dias sem ninguém mexer>
+//   &so=ids -> só os ids de todas as que passam nos filtros (para as escolher de uma vez)
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
@@ -40,6 +42,13 @@ export async function GET(req: Request) {
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
   const origem = p.get('origem') ?? ''
   if ((ORIGENS_ENQUIRY as readonly string[]).includes(origem)) filtro.origem = origem
+  const tipoCliente = p.get('tipoCliente')
+  if (tipoCliente === 'B2B') filtro.tipoCliente = 'B2B'
+  else if (tipoCliente === 'B2C') filtro.tipoCliente = { $ne: 'B2B' }
+  const tipoEvento = p.get('tipoEvento') ?? ''
+  if ((TIPOS_EVENTO as readonly string[]).includes(tipoEvento)) filtro.tipoEvento = tipoEvento
+  const parada = Math.min(3650, parseInt(p.get('parada') ?? '') || 0)
+  if (parada > 0) filtro.ultimoMovimento = { $lt: new Date(Date.now() - parada * 86_400_000) }
   if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
   const dia = (k: string) => (/^\d{4}-\d{2}-\d{2}$/.test(p.get(k) ?? '') ? p.get(k)! : '')
   const [criadaDe, criadaAte, expDe, expAte] = [dia('criadaDe'), dia('criadaAte'), dia('experienciaDe'), dia('experienciaAte')]
@@ -60,6 +69,7 @@ export async function GET(req: Request) {
     await ligarBD()
     // "apagada" tem de ficar cá em cima: é aí que o modelo vê se a pesquisa pede as leads apagadas
     const visiveis = { $and: [await leadsVisiveis(sessao), filtro], ...(vista === 'apagadas' ? { apagada: { $exists: true } } : {}) }
+    if (p.get('so') === 'ids') return NextResponse.json({ ids: (await Enquiry.find(visiveis).select('_id').lean<any[]>()).map(e => String(e._id)) })
     const [enquiries, total] = await Promise.all([
       Enquiry.find(visiveis)
         .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 })

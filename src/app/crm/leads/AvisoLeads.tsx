@@ -18,6 +18,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
   const gestor = eGestor(session?.user?.role)
   const [avisos, setAvisos] = useState<Aviso[]>([])
   const [equipa, setEquipa] = useState<Funcionario[]>([])
+  const [todos, setTodos] = useState(false) // com muitas, só as 5 primeiras, para a lista não ficar lá em baixo
   const [enviadas, setEnviadas] = useState<Record<string, string>>({}) // lead -> a quem foi
 
   useEffect(() => { fetch('/api/crm/avisos').then(r => (r.ok ? r.json() : [])).then(setAvisos).catch(() => {}) }, [])
@@ -42,7 +43,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
         <button type="button" onClick={verTodas} className="text-sm text-amber-900 hover:underline">{t.aviso_vistas}</button>
       </div>
       <ul className="mt-3 space-y-2">
-        {avisos.map(a => {
+        {avisos.slice(0, todos ? undefined : 5).map(a => {
           // Os admins veem quem a registou; o funcionário vê quem lha enviou
           const registada = gestor && a.criadoPor?.id
           const destino = enviadas[a._id] ?? (gestor && a.enviada ? (a.enviada.todos ? t.todos_func : a.responsavel?.nome) : '')
@@ -62,6 +63,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
           )
         })}
       </ul>
+      {!todos && avisos.length > 5 && <button type="button" onClick={() => setTodos(true)} className="mt-3 text-sm font-semibold text-amber-900 hover:underline">{t.aviso_mais.replace('{n}', String(avisos.length))}</button>}
     </section>
   )
 }

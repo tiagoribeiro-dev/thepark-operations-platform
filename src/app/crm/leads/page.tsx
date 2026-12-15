@@ -2,10 +2,11 @@
 import Link from 'next/link'
 import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, ArrowRightIcon, LockClosedIcon, CheckCircleIcon, PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
-import AvisoLeads from './AvisoLeads'
+import AvisoLeads, { MUDOU } from './AvisoLeads'
+import EnviarVarias from './EnviarVarias'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
 type Linha = {
@@ -23,6 +24,7 @@ export default function Pagina() {
   )
 }
 
+const PARADA_DIAS = [3, 5, 7, 14, 30]
 const VISTAS = ['abertas', 'minhas', 'paradas', 'atrasadas', 'todas'] as const
 
 function ListaEnquiries() {
@@ -37,9 +39,8 @@ function ListaEnquiries() {
   const origem = params.get('origem') ?? ''
   const vista = params.get('vista') ?? 'abertas'
   const pagina = Math.max(1, parseInt(params.get('pagina') ?? '1') || 1)
-  const FILTROS_EXTRA = ['criadaDe', 'criadaAte', 'experienciaDe', 'experienciaAte', 'responsavel'] as const
+  const FILTROS_EXTRA = ['criadaDe', 'criadaAte', 'experienciaDe', 'experienciaAte', 'responsavel', 'tipoCliente', 'tipoEvento', 'parada'] as const
   const extra = Object.fromEntries(FILTROS_EXTRA.map(k => [k, params.get(k) ?? ''])) as Record<(typeof FILTROS_EXTRA)[number], string>
-  const chaveExtra = JSON.stringify(extra)
   const [equipa, setEquipa] = useState<{ id: string; name: string; crm?: boolean }[]>([])
   useEffect(() => {
     if (admin) fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa).catch(() => {})
@@ -50,6 +51,8 @@ function ListaEnquiries() {
   const [pesquisa, setPesquisa] = useState(q)
   const [versao, setVersao] = useState(0) // muda quando se envia uma lead, para a lista voltar a ler
   useEffect(() => setPesquisa(q), [q])
+  const [escolhidas, setEscolhidas] = useState<Set<string> | null>(null) // null = não se está a enviar várias
+  const [mensagem, setMensagem] = useState('')
 
   const irPara = useCallback(
     (mudar: Record<string, string>) => {
@@ -61,21 +64,31 @@ function ListaEnquiries() {
     [params, router],
   )
 
+  const filtros = new URLSearchParams({ q, fase, origem, vista, ...extra }).toString()
   useEffect(() => {
     setACarregar(true)
-    fetch(`/api/crm/enquiries?${new URLSearchParams({ q, fase, origem, vista, pagina: String(pagina), ...JSON.parse(chaveExtra) })}`)
+    fetch(`/api/crm/enquiries?${filtros}&pagina=${pagina}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [q, fase, origem, vista, pagina, versao, chaveExtra])
+  }, [filtros, pagina, versao])
 
   const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas, apagadas: t.vista_apagadas }
   const vistas = gestor ? [...VISTAS, 'apagadas' as const] : VISTAS
+  const aEscolher = gestor && vista !== 'apagadas' ? escolhidas : null
+  const marcar = (ids: string[], sim: boolean) => setEscolhidas(antes => {
+    const s = new Set(antes)
+    ids.forEach(id => (sim ? s.add(id) : s.delete(id)))
+    return s
+  })
+  const daPagina = dados?.enquiries.map(e => e._id) ?? []
+  const colunas = aEscolher ? 16 : 15
 
   return (
     <>
     {params.get('eliminada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.eliminada_ok}</p>}
     {params.get('enviada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.b2b_enviada}</p>}
+    {mensagem && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{mensagem}</p>}
     <AvisoLeads aoEnviar={() => setVersao(n => n + 1)} />
     <div className="bg-white rounded-lg border border-gray-200">
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
@@ -83,6 +96,12 @@ function ListaEnquiries() {
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>
           <p className="text-xs text-gray-500">{t.itens.replace('{n}', String(dados?.total ?? 0))}</p>
         </div>
+        {gestor && vista !== 'apagadas' && !escolhidas && (
+          <button type="button" onClick={() => { setMensagem(''); setEscolhidas(new Set()) }} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 bg-white rounded-md hover:bg-park-50">
+            <PaperAirplaneIcon className="h-4 w-4" />
+            {t.ev_botao}
+          </button>
+        )}
         <Link href="/crm/leads/new" className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
           <PlusIcon className="h-4 w-4" />
           {t.nova}
@@ -120,8 +139,21 @@ function ListaEnquiries() {
         </form>
       </div>
       <div className="px-4 pb-4 -mt-1 flex flex-wrap gap-x-5 gap-y-2 border-b border-gray-200 items-center text-sm text-gray-700">
+        <select value={extra.tipoCliente} onChange={e => irPara({ tipoCliente: e.target.value, pagina: '' })} aria-label={t.tipoCliente} className="px-3 py-1.5 border border-gray-300 rounded-md">
+          <option value="">{t.f_tipo}</option>
+          <option value="B2C">B2C</option>
+          <option value="B2B">B2B</option>
+        </select>
+        <select value={extra.tipoEvento} onChange={e => irPara({ tipoEvento: e.target.value, pagina: '' })} aria-label={t.tipoEvento} className="px-3 py-1.5 border border-gray-300 rounded-md">
+          <option value="">{t.f_eventos}</option>
+          {Object.entries(t.tiposEvento).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+        </select>
+        <select value={extra.parada} onChange={e => irPara({ parada: e.target.value, pagina: '' })} aria-label={t.col_parada} className="px-3 py-1.5 border border-gray-300 rounded-md">
+          <option value="">{t.f_parada}</option>
+          {PARADA_DIAS.map(n => <option key={n} value={n}>{t.f_parada_n.replace('{n}', String(n))}</option>)}
+        </select>
         {([['criada', t.f_criada], ['experiencia', t.f_experiencia]] as const).map(([k, nome]) => (
-          <span key={k} className="flex items-center gap-1.5">
+          <span key={k} className="flex flex-wrap items-center gap-1.5">
             {nome}
             <input type="date" value={extra[`${k}De`]} max={extra[`${k}Ate`] || undefined} onChange={e => irPara({ [`${k}De`]: e.target.value, pagina: '' })} aria-label={`${nome}: de`} className="px-2 py-1 border border-gray-300 rounded-md" />
             {t.f_ate}
@@ -140,10 +172,22 @@ function ListaEnquiries() {
         )}
       </div>
 
+      {aEscolher && (
+        <EnviarVarias
+          filtros={filtros}
+          total={aCarregar ? 0 : dados?.total ?? 0}
+          escolhidas={aEscolher}
+          aoEscolher={setEscolhidas}
+          aoFechar={() => setEscolhidas(null)}
+          aoEnviar={m => { setMensagem(m); setEscolhidas(null); setVersao(n => n + 1); window.dispatchEvent(new Event(MUDOU)); window.scrollTo({ top: 0 }) }}
+        />
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
             <tr>
+              {aEscolher && <th className="pl-4 pr-1 py-2"><input type="checkbox" aria-label={t.ev_pagina} title={t.ev_pagina} disabled={aCarregar || !daPagina.length} checked={daPagina.length > 0 && daPagina.every(id => aEscolher.has(id))} onChange={ev => marcar(daPagina, ev.target.checked)} className="h-4 w-4 accent-park-600" /></th>}
               <th className="px-3 py-2">{t.col_numero}</th>
               <th className="px-3 py-2">{t.col_nome}</th>
               <th className="px-3 py-2">{t.col_apelido}</th>
@@ -163,12 +207,13 @@ function ListaEnquiries() {
           </thead>
           <tbody className="divide-y divide-gray-100">
             {aCarregar ? (
-              <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
+              <tr><td colSpan={colunas} className="px-4 py-8 text-center text-gray-400">{t.a_carregar}</td></tr>
             ) : !dados?.enquiries.length ? (
-              <tr><td colSpan={15} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
+              <tr><td colSpan={colunas} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map(e => (
-                <tr key={e._id} className="hover:bg-gray-50">
+                <tr key={e._id} className={aEscolher?.has(e._id) ? 'bg-park-50' : 'hover:bg-gray-50'}>
+                  {aEscolher && <td className="pl-4 pr-1 py-2"><input type="checkbox" aria-label={t.ev_escolher.replace('{n}', e.numero)} checked={aEscolher.has(e._id)} onChange={ev => marcar([e._id], ev.target.checked)} className="h-4 w-4 accent-park-600" /></td>}
                   <td className="px-3 py-2 whitespace-nowrap">
                     <Link href={`/crm/leads/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
                   </td>
