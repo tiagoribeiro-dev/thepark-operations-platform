@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 const POR_PAGINA = 25
 
-// GET /api/crm/clientes?q=&tipo=B2C|B2B&pagina=1
+// GET /api/crm/clientes?q=&tipo=B2C|B2B&pagina=1&por=25
 export async function GET(req: Request) {
   // Admins e managers no CRM; e quem faz reservas, porque a Nova reserva procura clientes que já existem
   const { erro } = (await exigirQuadrado('bookings')).erro ? await exigirGestorCrm() : { erro: undefined }
@@ -20,6 +20,8 @@ export async function GET(req: Request) {
   const q = (p.get('q') ?? '').trim().slice(0, 100)
   const tipo = p.get('tipo')
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
+
+  const por = Math.max(1, Math.min(1000, parseInt(p.get('por') ?? '') || POR_PAGINA))
 
   const filtro: Record<string, unknown> = {}
   if (tipo === 'B2C' || tipo === 'B2B') filtro.tipo = tipo
@@ -35,14 +37,14 @@ export async function GET(req: Request) {
     await ligarBD()
     const [clientes, total] = await Promise.all([
       Cliente.find(filtro)
-        .sort({ createdAt: -1 })
-        .skip((pagina - 1) * POR_PAGINA)
-        .limit(POR_PAGINA)
+        .sort({ createdAt: -1, _id: -1 })
+        .skip((pagina - 1) * por)
+        .limit(por)
         .select('tipo nome apelido email telefone nif morada codigoPostal cidade funcao origem empresa empresaId createdAt')
         .lean(),
       Cliente.countDocuments(filtro),
     ])
-    return NextResponse.json({ clientes, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
+    return NextResponse.json({ clientes, total, pagina, paginas: Math.max(1, Math.ceil(total / por)) })
   } catch (e) {
     console.error('Erro ao listar clientes CRM:', e)
     return NextResponse.json({ error: 'Erro ao listar clientes' }, { status: 500 })

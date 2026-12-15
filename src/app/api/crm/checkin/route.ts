@@ -30,7 +30,7 @@ function fonte(v: string) {
 const ordenar = (m: Map<string, number>, max = 10) => Array.from(m, ([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor).slice(0, max)
 const mais = (m: Map<string, number>, k: string) => { if (k) m.set(k, (m.get(k) ?? 0) + 1) }
 
-// GET ?dias=30 (0 = sempre)&q=&pagina=&vista=pessoas&ordem=visitas -> os grupos que vieram (quem marcou e as pessoas que trouxe)
+// GET ?dias=30 (0 = sempre)&q=&pagina=&por=50&vista=pessoas&ordem=visitas -> os grupos que vieram (quem marcou e as pessoas que trouxe)
 // ou, com vista=pessoas, quem fez check-in sem pessoas repetidas (uma por email); e os números
 export async function GET(req: Request) {
   const { erro } = await exigirGestorCrm()
@@ -40,6 +40,7 @@ export async function GET(req: Request) {
   const q = arrumar(p.get('q')).toLowerCase().slice(0, 100)
   const porPessoa = p.get('vista') === 'pessoas'
   const pagina = Math.max(1, parseInt(p.get('pagina') ?? '1') || 1)
+  const por = Math.max(1, Math.min(1000, parseInt(p.get('por') ?? '') || POR_PAGINA))
   const hoje = diaLisboa(new Date())
   const desde = dias ? somarDias(hoje, 1 - dias) : ''
   try {
@@ -97,7 +98,7 @@ export async function GET(req: Request) {
       .sort((a, b) => (p.get('ordem') === 'visitas' ? b.visitas.size - a.visitas.size : 0) || b.ultima.localeCompare(a.ultima))
     const listaGrupos = grupos.filter(g => bate(g.nome, ...g.pessoas.flatMap(x => [x.nome, x.email, x.telefone])))
       .sort((a, b) => `${b.dia} ${b.hora}`.localeCompare(`${a.dia} ${a.hora}`))
-    const daPagina = <T,>(l: T[]) => l.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA)
+    const daPagina = <T,>(l: T[]) => l.slice((pagina - 1) * por, pagina * por)
     const pessoasDaPagina = porPessoa ? daPagina(lista) : []
     const gruposDaPagina = porPessoa ? [] : daPagina(listaGrupos)
     const total = porPessoa ? lista.length : listaGrupos.length
@@ -114,7 +115,7 @@ export async function GET(req: Request) {
       meses: Array.from(meses, ([mes, n]) => ({ mes, n })),
       grupos: gruposDaPagina.map(g => ({ ...g, pessoas: g.pessoas.map(x => ({ ...x, conta: conta.get(x.email) ?? '' })) })),
       pessoas: pessoasDaPagina.map(({ visitas, ...x }) => ({ ...x, visitas: visitas.size, conta: conta.get(x.email) ?? '' })),
-      total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)),
+      total, pagina, paginas: Math.max(1, Math.ceil(total / por)),
     })
   } catch (e) {
     console.error('Erro no check-in do CRM:', e)

@@ -19,7 +19,7 @@ export const dynamic = 'force-dynamic'
 const POR_PAGINA = 50
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
-// GET /api/crm/bookings?de=AAAA-MM-DD&ate=AAAA-MM-DD&estado=&q=&pagina=&ordem=desc
+// GET /api/crm/bookings?de=AAAA-MM-DD&ate=AAAA-MM-DD&estado=&q=&pagina=&por=50&ordem=desc
 export async function GET(req: Request) {
   const { erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
   const sentido = p.get('ordem') === 'desc' ? -1 : 1
   // Diário/semana: com ?todas=1 e um intervalo de datas vêm todas de uma vez (até 1000)
-  const porPagina = p.get('todas') === '1' && DATA.test(de) && DATA.test(ate) ? 1000 : POR_PAGINA
+  const porPagina = p.get('todas') === '1' && DATA.test(de) && DATA.test(ate) ? 1000 : Math.max(1, Math.min(1000, parseInt(p.get('por') ?? '') || POR_PAGINA))
 
   const filtro: Record<string, any> = {}
   if (DATA.test(de) || DATA.test(ate)) {
@@ -55,7 +55,7 @@ export async function GET(req: Request) {
     await ligarBD()
     const [bookings, total] = await Promise.all([
       Booking.find(filtro)
-        .sort({ data: sentido, hora: sentido })
+        .sort({ data: sentido, hora: sentido, _id: sentido })
         .skip((pagina - 1) * porPagina)
         .limit(porPagina)
         .select('numero estado tipo data hora horas pessoas descricao nomeCliente telefoneCliente origem linhas descontoCentimos pagamentos festa.aniversariante festa.idade empresa.nome mensagens.texto mensagens.importante encomenda.numero criadoPor.nome fatura.estado fatura.utilizador.nome')
