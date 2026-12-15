@@ -59,11 +59,11 @@ export function Cabecalho({ nome, ordem, aoOrdenar, filtro }: { nome: string; or
   const Seta = ordem === 'desc' ? ArrowDownIcon : ArrowUpIcon
   return (
     <div className={`flex items-stretch ${filtro?.valor ? 'bg-park-50 text-park-700' : ''}`} onKeyDown={e => { if (e.key === 'Escape' && onde) { setOnde(null); botao.current?.focus() } }}>
-      <button type="button" onClick={aoOrdenar} title={t.ordenar.replace('{n}', nome)} className="group flex-1 flex items-center gap-1 px-3 py-2.5 text-left font-semibold hover:bg-gray-200">
-        {nome}<Seta className={`h-3.5 w-3.5 shrink-0 text-park-700 ${ordem ? '' : 'opacity-0 group-hover:opacity-50 group-focus-visible:opacity-50'}`} strokeWidth={3} />
+      <button type="button" onClick={aoOrdenar} title={t.ordenar.replace('{n}', nome)} className="flex-1 flex items-center gap-1 pl-2 pr-1 py-2 text-left font-semibold leading-tight hover:bg-gray-200 hover:text-park-700">
+        {nome}{ordem && <Seta className="h-3.5 w-3.5 shrink-0 text-park-700" strokeWidth={3} />}
       </button>
       {filtro && (
-        <button ref={botao} type="button" aria-expanded={aberto} aria-label={t.f_de_coluna.replace('{n}', nome)} title={t.f_de_coluna.replace('{n}', nome)} onClick={() => (onde ? setOnde(null) : abrir())} className="px-2 hover:bg-gray-200">
+        <button ref={botao} type="button" aria-expanded={aberto} aria-label={t.f_de_coluna.replace('{n}', nome)} title={t.f_de_coluna.replace('{n}', nome)} onClick={() => (onde ? setOnde(null) : abrir())} className="px-1.5 hover:bg-gray-200">
           {filtro.valor ? <FunnelIcon className="h-3.5 w-3.5" /> : <ChevronDownIcon className="h-3.5 w-3.5" strokeWidth={2.5} />}
         </button>
       )}

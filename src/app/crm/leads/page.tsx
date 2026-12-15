@@ -1,11 +1,12 @@
 'use client'
 import Link from 'next/link'
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import { ArrowRightIcon, LockClosedIcon, CheckCircleIcon, FunnelIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, CheckCircleIcon, FunnelIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
 import AvisoLeads, { MUDOU } from './AvisoLeads'
+import { useAndarTabela } from './andarTabela'
 import EtiquetaTipo from './EtiquetaTipo'
 import { Cabecalho, PainelFiltros, type Filtro } from './Filtros'
 import type { Funcionario } from './EnviarLead'
@@ -17,7 +18,7 @@ type Linha = {
   dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; criadoPor?: { nome?: string }; enviada?: { todos?: boolean }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
   email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string; aceiteEm?: string }
 }
-type Resposta = { enquiries: Linha[]; total: number; pagina: number; paginas: number }
+type Resposta = { enquiries: Linha[]; total: number; lidas: number } // lidas = quantos blocos de leads já se leram
 
 export default function Pagina() {
   return (
@@ -27,9 +28,14 @@ export default function Pagina() {
   )
 }
 
-const POR_PAGINA = 25 // igual ao da API: só para numerar as linhas
+const POR_BLOCO = 50
+// Ao voltar de uma lead, a lista abre no sítio onde estava
+let memoria = { chave: '', blocos: 1, topo: 0 }
 const PARADA_DIAS = [3, 5, 7, 14, 30]
 const FILTROS = ['fase', 'origem', 'tipoCliente', 'tipoEvento', 'parada', 'responsavel', 'criadaDe', 'criadaAte', 'experienciaDe', 'experienciaAte'] as const
+// O nome fica sempre à vista quando se anda para o lado (no telemóvel não: ocupava meio ecrã)
+const FIXAS: Record<string, string> = { nome: 'w-[7rem] min-w-[7rem] max-w-[7rem] lg:sticky lg:left-0 lg:z-[1]', apelido: 'w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] lg:sticky lg:left-[7rem] lg:z-[1]' }
+const SETA = 'px-4 py-1.5 rounded-md bg-park-600 text-white hover:bg-park-700 disabled:bg-gray-200 disabled:text-gray-400'
 const VISTAS = ['abertas', 'minhas', 'paradas', 'atrasadas', 'todas'] as const
 
 function ListaEnquiries() {
@@ -40,7 +46,6 @@ function ListaEnquiries() {
   const admin = normalizarRole(role) === 'admin'
   const q = params.get('q') ?? ''
   const vista = params.get('vista') ?? 'abertas'
-  const pagina = Math.max(1, parseInt(params.get('pagina') ?? '1') || 1)
   const f = Object.fromEntries(FILTROS.map(k => [k, params.get(k) ?? ''])) as Record<(typeof FILTROS)[number], string>
   const [equipa, setEquipa] = useState<Funcionario[]>([])
   useEffect(() => {
@@ -56,6 +61,11 @@ function ListaEnquiries() {
   const [aMarcar, setAMarcar] = useState(false)
   const [aMudar, setAMudar] = useState(false) // janela do "Mudar responsável"
   const [verFiltros, setVerFiltros] = useState(false)
+  const [aLerMais, setALerMais] = useState(false)
+  const [falhou, setFalhou] = useState(false) // não conseguiu ler mais leads
+  const caixa = useRef<HTMLDivElement>(null)
+  const fundo = useRef<HTMLDivElement>(null)
+  const { esquerda, direita, andar } = useAndarTabela(caixa)
   const [erro, setErro] = useState(false)
   const [mensagem, setMensagem] = useState('')
 
@@ -69,15 +79,41 @@ function ListaEnquiries() {
 
   const filtros = new URLSearchParams({ q, vista, ...f }).toString()
   const ordem = params.get('ordem') ?? ''
+  const chave = `${filtros}&ordem=${ordem}`
+  const ler = (bloco: number, por: number): Promise<{ enquiries: Linha[]; total: number } | null> =>
+    fetch(`/api/crm/enquiries?${chave}&pagina=${bloco}&por=${por}`).then(r => (r.ok ? r.json() : null)).catch(() => null)
   useEffect(() => {
     let atual = true // com vários cliques seguidos, só conta a resposta do último
+    if (memoria.chave !== chave) memoria = { chave, blocos: 1, topo: 0 }
+    const lidas = memoria.blocos
     setACarregar(true)
-    fetch(`/api/crm/enquiries?${filtros}&ordem=${ordem}&pagina=${pagina}`)
-      .then(r => (r.ok ? r.json() : null))
-      .catch(() => null)
-      .then(d => { if (atual) { setDados(d); setACarregar(false) } })
+    setFalhou(false)
+    ler(1, lidas * POR_BLOCO).then(d => { if (atual) { setDados(d && { ...d, lidas }); setACarregar(false) } })
     return () => { atual = false }
-  }, [filtros, ordem, pagina, versao])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [chave, versao])
+  useLayoutEffect(() => { if (!aCarregar && caixa.current) caixa.current.scrollTop = memoria.topo }, [aCarregar])
+
+  // Ao chegar perto do fundo, lê o bloco seguinte e junta-o à lista
+  const temMais = !aCarregar && !!dados && dados.lidas * POR_BLOCO < dados.total
+  const mostrarMais = async () => {
+    const bloco = dados!.lidas + 1
+    setFalhou(false)
+    setALerMais(true)
+    const d = await ler(bloco, POR_BLOCO)
+    setALerMais(false)
+    if (memoria.chave !== chave) return // entretanto mudou os filtros
+    if (!d) return setFalhou(true)
+    memoria.blocos = bloco
+    setDados(a => a && { total: d.total, lidas: bloco, enquiries: [...a.enquiries, ...d.enquiries.filter(n => !a.enquiries.some(v => v._id === n._id))] })
+  }
+  useEffect(() => {
+    if (!temMais || aLerMais || falhou) return
+    const o = new IntersectionObserver(([e]) => { if (e.isIntersecting) mostrarMais() })
+    o.observe(fundo.current!)
+    return () => o.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [temMais, aLerMais, falhou, dados])
 
   const nomeVista = { abertas: t.vista_abertas, minhas: t.vista_minhas, paradas: t.vista_paradas, atrasadas: t.vista_atrasadas, todas: t.vista_todas, apagadas: t.vista_apagadas }
   const vistas = gestor ? [...VISTAS, 'apagadas' as const] : VISTAS
@@ -121,8 +157,8 @@ function ListaEnquiries() {
       return {
         nome, escolhidas: [], datas: { de, ate },
         valor: [de && `${t.f_de.toLowerCase()} ${dataPT(de)}`, ate && `${t.f_ate.toLowerCase()} ${dataPT(ate)}`].filter(Boolean).join(' '),
-        escolher: (v, qual) => irPara({ [`${datas}${qual}`]: v, pagina: '' }),
-        limpar: () => irPara({ [`${datas}De`]: '', [`${datas}Ate`]: '', pagina: '' }),
+        escolher: (v, qual) => irPara({ [`${datas}${qual}`]: v }),
+        limpar: () => irPara({ [`${datas}De`]: '', [`${datas}Ate`]: '' }),
       }
     }
     if (!opcoes) return undefined
@@ -131,13 +167,13 @@ function ListaEnquiries() {
     return {
       nome, opcoes, soUma, escolhidas,
       valor: escolhidas.map(v => opcoes.find(o => o[0] === v)?.[1] ?? v).join(', '),
-      escolher: v => irPara({ [chave]: soUma ? v : (escolhidas.includes(v) ? escolhidas.filter(x => x !== v) : [...escolhidas, v]).join(','), pagina: '' }),
-      limpar: () => irPara({ [chave]: '', pagina: '' }),
+      escolher: v => irPara({ [chave]: soUma ? v : (escolhidas.includes(v) ? escolhidas.filter(x => x !== v) : [...escolhidas, v]).join(',') }),
+      limpar: () => irPara({ [chave]: '' }),
     }
   }
   const filtrosColunas = colunas.map(filtroDe)
   const ativos = filtrosColunas.filter((x): x is Filtro => !!x?.valor)
-  const limparFiltros = () => irPara({ ...Object.fromEntries(FILTROS.map(k => [k, ''])), pagina: '' })
+  const limparFiltros = () => irPara({ ...Object.fromEntries(FILTROS.map(k => [k, ''])) })
   // Sem escolher nada, a lista já vem ordenada: as mais novas primeiro ou, nas Paradas, as que estão há mais tempo sem mexer
   const ordemAtual = ordem || (vista === 'paradas' ? '-parada' : vista === 'apagadas' ? '' : '-createdAt')
   const nColunas = colunas.length + (podeMarcar ? 2 : 1)
@@ -152,7 +188,7 @@ function ListaEnquiries() {
       <div className="p-4 bg-gray-50 border-b border-gray-200 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-sm text-gray-600">{t.titulo}</h1>
-          <select value={vista} onChange={e => irPara({ vista: e.target.value === 'abertas' ? '' : e.target.value, ordem: '', pagina: '' })} aria-label={t.vista} className="-ml-1 pr-1 text-xl font-bold text-gray-900 bg-transparent cursor-pointer rounded-md focus:outline-none focus:ring-2 focus:ring-park-500">
+          <select value={vista} onChange={e => irPara({ vista: e.target.value === 'abertas' ? '' : e.target.value, ordem: '' })} aria-label={t.vista} className="-ml-1 pr-1 text-xl font-bold text-gray-900 bg-transparent cursor-pointer rounded-md focus:outline-none focus:ring-2 focus:ring-park-500">
             {vistas.map(v => <option key={v} value={v} className="text-base font-normal">{nomeVista[v]}</option>)}
           </select>
           <p role="status" className="mt-1 text-xs text-gray-600">
@@ -168,7 +204,7 @@ function ListaEnquiries() {
             {podeMarcar && <button type="button" disabled={aMarcar} onClick={() => { setMensagem(''); setAMudar(true) }} className={`px-4 py-2 disabled:opacity-50 ${marcadas.size ? 'bg-park-600 text-white hover:bg-park-700' : 'hover:bg-park-50'}`}>{t.ev_botao}{marcadas.size > 0 && ` (${marcadas.size})`}</button>}
           </div>
           <div className="flex gap-2">
-          <form onSubmit={e => { e.preventDefault(); irPara({ q: pesquisa.trim(), pagina: '' }) }} className="relative flex-1 sm:w-80">
+          <form onSubmit={e => { e.preventDefault(); irPara({ q: pesquisa.trim() }) }} className="relative flex-1 sm:w-80">
             <MagnifyingGlassIcon className="absolute left-2.5 top-2 h-4 w-4 text-gray-400" />
             <input
               value={pesquisa}
@@ -195,14 +231,14 @@ function ListaEnquiries() {
       )}
 
       {/* A tabela tem o seu próprio scroll, para os cabeçalhos com os filtros ficarem sempre à vista */}
-      <div className="flex flex-col-reverse lg:flex-row lg:max-h-[max(24rem,calc(100vh-20.5rem))]">
-      <div className="overflow-auto flex-1 min-w-0">
-        <table className="w-full text-sm">
-          <thead className="sticky top-0 z-10 bg-gray-100 text-left text-gray-700 whitespace-nowrap shadow-[inset_0_-1px_0_#d1d5db]">
+      <div className="flex flex-col-reverse lg:flex-row lg:max-h-[max(19rem,calc(100vh-19.5rem))]">
+      <div ref={caixa} tabIndex={0} role="region" aria-label={t.titulo} onScroll={e => { if (!aCarregar) memoria.topo = e.currentTarget.scrollTop }} className="overflow-auto overscroll-x-contain flex-1 min-w-0 focus:outline-none [&::-webkit-scrollbar]:h-4 [&::-webkit-scrollbar]:w-3.5 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-400 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb:hover]:bg-park-600">
+        <table className="w-full text-[13px] leading-tight">
+          <thead className="sticky top-0 z-10 bg-gray-100 text-left text-gray-700 shadow-[inset_0_-1px_0_#d1d5db]">
             <tr className="divide-x divide-gray-200">
-              <th className="px-3 py-2"><span className="sr-only">{t.linha}</span></th>
+              <th className="pl-2 pr-1 py-2"><span className="sr-only">{t.linha}</span></th>
               {podeMarcar && (
-                <th className="px-3 py-2">
+                <th className="px-2 py-2">
                   <input
                     type="checkbox"
                     aria-label={t.ev_todas}
@@ -218,8 +254,8 @@ function ListaEnquiries() {
               {colunas.map((c, i) => {
                 const sentido = ordemAtual === c.chave ? 'asc' : ordemAtual === `-${c.chave}` ? 'desc' : ''
                 return (
-                  <th key={c.chave} aria-sort={sentido ? (sentido === 'asc' ? 'ascending' : 'descending') : undefined} className="p-0">
-                    <Cabecalho nome={c.nome} ordem={sentido} aoOrdenar={() => irPara({ ordem: sentido === 'asc' ? `-${c.chave}` : c.chave, pagina: '' })} filtro={filtrosColunas[i]} />
+                  <th key={c.chave} aria-sort={sentido ? (sentido === 'asc' ? 'ascending' : 'descending') : undefined} className={`p-0 ${FIXAS[c.chave] ?? ''} ${FIXAS[c.chave] ? 'bg-gray-100' : ''}`}>
+                    <Cabecalho nome={c.nome} ordem={sentido} aoOrdenar={() => irPara({ ordem: sentido === 'asc' ? `-${c.chave}` : c.chave })} filtro={filtrosColunas[i]} />
                   </th>
                 )
               })}
@@ -232,49 +268,57 @@ function ListaEnquiries() {
               <tr><td colSpan={nColunas} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               dados.enquiries.map((e, i) => (
-                <tr key={e._id} className={marcadas.has(e._id) ? 'bg-park-50' : 'hover:bg-gray-50'}>
-                  <td className="px-3 py-2 text-right text-xs text-gray-500">{(pagina - 1) * POR_PAGINA + i + 1}</td>
-                  {podeMarcar && <td className="px-3 py-2"><input type="checkbox" disabled={aMarcar} aria-label={t.ev_escolher.replace('{n}', e.numero)} checked={marcadas.has(e._id)} onChange={ev => marcar(e._id, ev.target.checked)} className="block h-4 w-4 accent-park-600 cursor-pointer" /></td>}
-                  <td className="px-3 py-2 font-medium text-gray-900"><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
-                  <td className="px-3 py-2 font-medium text-gray-900">{e.apelido}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
+                <tr key={e._id} className={marcadas.has(e._id) ? 'bg-park-50' : 'bg-white hover:bg-gray-50'}>
+                  <td className="pl-2 pr-1 py-2 text-right text-xs text-gray-500">{i + 1}</td>
+                  {podeMarcar && <td className="px-2 py-2"><input type="checkbox" disabled={aMarcar} aria-label={t.ev_escolher.replace('{n}', e.numero)} checked={marcadas.has(e._id)} onChange={ev => marcar(e._id, ev.target.checked)} className="block h-4 w-4 accent-park-600 cursor-pointer" /></td>}
+                  <td title={e.nome} className={`px-2 py-2 font-medium text-gray-900 truncate bg-inherit ${FIXAS.nome}`}><Link href={`/crm/leads/${e._id}`} className="hover:underline">{e.nome}</Link></td>
+                  <td title={e.apelido} className={`px-2 py-2 font-medium text-gray-900 truncate bg-inherit ${FIXAS.apelido}`}>{e.apelido}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">
                     <Link href={`/crm/leads/${e._id}`} className="text-park-700 hover:underline font-medium">{e.numero}</Link>
                   </td>
-                  <td title={e.empresa} className="px-3 py-2 text-gray-700 max-w-[13rem] truncate">{gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
-                  <td className="px-3 py-2"><EtiquetaTipo lead={e} /></td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
-                  <td className="px-3 py-2 whitespace-nowrap">
-                    {e.faseAnterior && <span className="text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /> </span>}
+                  <td title={e.empresa} className="px-2 py-2 text-gray-700 max-w-[9rem] truncate">{gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa || '—'}</td>
+                  <td className="px-2 py-2"><EtiquetaTipo lead={e} /></td>
+                  <td className="px-2 py-2 text-gray-700">{t.tiposEvento[e.tipoEvento ?? ''] ?? ''}</td>
+                  <td className="px-2 py-2 whitespace-nowrap">
+                    {e.faseAnterior && <span className="block mb-0.5 text-xs text-gray-500">{t.fases[e.faseAnterior]} <ArrowRightIcon className="inline h-3 w-3" /></span>}
                     <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corFase(e.fase)}`}>{t.fases[e.fase]}</span>
                     {e.bloqueio?.aceiteEm ? <CheckCircleIcon className="inline h-4 w-4 ml-1 text-green-600" title={t.pre_aceite.replace('{d}', new Date(e.bloqueio.aceiteEm).toLocaleString('pt-PT'))} /> : e.bloqueio && new Date(e.bloqueio.ate) > new Date() && <LockClosedIcon className="inline h-4 w-4 ml-1 text-amber-600" title={t.pre_ativa.replace('{d}', new Date(e.bloqueio.ate).toLocaleString('pt-PT'))} />}
                     {estaAtrasada(e) && <span className="ml-1 text-xs font-semibold px-2 py-0.5 rounded-full bg-red-600 text-white">{t.overdue}</span>}
                   </td>
-                  <td className="px-3 py-2 whitespace-nowrap">
+                  <td className="px-2 py-2 whitespace-nowrap">
                     {!FASES_FECHADAS.includes(e.fase) && <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corParada(e.ultimoMovimento ?? e.createdAt)}`}>{haQuanto(t, e.ultimoMovimento ?? e.createdAt)}</span>}
                   </td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{e.enviada?.todos ? t.todos_func : e.responsavel?.nome}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
-                  <td className="px-3 py-2 text-gray-700">{e.pessoas || ''}</td>
-                  <td className="px-3 py-2 text-gray-700 whitespace-nowrap">{t.origens[e.origem] ?? e.origem}</td>
-                  <td className="px-3 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} className="block">{x}</span>)}</td>
-                  <td className="px-3 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
-                  <td className="px-3 py-2 text-gray-700">{e.criadoPor?.nome}</td>
+                  <td className="px-2 py-2 text-gray-700">{e.enviada?.todos ? t.todos_func : e.responsavel?.nome}</td>
+                  <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
+                  <td className="px-2 py-2 text-gray-700">{e.pessoas || ''}</td>
+                  <td className="px-2 py-2 text-gray-700">{(t.origens[e.origem] ?? e.origem).split(' (')[0]}</td>
+                  <td className="px-2 py-2 text-xs text-gray-500">{[e.telefone, e.email].filter(Boolean).map(x => <span key={x} title={x} className="block max-w-[9rem] truncate">{x}</span>)}</td>
+                  <td className="px-2 py-2 text-gray-500 whitespace-nowrap">{new Date(e.createdAt).toLocaleDateString('pt-PT')}</td>
+                  <td className="px-2 py-2 text-gray-700">{e.criadoPor?.nome}</td>
                 </tr>
               ))
             )}
           </tbody>
+          {/* Da largura da tabela, para se ver o fundo mesmo depois de andar para o lado; sobe 40rem para ler as seguintes antes de lá chegar */}
+          {temMais && <tfoot aria-hidden><tr><td colSpan={nColunas} className="relative p-0"><div ref={fundo} className="absolute bottom-0 inset-x-0 h-[40rem] pointer-events-none" /></td></tr></tfoot>}
         </table>
       </div>
       {verFiltros && <PainelFiltros filtros={filtrosColunas.filter((x): x is Filtro => !!x)} aoLimpar={limparFiltros} aoFechar={() => setVerFiltros(false)} />}
       </div>
 
-      {dados && dados.paginas > 1 && (
-        <div className="p-4 flex items-center justify-between text-sm border-t border-gray-200">
-          <button disabled={pagina <= 1} onClick={() => irPara({ pagina: String(pagina - 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.anterior}</button>
-          <span className="text-gray-500">{t.pagina_n.replace('{p}', String(pagina)).replace('{n}', String(dados.paginas))}</span>
-          <button disabled={pagina >= dados.paginas} onClick={() => irPara({ pagina: String(pagina + 1) })} className="px-3 py-1.5 border border-gray-300 rounded-md disabled:opacity-40">{t.seguinte}</button>
-        </div>
-      )}
+      <div className="px-4 py-2 min-h-[3.25rem] flex items-center justify-between gap-3 text-sm text-gray-600 border-t border-gray-200">
+        <span role="status">
+          {aLerMais ? t.a_mostrar_mais : dados && total > 0 && t.mostradas.replace('{a}', String(dados.enquiries.length)).replace('{n}', String(total))}
+          {falhou && <button type="button" onClick={mostrarMais} className="ml-2 text-park-700 font-semibold hover:underline">{t.mostrar_mais}</button>}
+        </span>
+        {(esquerda || direita) && (
+          <span className="flex items-center gap-2">
+            {t.colunas}
+            <button type="button" disabled={!esquerda} onClick={() => andar(-1)} aria-label={t.col_esquerda} title={t.col_esquerda} className={SETA}><ChevronLeftIcon className="h-5 w-5" strokeWidth={2.5} /></button>
+            <button type="button" disabled={!direita} onClick={() => andar(1)} aria-label={t.col_direita} title={t.col_direita} className={SETA}><ChevronRightIcon className="h-5 w-5" strokeWidth={2.5} /></button>
+          </span>
+        )}
+      </div>
     </div>
     </>
   )
