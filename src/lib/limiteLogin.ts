@@ -10,10 +10,11 @@ export const ERRO_BLOQUEADO = 'DemasiadasTentativas'
 export const ERRO_PIN_FRACO = 'PinFraco'
 
 /**
- * password = primeira vez, ainda sem PIN; conhecido = PIN num aparelho onde a pessoa já entrou; novo = PIN noutro aparelho.
+ * password = primeira vez, ainda sem PIN; conhecido = PIN num aparelho onde a pessoa já entrou; novo = PIN noutro aparelho;
+ * codigo = PIN de um gestor para deixar usar um código de desconto no balcão.
  * Contam em separado: um estranho a adivinhar de longe não deixa a loja sem conseguir entrar.
  */
-export type ModoLogin = 'password' | 'conhecido' | 'novo'
+export type ModoLogin = 'password' | 'conhecido' | 'novo' | 'codigo'
 
 function limites(id: string, ip: string, modo: ModoLogin) {
   const pessoa = `${modo}:${id}`

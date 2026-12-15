@@ -394,7 +394,7 @@ function NovaReserva() {
             <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}{marcada && `–${hhmm(minutos(hora) + duracao)}`}</b>{!soSala && camposDela.length > 0 && ` · ${t.camposJogo} ${camposDela.join(', ')}`}</li>
             {nome.trim() && <li className="font-medium">{nome}</li>}
           </ul>
-          <ResumoCarrinho carrinho={carrinho} />
+          <ResumoCarrinho carrinho={carrinho} quando={{ data, hora }} />
           {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
           <div className="flex gap-2">
             {passo > 0 && (
