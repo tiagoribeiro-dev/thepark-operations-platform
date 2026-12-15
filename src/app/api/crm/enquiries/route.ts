@@ -11,6 +11,7 @@ import { equipaCrm, leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 import { eAdmin } from '@/lib/permissoesServidor'
 import { inicio } from '@/lib/crm/alterarReserva'
+import { CAMPOS_ORDEM, ordenarLeads } from '@/lib/crm/ordenarLeads'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,6 +22,8 @@ const DIAS_PARADA = 3
 // GET /api/crm/enquiries?q=&fase=&origem=&vista=abertas|todas|minhas|atrasadas|paradas&pagina=1
 //   &criadaDe=&criadaAte=&experienciaDe=&experienciaAte= (AAAA-MM-DD) &responsavel=<id>|nenhum (só admin)
 //   &tipoCliente=B2B|B2C &tipoEvento= &parada=<dias sem ninguém mexer>
+//   fase, origem, tipoCliente, tipoEvento e responsavel aceitam vários, separados por vírgulas
+//   &ordem=nome | -nome (ao contrário), e o mesmo para as outras colunas da lista
 //   &so=ids -> só os ids de todas as que passam nos filtros (para as escolher de uma vez)
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
@@ -28,25 +31,26 @@ export async function GET(req: Request) {
 
   const p = new URL(req.url).searchParams
   const q = (p.get('q') ?? '').trim().slice(0, 100)
-  const fase = p.get('fase') ?? ''
+  // Os valores escolhidos num filtro, só os que existem
+  const varios = (k: string, permitidos: readonly string[]) => (p.get(k) ?? '').split(',').filter(v => permitidos.includes(v))
+  const fases = varios('fase', FASES)
   const vista = p.get('vista') ?? 'abertas'
   const pagina = Math.max(1, Math.min(10000, parseInt(p.get('pagina') ?? '1') || 1))
 
   const filtro: Record<string, any> = {}
-  if ((FASES as readonly string[]).includes(fase)) filtro.fase = fase
+  if (fases.length) filtro.fase = { $in: fases }
   else if (vista !== 'todas' && vista !== 'apagadas') filtro.fase = { $nin: FASES_FECHADAS }
   if (vista === 'apagadas') {
     if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'Sem acesso' }, { status: 403 })
   }
   if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
-  const origem = p.get('origem') ?? ''
-  if ((ORIGENS_ENQUIRY as readonly string[]).includes(origem)) filtro.origem = origem
-  const tipoCliente = p.get('tipoCliente')
-  if (tipoCliente === 'B2B') filtro.tipoCliente = 'B2B'
-  else if (tipoCliente === 'B2C') filtro.tipoCliente = { $ne: 'B2B' }
-  const tipoEvento = p.get('tipoEvento') ?? ''
-  if ((TIPOS_EVENTO as readonly string[]).includes(tipoEvento)) filtro.tipoEvento = tipoEvento
+  const origens = varios('origem', ORIGENS_ENQUIRY)
+  if (origens.length) filtro.origem = { $in: origens }
+  const tipos = varios('tipoCliente', ['B2B', 'B2C'])
+  if (tipos.length === 1) filtro.tipoCliente = tipos[0] === 'B2B' ? 'B2B' : { $ne: 'B2B' } // as duas = todas
+  const eventos = varios('tipoEvento', TIPOS_EVENTO)
+  if (eventos.length) filtro.tipoEvento = { $in: eventos }
   const parada = Math.min(3650, parseInt(p.get('parada') ?? '') || 0)
   if (parada > 0) filtro.ultimoMovimento = { $lt: new Date(Date.now() - parada * 86_400_000) }
   if (vista === 'atrasadas') filtro.dataLimite = { $gt: '', $lt: new Date().toISOString().slice(0, 10) }
@@ -56,8 +60,8 @@ export async function GET(req: Request) {
   const diaSeguinte = (d: string) => new Date(Date.parse(`${d}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
   if (criadaDe || criadaAte) filtro.createdAt = { ...(criadaDe ? { $gte: inicio(criadaDe, '00:00') } : {}), ...(criadaAte ? { $lt: inicio(diaSeguinte(criadaAte), '00:00') } : {}) }
   if (expDe || expAte) filtro.dataPretendida = { $gt: '', ...(expDe ? { $gte: expDe } : {}), ...(expAte ? { $lte: expAte } : {}) }
-  const responsavel = (p.get('responsavel') ?? '').slice(0, 50)
-  if (responsavel && eAdmin(sessao)) filtro['responsavel.id'] = responsavel === 'nenhum' ? { $in: [null, ''] } : responsavel
+  const responsaveis = (p.get('responsavel') ?? '').slice(0, 2000).split(',').filter(Boolean)
+  if (responsaveis.length && eAdmin(sessao)) filtro['responsavel.id'] = { $in: responsaveis.flatMap(r => (r === 'nenhum' ? [null, ''] : [r])) }
   if (q) {
     filtro.$and = q.split(/\s+/).map(s => {
       const r = new RegExp(escaparRegex(s), 'i')
@@ -70,16 +74,21 @@ export async function GET(req: Request) {
     // "apagada" tem de ficar cá em cima: é aí que o modelo vê se a pesquisa pede as leads apagadas
     const visiveis = { $and: [await leadsVisiveis(sessao), filtro], ...(vista === 'apagadas' ? { apagada: { $exists: true } } : {}) }
     if (p.get('so') === 'ids') return NextResponse.json({ ids: (await Enquiry.find(visiveis).select('_id').lean<any[]>()).map(e => String(e._id)) })
+    const porDefeito: Record<string, 1 | -1> = vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 }
+    const salto = (pagina - 1) * POR_PAGINA
+    // shortcut: ordenar por uma coluna lê todas as leads que passam nos filtros; passar para a base de dados se chegarem às 20 mil
+    const ordem = p.get('ordem') ?? ''
+    const ordenadas = ordem ? ordenarLeads(await Enquiry.find(visiveis).sort(porDefeito).select(CAMPOS_ORDEM).lean<any[]>(), ordem) : null
+    const ids = ordenadas?.slice(salto, salto + POR_PAGINA).map(l => String(l._id))
+    const pesquisa = ids ? Enquiry.find({ ...visiveis, _id: { $in: ids } }) : Enquiry.find(visiveis).sort(porDefeito).skip(salto).limit(POR_PAGINA)
     const [enquiries, total] = await Promise.all([
-      Enquiry.find(visiveis)
-        .sort(vista === 'paradas' ? { ultimoMovimento: 1 } : vista === 'apagadas' ? { 'apagada.em': -1 } : { createdAt: -1 })
-        .skip((pagina - 1) * POR_PAGINA)
-        .limit(POR_PAGINA)
+      pesquisa
         .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos apagada')
         .populate('cliente', 'empresaId')
-        .lean(),
-      Enquiry.countDocuments(visiveis),
+        .lean<any[]>(),
+      ordenadas ? ordenadas.length : Enquiry.countDocuments(visiveis),
     ])
+    if (ids) enquiries.sort((a, b) => ids.indexOf(String(a._id)) - ids.indexOf(String(b._id)))
     return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / POR_PAGINA)) })
   } catch (e) {
     console.error('Erro ao listar enquiries:', e)

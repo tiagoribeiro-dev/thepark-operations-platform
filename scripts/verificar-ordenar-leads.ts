@@ -1,0 +1,20 @@
+// Verificação da ordem da lista das leads: npx tsx scripts/verificar-ordenar-leads.ts (não usa a base de dados)
+import assert from 'node:assert'
+import { ordenarLeads } from '../src/lib/crm/ordenarLeads'
+const leads = [
+  { n: 1, nome: 'Zé', empresa: '', fase: 'offer_sent', pessoas: 10, ultimoMovimento: '2026-12-10', dataPretendida: '2026-12-20' },
+  { n: 2, nome: 'ália', empresa: 'Beta', fase: 'new', pessoas: 9, ultimoMovimento: '2026-12-01', dataPretendida: '' },
+  { n: 3, nome: 'Bruno', empresa: 'alfa', fase: 'lost', pessoas: 0, ultimoMovimento: '2026-11-01', dataPretendida: '2026-12-05' },
+]
+const ordem = (o: string) => ordenarLeads(leads, o)?.map(l => l.n)
+assert.deepStrictEqual(ordem('nome'), [2, 3, 1]) // acentos e maiúsculas não contam
+assert.deepStrictEqual(ordem('-nome'), [1, 3, 2])
+assert.deepStrictEqual(ordem('empresa'), [3, 2, 1]) // sem empresa fica no fim...
+assert.deepStrictEqual(ordem('-empresa'), [2, 3, 1]) // ...nos dois sentidos
+assert.deepStrictEqual(ordem('pessoas'), [2, 1, 3])
+assert.deepStrictEqual(ordem('fase'), [2, 1, 3]) // pela ordem do percurso
+assert.deepStrictEqual(ordem('-parada'), [2, 1, 3]) // há mais tempo sem mexer primeiro; a perdida não conta
+assert.deepStrictEqual(ordem('dataPretendida'), [3, 1, 2])
+assert.strictEqual(ordem('constructor'), undefined)
+assert.deepStrictEqual(leads.map(l => l.n), [1, 2, 3]) // não mexe na lista original
+console.log('ok')
