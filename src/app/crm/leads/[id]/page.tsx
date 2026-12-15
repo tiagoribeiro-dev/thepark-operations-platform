@@ -124,7 +124,7 @@ export default function DetalheLead() {
     setAviso('')
     setAApagar(true)
     const r = await fetch(`/api/crm/enquiries/${id}`, { method: recuperar ? 'POST' : 'DELETE' }).catch(() => null)
-    if (r?.ok && !recuperar) return router.push('/crm/leads?vista=apagadas&eliminada=1')
+    if (r?.ok && !recuperar) return router.push('/crm/leads?vista=apagadas&eliminada=1&atalho=1')
     setAApagar(false)
     if (r?.ok) await carregar()
     else setAviso(t.erro)

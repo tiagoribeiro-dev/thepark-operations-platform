@@ -8,6 +8,7 @@ import { useTextosDados } from '../textosDados'
 import { dataPT } from '../leads/textos'
 import { nomeMes } from '../dashboards/PainelLeads'
 import { lerTudo } from '@/lib/excel'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoExcel from '@/app/components/BotaoExcel'
 import { translations } from '@/lib/translations'
 
@@ -26,11 +27,9 @@ const Nome = ({ p }: { p: { nome: string; conta: string } }) => (p.conta ? <Link
 export default function CheckIn() {
   const t = useTextosDados()
   const { language } = useLanguage()
-  const [dias, setDias] = useState('0')
+  const [{ dias, ordem, vista }, mudar, pronto] = useFiltroGuardado('checkin', { dias: '0', ordem: '', vista: 'grupos' as 'grupos' | 'pessoas' })
   const [texto, setTexto] = useState('')
   const [q, setQ] = useState('')
-  const [ordem, setOrdem] = useState('')
-  const [vista, setVista] = useState<'grupos' | 'pessoas'>('grupos')
   const [aberto, setAberto] = useState('') // o grupo que se abriu para ver as pessoas
   const [pagina, setPagina] = useState(1)
   const [d, setD] = useState<Dados | null>(null)
@@ -43,13 +42,14 @@ export default function CheckIn() {
   }, [texto])
 
   useEffect(() => {
+    if (!pronto) return
     let atual = true
     fetch(`/api/crm/checkin?${new URLSearchParams({ dias, q, ordem, vista, pagina: String(pagina) })}`)
       .then(r => (r.ok ? r.json() : Promise.reject()))
       .then(j => { if (atual) { setD(j); setErro(false) } })
       .catch(() => atual && setErro(true))
     return () => { atual = false }
-  }, [dias, q, ordem, vista, pagina])
+  }, [dias, q, ordem, vista, pagina, pronto])
 
   // Nos grupos vai uma linha por pessoa, com quem marcou e o dia
   const paraExcel = async () => {
@@ -70,7 +70,7 @@ export default function CheckIn() {
           <h1 className="text-xl font-bold text-gray-900">{t.ci_titulo}</h1>
           <p className="text-sm text-gray-500">{t.ci_desc}</p>
         </div>
-        <select value={dias} onChange={e => { setDias(e.target.value); setPagina(1) }} aria-label={t.periodo} className={campo}>
+        <select value={dias} onChange={e => { mudar({ dias: e.target.value }); setPagina(1) }} aria-label={t.periodo} className={campo}>
           {['0', '7', '30', '90', '365'].map(k => <option key={k} value={k}>{t.ci_periodos[k]}</option>)}
         </select>
       </div>
@@ -89,11 +89,11 @@ export default function CheckIn() {
               <div className="p-3 flex flex-wrap gap-3 border-b border-gray-200">
                 <div className="flex rounded-md border border-gray-300 overflow-hidden text-sm">
                   {(['grupos', 'pessoas'] as const).map(v => (
-                    <button key={v} type="button" aria-pressed={vista === v} onClick={() => { setVista(v); setPagina(1) }} className={`px-3 py-1.5 font-medium ${vista === v ? 'bg-park-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{t.ci_vistas[v]}</button>
+                    <button key={v} type="button" aria-pressed={vista === v} onClick={() => { mudar({ vista: v }); setPagina(1) }} className={`px-3 py-1.5 font-medium ${vista === v ? 'bg-park-600 text-white' : 'text-gray-700 hover:bg-gray-50'}`}>{t.ci_vistas[v]}</button>
                   ))}
                 </div>
                 <input type="search" value={texto} onChange={e => setTexto(e.target.value)} placeholder={t.ci_procurar} aria-label={t.ci_procurar} className={`${campo} flex-1 min-w-[14rem]`} />
-                {vista === 'pessoas' && <select value={ordem} onChange={e => { setOrdem(e.target.value); setPagina(1) }} aria-label={t.ci_visitas} className={campo}>
+                {vista === 'pessoas' && <select value={ordem} onChange={e => { mudar({ ordem: e.target.value }); setPagina(1) }} aria-label={t.ci_visitas} className={campo}>
                   <option value="">{t.ci_recentes}</option>
                   <option value="visitas">{t.ci_mais_visitas}</option>
                 </select>}

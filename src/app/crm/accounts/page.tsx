@@ -8,6 +8,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import { normalizarRole } from '@/lib/permissoes'
 import { nomeOrigem } from '@/app/crm/textos'
+import { A_LER_FILTROS, useFiltrosNoEndereco } from '@/lib/crm/filtrosGuardados'
 import { dia, lerTudo } from '@/lib/excel'
 import BotaoExcel from '@/app/components/BotaoExcel'
 
@@ -40,6 +41,7 @@ function ListaClientes() {
   const t = translations[language]
   const router = useRouter()
   const params = useSearchParams()
+  const { pronto, guardar } = useFiltrosNoEndereco('contas', ['tipo'])
   const { data: session } = useSession()
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
 
@@ -58,11 +60,13 @@ function ListaClientes() {
   // Muda os filtros no endereço (assim o "voltar" do browser funciona e dá para partilhar o link)
   const irPara = useCallback(
     (mudar: Record<string, string>) => {
+      if (!pronto) return
       const p = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
+      guardar(p)
       router.push(`/crm/accounts${p.toString() ? `?${p}` : ''}`)
     },
-    [params, router],
+    [params, router, pronto], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const carregar = useCallback(async () => {
@@ -76,7 +80,7 @@ function ListaClientes() {
     }
   }, [q, tipo, pagina])
 
-  useEffect(() => { carregar() }, [carregar])
+  useEffect(() => { if (pronto) carregar() }, [carregar, pronto])
 
   const importar = async () => {
     setAImportar(true)
@@ -99,7 +103,7 @@ function ListaClientes() {
   ]
 
   return (
-    <div className="bg-white rounded-lg border border-gray-200">
+    <div className={`bg-white rounded-lg border border-gray-200 ${pronto ? '' : A_LER_FILTROS}`}>
       {/* Cabeçalho da lista */}
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="mr-auto">

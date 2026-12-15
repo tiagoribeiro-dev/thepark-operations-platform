@@ -51,8 +51,8 @@ export default function CrmInicio() {
 
   const cartoes: { titulo: string; valor?: number; href: string; nota?: string; alerta?: boolean }[] = [
     { titulo: tt.abertas, valor: r?.abertas, href: '/crm/leads' },
-    { titulo: tt.novas, valor: r?.novas, href: '/crm/leads?fase=new', alerta: !!r?.novas },
-    { titulo: tt.paradas, valor: r?.paradas, href: '/crm/leads?vista=paradas', alerta: !!r?.paradas },
+    { titulo: tt.novas, valor: r?.novas, href: '/crm/leads?fase=new&atalho=1', alerta: !!r?.novas },
+    { titulo: tt.paradas, valor: r?.paradas, href: '/crm/leads?vista=paradas&atalho=1', alerta: !!r?.paradas },
     ...(gestor ? [{ titulo: tt.contas, valor: r?.clientes, href: '/crm/accounts', nota: r ? tt.contas30.replace('{n}', String(r.novos30)) : '' }] : []),
   ]
   const tarefas = (r?.tarefas ?? []).filter(x => !soMinhas || x.quemId === r?.eu)
@@ -102,7 +102,7 @@ export default function CrmInicio() {
             </Painel>
           )}
 
-          <Painel icone={ClockIcon} titulo={tt.p_paradas} n={r.paradas} vazio={tt.nada} ver={['/crm/leads?vista=paradas', tt.ver]}>
+          <Painel icone={ClockIcon} titulo={tt.p_paradas} n={r.paradas} vazio={tt.nada} ver={['/crm/leads?vista=paradas&atalho=1', tt.ver]}>
             {r.listaParadas.map(l => (
               <Link key={l._id} href={`/crm/leads/${l._id}`} className={linha}>
                 {quem(l)}

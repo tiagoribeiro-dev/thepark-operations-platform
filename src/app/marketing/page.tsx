@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react'
 import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { CANAIS, dadosMarketing, exemplo, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoSair from '@/app/components/BotaoSair'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
@@ -22,8 +23,8 @@ const redondo = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'curre
 export default function MarketingPage() {
   const t = useTextosMarketing()
   const td = useTextosDados()
-  const { de, ate, camposPeriodo } = usePeriodo('d30')
-  const [canal, setCanal] = useState('')
+  const { de, ate, camposPeriodo } = usePeriodo('marketing_periodo', 'd30')
+  const [{ canal }, mudar] = useFiltroGuardado('marketing', { canal: '' })
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
   // Quando houver contas ligadas, é aqui que se vai buscar os números verdadeiros
   useEffect(() => setLinhas(exemplo(hojeISO())), [])
@@ -66,7 +67,7 @@ export default function MarketingPage() {
           <h1 className="mr-auto text-xl font-bold text-gray-900">{t.resumo}</h1>
           {camposPeriodo}
           <label className="text-xs text-gray-500">{t.onde}
-            <select value={canal} onChange={e => setCanal(e.target.value)} className={`${campo} block text-gray-900`}>
+            <select value={canal} onChange={e => mudar({ canal: e.target.value })} className={`${campo} block text-gray-900`}>
               <option value="">{td.todos}</option>
               {CANAIS.map(c => <option key={c} value={c}>{t.canais[c]}</option>)}
             </select>

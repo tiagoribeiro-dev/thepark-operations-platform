@@ -6,6 +6,7 @@ import { descontoValido, precoUnitario, type Escalao } from '@/lib/crm/precos'
 import { useTextosBooking, euros, paraCentimos } from '../textos'
 import Categorias, { NomeCategoria } from './Categorias'
 import { dinheiro, percentagem, type Tabela } from '@/lib/excel'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoExcel from '@/app/components/BotaoExcel'
 import Descontos, { CamposDesconto, comDesconto, paraCampos, paraDesconto, type Produto } from './Descontos'
 
@@ -26,7 +27,7 @@ export default function Products() {
   const [erro, setErro] = useState('')
   const [aviso, setAviso] = useState('')
   const [busca, setBusca] = useState('')
-  const [categoria, setCategoria] = useState('')
+  const [{ categoria: gravada }, mudarFiltro] = useFiltroGuardado('produtos', { categoria: '' })
   const [nossas, setNossas] = useState<string[]>([]) // categorias criadas pela equipa
   const [novaCategoria, setNovaCategoria] = useState(false)
   const [soPouco, setSoPouco] = useState(false)
@@ -51,6 +52,8 @@ export default function Products() {
 
   const simples = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const pouco = (p: Produto) => p.ativo && p.posId !== undefined && stock[p.posId] < (p.stockMinimo || -Infinity)
+  // O stock baixo mostra os de todas as categorias; uma categoria gravada que já não tem produtos não esconde os outros
+  const categoria = !soPouco && lista.some(p => p.categoria === gravada) ? gravada : ''
   const aMostrar = lista.filter(p => (!soPouco || pouco(p)) && (!categoria || p.categoria === categoria) && simples(p.nome).includes(simples(busca.trim())))
   const criarNoPos = !!atual && !atual._id && noPos && categoriasPos.length > 0
 
@@ -301,7 +304,7 @@ export default function Products() {
       )}
 
       {aba === 'descontos' ? <Descontos lista={lista} aoGuardar={carregar} /> : aba === 'categorias' ? (
-        <Categorias lista={lista} nossas={nossas} aoMudar={carregar} aoAbrir={c => { setCategoria(c); setSoPouco(false); setBusca(''); setAba('produtos') }} />
+        <Categorias lista={lista} nossas={nossas} aoMudar={carregar} aoAbrir={c => { mudarFiltro({ categoria: c }); setSoPouco(false); setBusca(''); setAba('produtos') }} />
       ) : lista.length === 0 ? (
         <p className="p-6 text-sm text-gray-400 text-center">{t.p_vazio}</p>
       ) : (
@@ -313,7 +316,7 @@ export default function Products() {
           </label>
           <div className="flex flex-wrap gap-2">
             {['', ...[...Object.keys(t.categorias), ...nossas].filter(c => lista.some(p => p.categoria === c))].map(c => (
-              <button key={c || 'todas'} onClick={() => setCategoria(c)} aria-pressed={categoria === c} className={`px-3 py-1 text-sm rounded-full border ${categoria === c ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
+              <button key={c || 'todas'} onClick={() => { mudarFiltro({ categoria: c }); setSoPouco(false) }} aria-pressed={categoria === c} className={`px-3 py-1 text-sm rounded-full border ${categoria === c ? 'bg-park-600 border-park-600 text-white' : 'border-gray-200 text-gray-700 hover:bg-gray-50'}`}>
                 {c ? t.categorias[c] ?? c : t.p_todas} ({c ? lista.filter(p => p.categoria === c).length : lista.length})
               </button>
             ))}

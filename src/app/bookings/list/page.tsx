@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import PreReservas from '@/app/components/PreReservas'
 import BotaoExcel from '@/app/components/BotaoExcel'
 import { dinheiro, lerTudo } from '@/lib/excel'
+import { A_LER_FILTROS, useFiltrosNoEndereco } from '@/lib/crm/filtrosGuardados'
 import { useTextosBooking, euros, corEstado, dataPT, hojeISO, somarDias, type Autores } from '../textos'
 
 type Linha = {
@@ -36,6 +37,7 @@ function ListaBookings() {
   const t = useTextosBooking()
   const router = useRouter()
   const params = useSearchParams()
+  const { pronto, guardar } = useFiltrosNoEndereco('reservas', ['vista', 'estado'])
   const q = params.get('q') ?? ''
   const estado = params.get('estado') ?? ''
   const vista = params.get('vista') ?? 'proximas'
@@ -48,22 +50,24 @@ function ListaBookings() {
 
   const irPara = useCallback(
     (mudar: Record<string, string>) => {
+      if (!pronto) return
       const p = new URLSearchParams(params.toString())
       for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
+      guardar(p)
       router.push(`/bookings/list${p.toString() ? `?${p}` : ''}`)
     },
-    [params, router],
+    [params, router, pronto], // eslint-disable-line react-hooks/exhaustive-deps
   )
 
   const url = `/api/crm/bookings?${new URLSearchParams({ q, estado, ...intervalo(vista), ordem: vista === 'passadas' || vista === 'vendas' ? 'desc' : '', vendas: vista === 'vendas' ? 'so' : '' })}`
   useEffect(() => {
-    if (vista === 'pre') return
+    if (vista === 'pre' || !pronto) return
     setACarregar(true)
     fetch(`${url}&pagina=${pagina}`)
       .then(r => (r.ok ? r.json() : null))
       .then(setDados)
       .finally(() => setACarregar(false))
-  }, [url, vista, pagina])
+  }, [url, vista, pagina, pronto])
 
   const nomeVista = { hoje: t.vista_hoje, proximas: t.vista_proximas, pre: t.k_pre, passadas: t.vista_passadas, todas: t.vista_todas, vendas: t.v_vendas }
   const linhas = dados?.bookings ?? []
@@ -73,7 +77,7 @@ function ListaBookings() {
   ]
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
+    <div className={`bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden ${pronto ? '' : A_LER_FILTROS}`}>
       <div className="p-4 border-b border-gray-200 flex flex-wrap items-center gap-3">
         <div className="mr-auto">
           <h1 className="text-xl font-bold text-gray-900">{t.titulo}</h1>

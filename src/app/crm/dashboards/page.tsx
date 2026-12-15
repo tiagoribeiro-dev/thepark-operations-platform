@@ -7,6 +7,7 @@ import { useTextosDados } from '../textosDados'
 import { useTextosEnquiry } from '../leads/textos'
 import { useTextosBooking } from '@/app/bookings/textos'
 import { campo, usePeriodo } from '../Periodo'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import PainelLeads from './PainelLeads'
 import PainelReservas from './PainelReservas'
 import PreReservas from '@/app/components/PreReservas'
@@ -18,9 +19,10 @@ export default function Dashboards() {
   const tl = useTextosEnquiry()
   const tb = useTextosBooking()
   const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
-  const [aba, setAba] = useState<'leads' | 'reservas' | 'pre'>('leads')
-  const { de, ate, camposPeriodo } = usePeriodo('mes')
-  const [filtros, setFiltros] = useState({ tipoCliente: '', origem: '', responsavel: '', tipo: '' })
+  const [filtros, mudar, lidos] = useFiltroGuardado('dashboards', { aba: 'leads' as 'leads' | 'reservas' | 'pre', tipoCliente: '', origem: '', responsavel: '', tipo: '' })
+  const { aba } = filtros
+  const { de, ate, camposPeriodo, pronto: comPeriodo } = usePeriodo('dashboards_periodo', 'mes')
+  const pronto = lidos && comPeriodo
   const [dados, setDados] = useState<{ que: string; d: any } | null>(null)
   const [erro, setErro] = useState(false)
   const [aCarregar, setACarregar] = useState(true)
@@ -30,7 +32,7 @@ export default function Dashboards() {
     ...(aba === 'leads' ? { origem: filtros.origem, responsavel: filtros.responsavel } : { tipo: filtros.tipo }),
   }).toString()
   useEffect(() => {
-    if (aba === 'pre') return
+    if (aba === 'pre' || !pronto) return
     let atual = true
     setACarregar(true)
     fetch(`/api/crm/dashboards?${pedido}`)
@@ -39,11 +41,11 @@ export default function Dashboards() {
       .catch(() => atual && setErro(true))
       .finally(() => atual && setACarregar(false))
     return () => { atual = false }
-  }, [pedido, aba])
+  }, [pedido, aba, pronto])
 
-  const escolher = (nome: keyof typeof filtros, rotulo: string, opcoes: [string, string][]) => (
+  const escolher = (nome: 'tipoCliente' | 'origem' | 'responsavel' | 'tipo', rotulo: string, opcoes: [string, string][]) => (
     <label className="text-xs text-gray-500">{rotulo}
-      <select value={filtros[nome]} onChange={e => setFiltros({ ...filtros, [nome]: e.target.value })} className={`${campo} block text-gray-900`}>
+      <select value={filtros[nome]} onChange={e => mudar({ [nome]: e.target.value })} className={`${campo} block text-gray-900`}>
         <option value="">{t.todos}</option>
         {opcoes.map(([v, n]) => <option key={v} value={v}>{n}</option>)}
       </select>
@@ -59,7 +61,7 @@ export default function Dashboards() {
           <h1 className="text-xl font-bold text-gray-900">{t.d_titulo}</h1>
             <div className="mt-2 inline-flex rounded-md border border-gray-300 overflow-hidden">
               {(['leads', 'reservas', 'pre'] as const).filter(a => admin || a !== 'reservas').map(a => (
-                <button key={a} onClick={() => setAba(a)} aria-pressed={aba === a} className={`px-4 py-1.5 text-sm font-medium ${aba === a ? 'bg-park-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{a === 'leads' ? t.tab_leads : a === 'pre' ? t.tab_pre : t.tab_reservas}</button>
+                <button key={a} onClick={() => mudar({ aba: a })} aria-pressed={aba === a} className={`px-4 py-1.5 text-sm font-medium ${aba === a ? 'bg-park-600 text-white' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{a === 'leads' ? t.tab_leads : a === 'pre' ? t.tab_pre : t.tab_reservas}</button>
               ))}
             </div>
         </div>

@@ -6,6 +6,7 @@ import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, Chec
 import { useSession } from 'next-auth/react'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
 import { lerFiltro, escreverFiltro } from '@/lib/crm/filtroLeads'
+import { A_LER_FILTROS, useFiltrosNoEndereco } from '@/lib/crm/filtrosGuardados'
 import { tipoLead } from '@/lib/crm/tipoLead'
 import { dia, lerTudo } from '@/lib/excel'
 import BotaoExcel from '@/app/components/BotaoExcel'
@@ -37,6 +38,7 @@ const POR_BLOCO = 50
 let memoria = { chave: '', blocos: 1, topo: 0 }
 const PARADA_DIAS = [3, 5, 7, 14, 30]
 const FILTROS = ['fase', 'origem', 'tipoCliente', 'tipoEvento', 'parada', 'responsavel', 'criadaDe', 'criadaAte', 'experienciaDe', 'experienciaAte'] as const
+const GUARDADOS = [...FILTROS, 'vista', 'ordem']
 // O nome fica sempre à vista quando se anda para o lado (no telemóvel não: ocupava meio ecrã)
 const FIXAS: Record<string, string> = { nome: 'w-[7rem] min-w-[7rem] max-w-[7rem] lg:sticky lg:left-0 lg:z-[1]', apelido: 'w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] lg:sticky lg:left-[7rem] lg:z-[1]' }
 const SETA = 'px-4 py-1.5 rounded-md bg-park-600 text-white hover:bg-park-700 disabled:bg-gray-200 disabled:text-gray-400'
@@ -45,6 +47,7 @@ const VISTAS = ['abertas', 'minhas', 'paradas', 'atrasadas', 'todas'] as const
 function ListaEnquiries() {
   const t = useTextosEnquiry()
   const params = useSearchParams()
+  const { pronto, guardar } = useFiltrosNoEndereco('leads', GUARDADOS)
   const role = useSession().data?.user?.role
   const gestor = eGestor(role)
   const admin = normalizarRole(role) === 'admin'
@@ -75,9 +78,11 @@ function ListaEnquiries() {
 
   // Muda só o endereço, sem ir ao servidor buscar a página outra vez: as caixas dos filtros reagem logo
   const irPara = (mudar: Record<string, string>) => {
+    if (!pronto) return
     const p = new URLSearchParams(window.location.search)
     p.delete('eliminada') // a mensagem só aparece logo a seguir a eliminar
     for (const [k, v] of Object.entries(mudar)) (v ? p.set(k, v) : p.delete(k))
+    guardar(p)
     window.history.pushState(null, '', p.toString() ? `?${p}` : window.location.pathname)
   }
 
@@ -87,6 +92,7 @@ function ListaEnquiries() {
   const ler = (bloco: number, por: number): Promise<{ enquiries: Linha[]; total: number } | null> =>
     fetch(`/api/crm/enquiries?${chave}&pagina=${bloco}&por=${por}`).then(r => (r.ok ? r.json() : null)).catch(() => null)
   useEffect(() => {
+    if (!pronto) return
     let atual = true // com vários cliques seguidos, só conta a resposta do último
     if (memoria.chave !== chave) memoria = { chave, blocos: 1, topo: 0 }
     const lidas = memoria.blocos
@@ -95,7 +101,7 @@ function ListaEnquiries() {
     ler(1, lidas * POR_BLOCO).then(d => { if (atual) { setDados(d && { ...d, lidas }); setACarregar(false) } })
     return () => { atual = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chave, versao])
+  }, [chave, versao, pronto])
   useLayoutEffect(() => { if (!aCarregar && caixa.current) caixa.current.scrollTop = memoria.topo }, [aCarregar])
 
   // Ao chegar perto do fundo, lê o bloco seguinte e junta-o à lista
@@ -197,7 +203,7 @@ function ListaEnquiries() {
     {params.get('enviada') === '1' && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{t.b2b_enviada}</p>}
     {mensagem && <p role="status" className="mb-3 text-sm font-semibold text-green-800 bg-green-50 border border-green-200 rounded-lg px-4 py-3">{mensagem}</p>}
     <AvisoLeads aoEnviar={() => setVersao(n => n + 1)} />
-    <div className="bg-white rounded-lg border border-gray-200 overflow-hidden">
+    <div className={`bg-white rounded-lg border border-gray-200 overflow-hidden ${pronto ? '' : A_LER_FILTROS}`}>
       <div className="p-4 bg-gray-50 border-b border-gray-200 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-sm text-gray-600">{t.titulo}</h1>

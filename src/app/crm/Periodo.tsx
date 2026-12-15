@@ -1,5 +1,6 @@
 'use client'
-import { useState } from 'react'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
+import type { Lista } from '@/lib/crm/listasComFiltros'
 import { somarDias } from '@/lib/crm/estatisticas'
 import { hojeISO } from '@/app/bookings/textos'
 import { useTextosDados } from './textosDados'
@@ -23,21 +24,21 @@ function datas(periodo: string): [string, string] {
   return mes(hoje, 0)
 }
 
-/** O período escolhido e os campos para o mudar */
-export function usePeriodo(inicial: string) {
+/** O período escolhido (fica gravado na conta da pessoa) e os campos para o mudar. "Este mês" é sempre o mês de hoje, e não o de quando se escolheu. */
+export function usePeriodo(lista: Lista, inicial: string) {
   const t = useTextosDados()
-  const [periodo, setPeriodo] = useState(inicial)
-  const [[de, ate], setDatas] = useState<[string, string]>(() => datas(inicial))
+  const [{ periodo, ...escolhidas }, mudar, pronto] = useFiltroGuardado(lista, { periodo: inicial, de: '', ate: '' })
+  const [de, ate] = periodo === 'outro' ? [escolhidas.de, escolhidas.ate] : datas(periodo)
   const camposPeriodo = (
     <>
       <label className="text-xs text-gray-500">{t.periodo}
-        <select value={periodo} onChange={e => { setPeriodo(e.target.value); if (e.target.value !== 'outro') setDatas(datas(e.target.value)) }} className={`${campo} block text-gray-900`}>
+        <select value={periodo} onChange={e => mudar({ periodo: e.target.value, de, ate })} className={`${campo} block text-gray-900`}>
           {Object.entries(t.periodos).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
         </select>
       </label>
-      <label className="text-xs text-gray-500">{t.de}<input type="date" value={de} max={ate} onChange={e => { if (e.target.value && e.target.value <= ate) { setPeriodo('outro'); setDatas([e.target.value, ate]) } }} className={`${campo} block text-gray-900`} /></label>
-      <label className="text-xs text-gray-500">{t.ate}<input type="date" value={ate} min={de} onChange={e => { if (e.target.value >= de) { setPeriodo('outro'); setDatas([de, e.target.value]) } }} className={`${campo} block text-gray-900`} /></label>
+      <label className="text-xs text-gray-500">{t.de}<input type="date" value={de} max={ate} onChange={e => { if (e.target.value && e.target.value <= ate) mudar({ periodo: 'outro', de: e.target.value, ate }) }} className={`${campo} block text-gray-900`} /></label>
+      <label className="text-xs text-gray-500">{t.ate}<input type="date" value={ate} min={de} onChange={e => { if (e.target.value >= de) mudar({ periodo: 'outro', de, ate: e.target.value }) }} className={`${campo} block text-gray-900`} /></label>
     </>
   )
-  return { de, ate, camposPeriodo }
+  return { de, ate, camposPeriodo, pronto }
 }

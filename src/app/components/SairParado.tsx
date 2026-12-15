@@ -17,7 +17,9 @@ export const marcarAcao = () => localStorage.setItem(CHAVE, String(Date.now()))
 export const sessaoViva = () => ultimaAcao() > 0 && Date.now() - ultimaAcao() < PARADO_MS
 
 const ePublica = (caminho: string) => caminho === '/' || caminho.startsWith('/checkin') || caminho.startsWith('/pre-reserva/') || caminho.startsWith('/reserva/') || caminho.startsWith('/inquerito/') || caminho.startsWith('/deixar-de-receber/') || caminho === '/impressora'
-const estaPagina = () => window.location.pathname + window.location.search + window.location.hash
+// Nas listas que gravam os filtros vai sem eles: quem entrar a seguir fica com os seus, e não com os de quem saiu
+const COM_FILTROS = ['/crm/leads', '/crm/accounts', '/bookings/list']
+const estaPagina = () => window.location.pathname + (COM_FILTROS.includes(window.location.pathname) ? '' : window.location.search) + window.location.hash
 
 let renovar: AbortController | null = null
 let aSair = false

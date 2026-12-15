@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
 import { eGestor } from '@/lib/permissoes'
+import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import { arrumarCodigo, estadoCartao, ESTADOS_CARTAO, type Cartao } from '@/lib/crm/cartoes'
 import { useTextosBooking, euros, dataPT, hojeISO, paraCentimos, somarDias } from '../textos'
 import { postJSON } from '../Loja'
@@ -28,7 +29,7 @@ export default function CartoesPresente() {
   const [lista, setLista] = useState<Cartao[] | null>(null)
   const [meses, setMeses] = useState('')
   const [q, setQ] = useState('')
-  const [estado, setEstado] = useState('')
+  const [{ estado }, mudarFiltro] = useFiltroGuardado('cartoes', { estado: '' })
   const [aberto, setAberto] = useState('')
   const [novo, setNovo] = useState({ valor: '', validade: '', nota: '' })
   const [erro, setErro] = useState('')
@@ -123,7 +124,7 @@ export default function CartoesPresente() {
       <form onSubmit={procurar} className="flex flex-wrap gap-2">
         <input value={q} onChange={e => setQ(e.target.value)} placeholder={gestor ? t.gc_procurar : t.gc_codigo} aria-label={gestor ? t.gc_procurar : t.gc_codigo} className={`${campo} flex-1 min-w-[14rem] bg-white`} />
         {gestor ? (
-          <select value={estado} onChange={e => setEstado(e.target.value)} aria-label={t.gc_estado} className={`${campo} bg-white`}>
+          <select value={estado} onChange={e => mudarFiltro({ estado: e.target.value })} aria-label={t.gc_estado} className={`${campo} bg-white`}>
             <option value="">{t.gc_todos}</option>
             {ESTADOS_CARTAO.map(k => <option key={k} value={k}>{t.gc_estados[k]}</option>)}
           </select>
