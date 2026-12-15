@@ -2,10 +2,13 @@
 import assert from 'node:assert'
 import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, pontuacoes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 // Ranking para os horários: 3 h a mais para o 1º, 0 para o último; sem vendas não entra
+// Pontos: 10 por reserva, 5 por lead, 1 por cada 10 € no bar (os cêntimos que sobram não contam)
+assert.deepStrictEqual(pontuacoes(['a', 'b'], { reservas: { a: 2 }, leads: { a: 1, b: 3 }, barCentimos: { b: 2599, c: 9999 } }),
+  [{ id: 'a', reservas: 2, leads: 1, bar: 0, pontos: 25 }, { id: 'b', reservas: 0, leads: 3, bar: 2, pontos: 17 }])
 const rank = (v: Record<string, number>) => rankingDeVendas(v).map(x => `${x.id}${x.lugar}:${x.horas}`).join(' ')
 assert.equal(rank({ a: 0, b: 900, c: 100 }), 'b1:3 c2:1.5')
 assert.equal(rank({ a: 50, b: 900, c: 50 }), 'b1:3 a2:0 c2:0')

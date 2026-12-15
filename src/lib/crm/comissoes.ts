@@ -78,6 +78,17 @@ export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => Pr
   }).sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
 }
 
+/** Pontos do ranking (Criar Horários): cada reserva criada, cada lead criada e o que se vendeu no bar (sem IVA) */
+export const PONTOS = { reserva: 10, lead: 5, bar10Euros: 1 }
+export function pontuacoes(ids: string[], c: { reservas: Record<string, number>; leads: Record<string, number>; barCentimos: Record<string, number> }) {
+  return ids.map(id => {
+    const reservas = c.reservas[id] ?? 0
+    const leads = c.leads[id] ?? 0
+    const bar = Math.floor(Math.max(0, c.barCentimos[id] ?? 0) / 1000) // 1 ponto por cada 10 €
+    return { id, reservas, leads, bar, pontos: reservas * PONTOS.reserva + leads * PONTOS.lead + bar * PONTOS.bar10Euros }
+  })
+}
+
 /** Quem vendeu mais trabalha mais horas por semana: `horas` a mais para o 1º, a descer por igual até 0 no último.
  *  Só leva quem vendeu alguma coisa; quem vendeu o mesmo fica no mesmo lugar. */
 export function rankingDeVendas(vendido: Record<string, number>, horas = 3) {

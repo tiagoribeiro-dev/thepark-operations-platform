@@ -153,7 +153,9 @@
 
     const [employees, setEmployees] = useState<Employee[]>([]);
     // Quem vendeu mais no mês passado (null = não se conseguiu ler)
-    const [ranking, setRanking] = useState<{ mes: string; lista: { id: string; nome: string; lugar: number; horas: number }[] } | null>(null);
+    type LinhaRanking = { id: string; nome: string; lugar: number; horas: number; pontos: number; reservas: number; leads: number; bar: number };
+    const [ranking, setRanking] = useState<{ mes: string; lista: LinhaRanking[]; atual: { mes: string; lista: LinhaRanking[] } } | null>(null);
+    const [rankingAtual, setRankingAtual] = useState(false); // ver este mês até agora em vez do mês passado
     const [reservations, setReservations] = useState<Reservation[]>([]);
     const [loadingData, setLoadingData] = useState(true);
     const [isSheetJSLoaded, setIsSheetJSLoaded] = useState(false);
@@ -1547,20 +1549,34 @@
                       <p className="text-sm text-gray-500 mt-1 mb-4">{t.cs_rank_hint}</p>
                       {!ranking ? (
                         <p className="text-sm text-red-700">{t.cs_rank_error}</p>
-                      ) : ranking.lista.length === 0 ? (
-                        <p className="text-sm text-gray-600">{t.cs_rank_empty.replace('{mes}', mesDoRanking)}</p>
                       ) : (
                         <>
-                          <p className="text-sm font-semibold text-gray-700 mb-2 first-letter:uppercase">{mesDoRanking}</p>
-                          <ol className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
-                            {ranking.lista.map(r => (
-                              <li key={r.id} className="flex items-center gap-3 px-4 py-2 text-sm">
-                                <span className="w-7 font-bold text-park-700">{r.lugar}.º</span>
-                                <span className="text-gray-900 truncate">{r.nome}</span>
-                                <span className="ml-auto text-gray-600 shrink-0">{r.horas >= 0.1 ? `+${r.horas.toLocaleString(locale, { maximumFractionDigits: 1 })} h` : '—'}</span>
-                              </li>
+                          <div className="flex rounded-lg border border-gray-200 p-0.5 mb-3 text-sm font-semibold">
+                            {[false, true].map(v => (
+                              <button key={String(v)} onClick={() => setRankingAtual(v)} className={`flex-1 rounded-md px-2 py-1 first-letter:uppercase ${rankingAtual === v ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
+                                {v ? t.cs_rank_now : mesDoRanking}
+                              </button>
                             ))}
-                          </ol>
+                          </div>
+                          {(rankingAtual ? ranking.atual.lista : ranking.lista).length === 0 ? (
+                            <p className="text-sm text-gray-600">{rankingAtual ? t.cs_rank_empty_now : t.cs_rank_empty.replace('{mes}', mesDoRanking)}</p>
+                          ) : (
+                            <ol className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                              {(rankingAtual ? ranking.atual.lista : ranking.lista).map(r => (
+                                <li key={r.id} className="flex items-center gap-3 px-4 py-2 text-sm">
+                                  <span className="w-7 font-bold text-park-700">{r.lugar}.º</span>
+                                  <span className="min-w-0">
+                                    <span className="block text-gray-900 truncate">{r.nome}</span>
+                                    <span className="block text-xs text-gray-500">{t.cs_rank_parts.replace('{r}', String(r.reservas)).replace('{l}', String(r.leads)).replace('{b}', String(r.bar))}</span>
+                                  </span>
+                                  <span className="ml-auto text-right shrink-0">
+                                    <span className="block font-bold text-gray-900">{t.cs_rank_points.replace('{n}', String(r.pontos))}</span>
+                                    {!rankingAtual && <span className="block text-xs text-gray-600">{r.horas >= 0.1 ? `+${r.horas.toLocaleString(locale, { maximumFractionDigits: 1 })} h` : '—'}</span>}
+                                  </span>
+                                </li>
+                              ))}
+                            </ol>
+                          )}
                         </>
                       )}
                     </section>
