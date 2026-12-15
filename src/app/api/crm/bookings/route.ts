@@ -116,9 +116,9 @@ export async function POST(req: Request) {
     if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })
     const d = v.dados
 
-    // As horas de uma pré-reserva só se usam a partir da lead dela (ou depois de as libertar)
+    // Por cima da pré-reserva de outra lead só se a equipa confirmar (forcar); horas fechadas nunca
     const bloqueada = await horasBloqueadas(d, { lead: enquiry ? String(enquiry._id) : '' })
-    if (bloqueada) return NextResponse.json({ error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }, { status: 409 })
+    if (bloqueada && (bloqueada.fechado || corpo.forcar !== true)) return NextResponse.json({ error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }, { status: 409 })
 
     const linhas = corpo.itens ? await linhasDosItens(corpo.itens, autor, d.hora) : []
     const p = corpo.pagamento ? lerPagamentos(corpo.pagamento, autor) : null

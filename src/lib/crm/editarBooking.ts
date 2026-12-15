@@ -26,15 +26,17 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
 
   if (estaFaturada(antes) && d.descontoCentimos !== (antes.descontoCentimos ?? 0)) return [409, { error: 'faturada' }]
 
-  const bloqueada = lugar(d) === lugar(antes) ? null : await horasBloqueadas(d, { lead: String(antes.enquiry ?? ''), booking: id })
-  if (bloqueada) return [409, { error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }]
+  const mudouLugar = lugar(d) !== lugar(antes)
+  const bloqueada = !mudouLugar ? null : await horasBloqueadas(d, { lead: String(antes.enquiry ?? ''), booking: id })
+  if (bloqueada && (bloqueada.fechado || corpo.forcar !== true)) return [409, { error: bloqueada.fechado ? 'fechado' : 'pre_reserva', nome: bloqueada.nome }]
 
   const novo: Record<string, unknown> = { ...d }
   if (d.descontoCentimos === antes.descontoCentimos) delete novo.descontoCentimos
   if (d.estado === 'cancelled' && antes.estado !== 'cancelled') novo.dataCancelamento = new Date()
   const mudouPessoas = antes.tipo !== 'sale' && d.pessoas !== (antes.pessoas ?? 0)
-  // Com mais pessoas pode já não haver campos livres àquela hora: a equipa confirma (forcar) ou desiste
-  const temLugar = !mudouPessoas || d.pessoas < (antes.pessoas ?? 0) || (await cabeNosCampos(d, { lead: String(antes.enquiry ?? ''), booking: id }))
+  // Noutra hora ou com mais pessoas pode não haver campos livres: a equipa confirma (forcar) ou desiste
+  const soMenosPessoas = d.pessoas < (antes.pessoas ?? 0) && lugar({ ...d, pessoas: antes.pessoas }) === lugar(antes)
+  const temLugar = !mudouLugar || soMenosPessoas || (await cabeNosCampos(d, { lead: String(antes.enquiry ?? ''), booking: id }))
   if (!temLugar && corpo.forcar !== true) return [409, { error: 'sem_espaco' }]
   // Há lugar: os campos escolhidos à mão já não chegam, fica com os livres que precisar
   if (mudouPessoas && temLugar && d.campos.length > 0 && d.campos.length < camposDoGrupo(d.pessoas).campos) novo.campos = []

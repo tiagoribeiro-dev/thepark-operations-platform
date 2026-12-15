@@ -55,11 +55,11 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
     }).catch(() => null)
     const j = await r?.json().catch(() => ({}))
     setOcupado(false)
-    if (r?.status === 409 && j.error === 'ocupado' && !forcar) {
-      if (confirm(t.pre_ocupado.replace('{n}', String(j.livres)))) return bloquear(true)
+    if (r?.status === 409 && ['ocupado', 'pre_reserva'].includes(j.error) && !forcar) {
+      if (confirm(j.error === 'ocupado' ? t.pre_ocupado.replace('{n}', String(j.livres)) : t.pre_outra.replace('{n}', j.nome))) return bloquear(true)
       return
     }
-    if (!r?.ok) return setErro(j?.error === 'fechado' ? t.pre_fechada : j?.error === 'pre_reserva' ? t.pre_outra.replace('{n}', j.nome) : t.erro)
+    if (!r?.ok) return setErro(j?.error === 'fechado' ? t.pre_fechada : t.erro)
     setMudados(false)
     if (j.email === 'falhou') setErro(t.pre_email_falhou)
     if (j.email === 'enviado') {

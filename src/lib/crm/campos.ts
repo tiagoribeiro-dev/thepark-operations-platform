@@ -86,16 +86,18 @@ export function arrumar<T extends Ocupacao>(reservas: T[]) {
   return blocos
 }
 
-/** A pré-reserva ou as horas fechadas (página Slots) que não deixam marcar isto, se houver: ficam mesmo bloqueados esses campos.
- *  Sem campos escolhidos, o grupo tem de caber nos que estão livres. */
+/** As horas fechadas (página Slots) que não deixam marcar isto, ou a pré-reserva que se vai tapar (a equipa é avisada e pode marcar na mesma).
+ *  Sem campos escolhidos: fechado se não chegam os campos abertos, mesmo sem contar com os outros grupos. */
 export function preReservaNoCaminho<T extends Ocupacao & { preReserva?: boolean; fechado?: boolean }>(doDia: T[], nova: Ocupacao): T | undefined {
   const ini = minutos(nova.hora)
   const ate = ini + duracao(nova)
   const nesseTempo = arrumar(doDia).filter(b => b.ini < ate + folga(b) && b.ate + folga(b) > ini)
-  const bloqueados = nesseTempo.filter(b => b.reserva.preReserva || b.reserva.fechado)
-  if (nova.campos?.length) return bloqueados.find(b => nova.campos!.includes(b.campo + 1))?.reserva
+  const fechados = nesseTempo.filter(b => b.reserva.fechado)
+  const guardados = nesseTempo.filter(b => b.reserva.preReserva)
+  if (nova.campos?.length) return [...fechados, ...guardados].find(b => nova.campos!.includes(b.campo + 1))?.reserva
   const livres = CADA_CAMPO.filter(c => !nesseTempo.some(b => b.campo === c)).length
-  return quantos(nova) > livres ? bloqueados[0]?.reserva : undefined
+  if (quantos(nova) <= livres) return undefined
+  return (quantos(nova) > CAMPOS - new Set(fechados.map(b => b.campo)).size ? fechados[0] : guardados[0])?.reserva
 }
 
 /** O intervalo que um bloco pede antes e depois dele: nenhum se são horas fechadas. */

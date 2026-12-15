@@ -65,7 +65,7 @@ export default function PaginaBooking() {
   const [faturas, setFaturas] = useState<Fatura[]>([])
   const [porFaturar, setPorFaturar] = useState<PorFaturar>({ bruto: 0, emFalta: 0, linhas: [] })
   const [mudanca, setMudanca] = useState<Participantes | null>(null) // o que aconteceu ao mudar o nº de pessoas
-  const [semEspaco, setSemEspaco] = useState<null | (() => void)>(null) // mais pessoas sem campos livres: guardar na mesma?
+  const [semEspaco, setSemEspaco] = useState<null | { texto: string; sim: () => void }>(null) // hora sem campos livres ou com pré-reserva: guardar na mesma?
   const [checkins, setCheckins] = useState(0)
   const [tarefasAbertas, setTarefasAbertas] = useState(0)
   const [packs, setPacks] = useState<Packs>({})
@@ -94,10 +94,16 @@ export default function PaginaBooking() {
   if (estadoPagina === 'a_carregar') return <p className="text-center text-gray-400 py-10">{t.a_carregar}</p>
   if (estadoPagina === 'nao_encontrada' || !b || !tot) return <p className="text-center text-gray-500 py-10">{t.nao_encontrada}</p>
 
+  const avisoLugar = (j: any, sim: () => void) => {
+    if (!['sem_espaco', 'pre_reserva'].includes(j?.error)) return false
+    setSemEspaco({ texto: j.error === 'sem_espaco' ? t.sem_espaco : t.k_bloqueada.replace('{n}', j.nome), sim })
+    return true
+  }
+
   const guardar = async (v: ValoresBooking & { forcar?: boolean }): Promise<{ erro?: string }> => {
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
     const j = await r.json().catch(() => ({}))
-    if (j.error === 'sem_espaco') setSemEspaco(() => () => { guardar({ ...v, forcar: true }) })
+    avisoLugar(j, () => { guardar({ ...v, forcar: true }) })
     if (!r.ok) return { erro: j.error ?? 'erro' }
     setAEditar(false)
     if (j.participantes) setMudanca(j.participantes)
@@ -109,16 +115,18 @@ export default function PaginaBooking() {
     setErro('')
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pessoas, ...(forcar ? { forcar } : {}) }) }).catch(() => null)
     const j = await r?.json().catch(() => null)
-    if (j?.error === 'sem_espaco') return setSemEspaco(() => () => { mudarPessoas(pessoas, true) })
+    if (avisoLugar(j, () => { mudarPessoas(pessoas, true) })) return
     if (r?.ok) setMudanca(j?.participantes ?? null)
     else setErro(mensagemErroBooking(t, j?.error))
     await carregar()
   }
 
-  const mudarEstado = async (estado: string) => {
+  const mudarEstado = async (estado: string, forcar = false) => {
     setErro('')
-    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado }) })
-    if (!r.ok) setErro(mensagemErroBooking(t, (await r.json().catch(() => ({}))).error))
+    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado, ...(forcar ? { forcar } : {}) }) })
+    const j = await r.json().catch(() => null)
+    if (avisoLugar(j, () => { mudarEstado(estado, true) })) return
+    if (!r.ok) setErro(mensagemErroBooking(t, j?.error))
     await carregar()
   }
 
@@ -191,7 +199,7 @@ export default function PaginaBooking() {
             <Destaque rotulo={t.checkins} valor={`${checkins} / ${b.pessoas || 0}`} icone={CheckBadgeIcon} />
           </dl>
           {mudanca && <AvisoPessoas m={{ ...mudanca, emFalta: tot.emFalta }} aoFechar={() => setMudanca(null)} />}
-          {semEspaco && <Confirmar texto={t.sem_espaco} aoNao={() => setSemEspaco(null)} aoSim={() => { setSemEspaco(null); semEspaco() }} />}
+          {semEspaco && <Confirmar texto={semEspaco.texto} aoNao={() => setSemEspaco(null)} aoSim={() => { setSemEspaco(null); semEspaco.sim() }} />}
         </div>
       </div>
 

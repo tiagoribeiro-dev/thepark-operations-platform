@@ -159,7 +159,7 @@ function NovaReserva() {
   const tipo = itens.map(x => TIPO_POR_CATEGORIA[x.produto.categoria]).find(Boolean) ?? 'experience'
   const soSala = itens.some(x => x.produto.categoria === 'room') && !itens.some(x => ['experience', 'party', 'teambuilding', 'school'].includes(x.produto.categoria))
   const campos = !soSala && doDia ? verHora(doDia, hora, pessoas, duracao || undefined) : null
-  // As horas de uma pré-reserva estão bloqueadas: aqui nem se pode criar na mesma
+  // Por cima de uma pré-reserva avisa e deixa criar; as horas fechadas não
   const bloqueada = !soSala && doDia ? preReservaNoCaminho(doDia, { hora, pessoas, minutos: duracao || undefined, campos: camposDela }) : undefined
   const motivoBloqueio = bloqueada && (bloqueada.fechado ? t.k_fechada : t.k_bloqueada.replace('{n}', bloqueada.nome))
   const livres = campos && campos.rondas !== 1 ? horasLivres(doDia!, hora, pessoas, 4, '10:00', '20:00', duracao || undefined) : []
@@ -169,13 +169,13 @@ function NovaReserva() {
   const horas = marcada ? duracao / 60 : Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
   const paga = !!pag.metodo && total > 0
 
-  const criar = async () => {
+  const criar = async (forcar = !!bloqueada): Promise<void> => {
     setAConfirmar(false)
     setErro('')
     setACriar(true)
     try {
       const r = await postJSON('/api/crm/bookings', {
-        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, horasMarcadas: marcada, campos: soSala ? [] : camposDela, pessoas,
+        ...(lead ? { enquiryId: lead } : {}), estado: 'booked', tipo, origem: lead ? 'enquiry' : origem, data, hora, horas, horasMarcadas: marcada, campos: soSala ? [] : camposDela, pessoas, forcar,
         nomeCliente: nome.trim(), telefoneCliente: telefone.trim(), emailCliente: email.trim(), notas: notas.trim(),
         tipoCliente: fiscal.nif.startsWith('5') ? 'B2B' : 'B2C', empresa: fiscal,
         codigoPromocional: carrinho.codigo?.codigo ?? '',
@@ -185,6 +185,8 @@ function NovaReserva() {
         ...(paga ? { pagamento: { partes: pag.pagamentos, nota: agora < total ? `${t.k_sinal} ${sinalTexto}` : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
+      // Pré-reserva feita entretanto: ainda não tinha visto o aviso
+      if (j.error === 'pre_reserva' && confirm(`${t.k_bloqueada.replace('{n}', j.nome)} ${t.c_mesmo_assim}`)) return criar(true)
       if (!r.ok) throw new Error(j.error === 'fechado' ? t.k_fechada : j.error === 'pre_reserva' ? t.k_bloqueada.replace('{n}', j.nome) : t.erro)
       if (j.jaExistia) return router.push(`/bookings/${j._id}`) // a lead já tinha reserva
       if (mensagem.trim()) await postJSON(`/api/crm/bookings/${j._id}/mensagens`, { texto: mensagem.trim(), importante: true })
@@ -313,7 +315,7 @@ function NovaReserva() {
                       {livres.map(h => <button key={h} onClick={() => setHora(h)} className="px-2 py-0.5 rounded-full bg-white border border-current/20 font-semibold hover:bg-gray-50">{h}</button>)}
                     </p>
                   )}
-                  {!campos.rondas && !bloqueada && <p className="text-xs mt-1">{t.c_mesmo_assim}</p>}
+                  {(bloqueada ? !bloqueada.fechado : !campos.rondas) && <p className="text-xs mt-1">{t.c_mesmo_assim}</p>}
                 </div>
               )}
             </section>
@@ -411,7 +413,7 @@ function NovaReserva() {
         <Confirmar
           texto={`${nome} · ${dataPT(data)} ${hora}. ${paga ? t.k_conf_pago.replace('{v}', euros(agora)).replace('{m}', pag.resumo) : total > 0 ? t.k_conf_sem.replace('{v}', euros(total)) : ''}`}
           aoNao={() => setAConfirmar(false)}
-          aoSim={criar}
+          aoSim={() => criar()}
         />
       )}
     </div>

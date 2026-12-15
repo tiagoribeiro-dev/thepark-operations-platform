@@ -44,7 +44,7 @@ assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [1, 2, 3] } as 
 assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 12, campos: [2] } as any]), [[1, 900, 990, false]]) // 12 num só campo: 2 rondas
 assert.deepStrictEqual(ver([{ hora: '15:00', pessoas: 2, campos: [2] }, { hora: '15:30', pessoas: 2, campos: [2] }] as any).map(x => x[3]), [false, true])
 assert.strictEqual(camposOcupados([{ hora: '15:00', pessoas: 2, campos: [2, 3] }], '15:00'), 2)
-// Pré-reservas: bloqueiam as horas e os campos delas, e mais nada
+// Pré-reservas: avisam nas horas e nos campos delas, e mais nada (a equipa pode marcar na mesma)
 const pre = { hora: '10:00', pessoas: 30, campos: [1, 2, 3], preReserva: true } // 2 rondas: 10:00-11:30
 const bate = (dia: any[], nova: any) => preReservaNoCaminho(dia, nova) !== undefined
 assert.deepStrictEqual(['09:00', '09:15', '10:00', '11:30', '11:45'].map(hora => bate([pre], { hora, pessoas: 2 })), [false, true, true, true, false])
@@ -59,6 +59,8 @@ const fechado = { hora: '14:00', minutos: 120, pessoas: 12, campos: [1, 2], fech
 assert.deepStrictEqual([4, 7].map(pessoas => bate([fechado], { hora: '15:00', pessoas })), [false, true]) // sobra o campo 3
 assert.strictEqual(bate([fechado], { hora: '15:00', pessoas: 2, campos: [1] }), true)
 assert.strictEqual(bate([fechado], { hora: '16:00', pessoas: 18 }), false) // já reabriu
+assert.strictEqual(bate([fechado, { hora: '15:00', pessoas: 6, campos: [3] }], { hora: '15:00', pessoas: 4 }), false) // o campo aberto só tem outro grupo: avisa, não trava
+assert.strictEqual(preReservaNoCaminho([pre, { ...fechado, hora: '10:00', campos: [1, 2, 3] }] as any, { hora: '10:00', pessoas: 2 })?.hasOwnProperty('fechado'), true) // fechado manda mais do que a pré-reserva
 const todos = { ...fechado, pessoas: 18, campos: [1, 2, 3] }
 assert.deepStrictEqual(['13:15', '13:30', '15:45', '16:00'].filter(h => horasCheias([todos], 2).includes(h)), ['13:30', '15:45'])
 console.log('ok')
