@@ -123,7 +123,7 @@ const pt = {
   gc_prazo: 'Prazo dos cartões novos', gc_prazo_nota: 'Vazio = sem prazo. O prazo aparece ao cliente antes de comprar e no email do cartão. Os cartões que já existem não mudam.', gc_meses: 'Meses', gc_guardar: 'Guardar',
   // Hoje, venda ao balcão e nova reserva por passos
   h_titulo: 'Reservas de hoje', v_titulo: 'Venda', v_vendas: 'Vendas', v_desc: 'Snacks, bebidas, comida e Play Again, sem criar uma reserva.',
-  pa_quem: 'De quem é o Play Again?', pa_reserva: 'Reserva de hoje (se tiver)', pa_nome: 'Nome de quem comprou', pa_falta: 'Diga quem comprou o Play Again.', pa_de: 'Play Again de {n}.', pa_da: 'Da reserva',
+  pa_quem: 'De quem é o Play Again?', pa_reserva: 'Escolha a reserva', pa_sem: 'Não tem reserva hoje', pa_nome: 'Nome de quem comprou', pa_vendeu: 'Quem vendeu? (recebe a comissão)', pa_falta: 'Diga de que reserva é o Play Again e quem o comprou.', pa_de: 'Play Again de {n}.', pa_da: 'Da reserva',
   v_pagamento: 'Pagamento', v_finalizar: 'Finalizar', v_a_finalizar: 'A finalizar...', v_feita: 'Venda registada', v_outra: 'Nova venda', v_ver: 'Ver venda',
   v_escolha: 'Escolha como pagou.', v_sem_fatura: 'Por agora a fatura e o stock fazem-se no Cloudware: aqui só fica o registo da venda.',
   v_fatura_ok: 'A imprimir.', v_fatura_falhou: 'A venda ficou registada, mas a fatura não saiu: {e}',
@@ -425,7 +425,7 @@ const en: typeof pt = {
   p_nome: 'Product name',
   estados: { provisional: 'Provisional', booked: 'Booked', completed: 'Completed', no_show: 'No show', cancelled: 'Cancelled' },
   h_titulo: "Today's bookings", v_titulo: 'Sale', v_vendas: 'Sales', v_desc: 'Snacks, drinks, food and Play Again, without making a booking.',
-  pa_quem: 'Whose Play Again is it?', pa_reserva: "Today's booking (if any)", pa_nome: 'Name of the buyer', pa_falta: 'Say who bought the Play Again.', pa_de: 'Play Again for {n}.', pa_da: 'From booking',
+  pa_quem: 'Whose Play Again is it?', pa_reserva: 'Choose the booking', pa_sem: 'No booking today', pa_nome: 'Name of the buyer', pa_vendeu: 'Who sold it? (gets the commission)', pa_falta: 'Say which booking the Play Again is from and who bought it.', pa_de: 'Play Again for {n}.', pa_da: 'From booking',
   v_pagamento: 'Payment', v_finalizar: 'Finish', v_a_finalizar: 'Finishing...', v_feita: 'Sale recorded', v_outra: 'New sale', v_ver: 'View sale',
   v_escolha: 'Choose how they paid.', v_sem_fatura: 'For now invoices and stock are handled in Cloudware: only the sale is recorded here.',
   v_fatura_ok: 'Printing.', v_fatura_falhou: 'The sale was recorded, but the invoice was not issued: {e}',

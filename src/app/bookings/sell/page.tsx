@@ -15,7 +15,8 @@ const ePlayAgain = (p: Produto) => categoriaDaLinha(p) === 'play_again'
 const soPlayAgain = (p: Produto) => p.categoria !== 'experience' || ePlayAgain(p)
 
 // Venda ao balcão (como no POS): produtos, pagamento e já está. Também se pode pôr na conta de uma reserva de hoje
-// ou registar como autoconsumo de quem tem a sessão iniciada. Um Play Again é sempre uma venda à parte, com o nome de quem o comprou.
+// ou registar como autoconsumo de quem tem a sessão iniciada. Um Play Again é sempre uma venda à parte:
+// diz-se de que reserva é, quem o comprou e quem o vendeu (a comissão é dessa pessoa).
 export default function Venda() {
   const t = useTextosBooking()
   const carrinho = useCarrinho()
@@ -24,12 +25,17 @@ export default function Venda() {
   const [reservas, setReservas] = useState<{ _id: string; hora: string; nomeCliente: string; estado: string }[]>([])
   const [reservaId, setReservaId] = useState('')
   const [comprador, setComprador] = useState<string | null>(null) // null = o nome da reserva escolhida
+  const [semReserva, setSemReserva] = useState(false)
+  const [equipa, setEquipa] = useState<{ id: string; name: string }[]>([])
+  const [outroVendedor, setOutroVendedor] = useState('') // vazio = quem tem a sessão iniciada
   const reserva = reservas.find(r => r._id === reservaId)
   const playAgain = itens.some(x => ePlayAgain(x.produto))
   const quem = comprador ?? reserva?.nomeCliente ?? ''
   const contaId = playAgain ? '' : reservaId
   const pag = usePagamento(faturacao, total, !!contaId) // o que vai para a conta de uma reserva fatura-se na reserva
-  const eu = useSession().data?.user?.name ?? ''
+  const sessao = useSession().data?.user
+  const eu = sessao?.name ?? ''
+  const vendedorId = outroVendedor || sessao?.id || ''
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')
@@ -39,6 +45,7 @@ export default function Venda() {
     const hoje = hojeISO()
     fetch(`/api/crm/bookings?${new URLSearchParams({ de: hoje, ate: hoje, todas: '1' })}`).then(r => (r.ok ? r.json() : { bookings: [] }))
       .then(j => setReservas(j.bookings.filter((b: any) => b.estado !== 'cancelled'))).catch(() => {})
+    fetch('/api/employees').then(r => (r.ok ? r.json() : [])).then(setEquipa).catch(() => {})
   }, [])
 
   const auto = pag.metodo === 'auto' && !playAgain
@@ -46,7 +53,7 @@ export default function Venda() {
   const real = METODOS.includes(pag.metodo)
 
   const pedir = () => {
-    const falta = playAgain && !quem.trim() ? t.pa_falta : !(real || auto || depois) ? t.v_escolha : real ? pag.falta : ''
+    const falta = playAgain && (!quem.trim() || (reservas.length > 0 && !reservaId && !semReserva)) ? t.pa_falta : !(real || auto || depois) ? t.v_escolha : real ? pag.falta : ''
     setErro(falta)
     if (!falta) setAConfirmar(true)
   }
@@ -62,7 +69,7 @@ export default function Venda() {
       } else {
         const r = await postJSON('/api/crm/vendas', {
           itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: contaId,
-          ...(playAgain ? { comprador: quem, reservaDe: reservaId } : {}),
+          ...(playAgain ? { comprador: quem, reservaDe: reservaId, vendedorId } : {}),
         })
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : '')
@@ -79,6 +86,8 @@ export default function Venda() {
       setFiscal(FISCAL_VAZIO)
       setReservaId('')
       setComprador(null)
+      setSemReserva(false)
+      setOutroVendedor('')
     } catch (e: any) {
       setErro(e?.message || t.erro)
     }
@@ -108,17 +117,27 @@ export default function Venda() {
         <EscolherProdutos carrinho={carrinho} permitidas={A_VENDA} so={soPlayAgain} nomes={{ experience: 'Play Again' }} />
       </section>
       <aside className="lg:sticky lg:top-28 bg-white rounded-2xl shadow-md border border-gray-100 p-5 space-y-4">
-        <ResumoCarrinho carrinho={carrinho} semComissao={auto} />
+        <ResumoCarrinho carrinho={carrinho} semComissao={auto || (playAgain && vendedorId !== sessao?.id)} />
         {playAgain && (
           <fieldset className="rounded-xl border border-park-200 bg-park-50 p-3 space-y-2">
             <legend className="px-1 text-sm font-semibold text-gray-700">{t.pa_quem}</legend>
             {reservas.length > 0 && (
-              <select value={reservaId} onChange={e => { setReservaId(e.target.value); setComprador(null) }} aria-label={t.pa_reserva} className={caixa}>
+              <select value={semReserva ? 'sem' : reservaId} onChange={e => { const v = e.target.value; setSemReserva(v === 'sem'); setReservaId(v === 'sem' ? '' : v); setComprador(null) }} aria-label={t.pa_reserva} className={caixa}>
                 <option value="">{t.pa_reserva}</option>
                 {reservas.map(r => <option key={r._id} value={r._id}>{r.hora} · {r.nomeCliente}</option>)}
+                <option value="sem">{t.pa_sem}</option>
               </select>
             )}
             <input value={quem} onChange={e => setComprador(e.target.value)} maxLength={160} placeholder={t.pa_nome} aria-label={t.pa_nome} className={caixa} />
+            {equipa.length > 0 && (
+              <label className="block text-sm font-semibold text-gray-700">
+                {t.pa_vendeu}
+                <select value={vendedorId} onChange={e => setOutroVendedor(e.target.value)} className={`${caixa} mt-1 font-normal`}>
+                  {!equipa.some(p => p.id === sessao?.id) && <option value={sessao?.id}>{eu}</option>}
+                  {equipa.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+            )}
           </fieldset>
         )}
         {reservas.length > 0 && !auto && !playAgain && (

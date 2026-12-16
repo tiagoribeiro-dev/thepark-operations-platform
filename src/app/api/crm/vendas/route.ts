@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
+import { getEmployeeById } from '@/lib/employeeService'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { SEM_EMISSAO } from '@/lib/crm/bookings'
@@ -14,10 +15,11 @@ export const dynamic = 'force-dynamic'
 const METODOS = ['cash', 'card', 'mbway', 'transfer', 'voucher']
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], codigo, empresa, bookingId, comprador, reservaDe }
+// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], codigo, empresa, bookingId, comprador, reservaDe, vendedorId }
 // Sem bookingId: venda ao balcão já paga (Booking do tipo "sale", sem cliente nem campos, para usar a mesma fatura).
 // Com bookingId: junta os produtos à conta dessa reserva (ex. 10 finos da empresa X); sem pagamentos = pagam depois.
-// Um Play Again é uma venda à parte: comprador = quem o comprou, reservaDe = a reserva dessa pessoa (não mexe na conta dela).
+// Um Play Again é uma venda à parte: comprador = quem o comprou, reservaDe = a reserva dessa pessoa (não mexe na conta dela),
+// vendedorId = quem o vendeu e recebe a comissão (sem isto, quem tem a sessão iniciada).
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -25,15 +27,19 @@ export async function POST(req: Request) {
   const falha = (error: string, status = 400) => NextResponse.json({ error }, { status })
   const bookingId = b?.bookingId || ''
   const reservaDe = b?.reservaDe || ''
-  if ([bookingId, reservaDe].some(id => id && !mongoose.Types.ObjectId.isValid(id))) return falha('invalido')
+  const vendedorId = b?.vendedorId || ''
+  if ([bookingId, reservaDe, vendedorId].some(id => id && !mongoose.Types.ObjectId.isValid(id))) return falha('invalido')
   const partes: any[] = Array.isArray(b?.pagamentos) ? b.pagamentos : []
   if (partes.length ? !partes.every(x => METODOS.includes(x?.metodo) && x.valorCentimos > 0) : !bookingId) return falha('invalido')
   try {
     await ligarBD()
     const autor = quem(sessao)
+    const outro = vendedorId && vendedorId !== autor.id ? await getEmployeeById(vendedorId) : null
+    if (vendedorId && vendedorId !== autor.id && !outro) return falha('invalido')
+    const vendedor = outro ? { id: outro.id, nome: outro.name } : autor
     const agora = new Date()
     const lisboa = agora.toLocaleString('sv-SE', { timeZone: 'Europe/Lisbon' }) // "2026-12-06 17:45:00"
-    const linhas = await linhasDosItens(b.itens, autor, lisboa.slice(11, 16))
+    const linhas = await linhasDosItens(b.itens, vendedor, lisboa.slice(11, 16))
     if (!linhas?.length) return falha('invalido')
     const { bruto } = totais({ linhas })
     if (bruto <= 0) return falha('invalido')
@@ -76,7 +82,7 @@ export async function POST(req: Request) {
       codigoPromocional: txt(b.codigo, 50).toUpperCase(),
       linhas,
       pagamentos: p!.pagamentos,
-      responsavel: autor,
+      responsavel: vendedor,
       criadoPor: autor,
     })
     await registarHistorico('booking', String(venda._id), 'criado', autor)
