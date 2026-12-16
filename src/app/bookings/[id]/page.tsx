@@ -38,7 +38,7 @@ type Encomenda = {
 }
 type Booking = ValoresBooking & {
   _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
-  cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }
+  cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }; reservaDe?: { _id: string; numero: string; nomeCliente: string }
   responsavel?: { nome?: string }; criadoPor?: { nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]; inquerito?: Inquerito
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
   barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
@@ -233,6 +233,7 @@ export default function PaginaBooking() {
                 <Item rotulo={t.pessoas} valor={String(b.pessoas)} />
                 <Item rotulo={t.codigoPromocional} valor={b.codigoPromocional} />
                 <Item rotulo={t.enquiry} valor={b.enquiry ? <Link href={`/crm/leads/${b.enquiry._id}`} className="text-park-700 hover:underline">{b.enquiry.numero}</Link> : ''} />
+                {b.reservaDe && <Item rotulo={t.pa_da} valor={<Link href={`/bookings/${b.reservaDe._id}`} className="text-park-700 hover:underline">{b.reservaDe.numero} · {b.reservaDe.nomeCliente}</Link>} />}
                 <Item rotulo={t.responsavel} valor={b.responsavel?.nome} />
                 {b.estado === 'cancelled' && <Item rotulo={t.motivoCancelamento} valor={b.motivoCancelamento} />}
                 <Item rotulo={t.descricao} valor={b.descricao} largo />
@@ -339,7 +340,7 @@ export default function PaginaBooking() {
 }
 
 function nomeCampo(t: TextosBooking, campo: string) {
-  const extra: Record<string, string> = { produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto }
+  const extra: Record<string, string> = { venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto }
   return extra[campo] ?? ((t as any)[campo] as string) ?? campo
 }
 

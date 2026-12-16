@@ -29,6 +29,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     const booking: any = await Booking.findById(params.id)
       .populate('cliente', 'nome apelido')
       .populate('enquiry', 'numero')
+      .populate('reservaDe', 'numero nomeCliente')
       .lean()
     if (!booking) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [historico, reserva, tarefasAbertas] = await Promise.all([

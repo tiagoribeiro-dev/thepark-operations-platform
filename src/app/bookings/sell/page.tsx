@@ -4,12 +4,18 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { CheckCircleIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
-import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON, emitirFatura } from '../Loja'
+import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON, emitirFatura, type Produto } from '../Loja'
+import { categoriaDaLinha } from '@/lib/crm/comissoes'
 
 type Feita = { titulo: string; total: number | null; nota: string; ver?: { id: string; numero: string } }
 
+// Das experiências, aqui só se vende o Play Again
+const A_VENDA = ['experience', ...BALCAO]
+const ePlayAgain = (p: Produto) => categoriaDaLinha(p) === 'play_again'
+const soPlayAgain = (p: Produto) => p.categoria !== 'experience' || ePlayAgain(p)
+
 // Venda ao balcão (como no POS): produtos, pagamento e já está. Também se pode pôr na conta de uma reserva de hoje
-// ou registar como autoconsumo de quem tem a sessão iniciada.
+// ou registar como autoconsumo de quem tem a sessão iniciada. Um Play Again é sempre uma venda à parte, com o nome de quem o comprou.
 export default function Venda() {
   const t = useTextosBooking()
   const carrinho = useCarrinho()
@@ -17,7 +23,12 @@ export default function Venda() {
   const [fiscal, setFiscal] = useState(FISCAL_VAZIO)
   const [reservas, setReservas] = useState<{ _id: string; hora: string; nomeCliente: string; estado: string }[]>([])
   const [reservaId, setReservaId] = useState('')
-  const pag = usePagamento(faturacao, total, !!reservaId) // o que vai para a conta de uma reserva fatura-se na reserva
+  const [comprador, setComprador] = useState<string | null>(null) // null = o nome da reserva escolhida
+  const reserva = reservas.find(r => r._id === reservaId)
+  const playAgain = itens.some(x => ePlayAgain(x.produto))
+  const quem = comprador ?? reserva?.nomeCliente ?? ''
+  const contaId = playAgain ? '' : reservaId
+  const pag = usePagamento(faturacao, total, !!contaId) // o que vai para a conta de uma reserva fatura-se na reserva
   const eu = useSession().data?.user?.name ?? ''
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aGuardar, setAGuardar] = useState(false)
@@ -30,13 +41,12 @@ export default function Venda() {
       .then(j => setReservas(j.bookings.filter((b: any) => b.estado !== 'cancelled'))).catch(() => {})
   }, [])
 
-  const reserva = reservas.find(r => r._id === reservaId)
-  const auto = pag.metodo === 'auto'
-  const depois = pag.metodo === 'depois'
+  const auto = pag.metodo === 'auto' && !playAgain
+  const depois = pag.metodo === 'depois' && !!contaId
   const real = METODOS.includes(pag.metodo)
 
   const pedir = () => {
-    const falta = !pag.metodo ? t.v_escolha : real ? pag.falta : ''
+    const falta = playAgain && !quem.trim() ? t.pa_falta : !(real || auto || depois) ? t.v_escolha : real ? pag.falta : ''
     setErro(falta)
     if (!falta) setAConfirmar(true)
   }
@@ -51,14 +61,16 @@ export default function Venda() {
         setFeita({ titulo: t.k_auto_ok, total: null, nota: eu })
       } else {
         const r = await postJSON('/api/crm/vendas', {
-          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: reservaId,
+          itens: carrinho.paraGravar, pagamentos: real ? pag.pagamentos : [], codigo: carrinho.codigo?.codigo, empresa: fiscal, bookingId: contaId,
+          ...(playAgain ? { comprador: quem, reservaDe: reservaId } : {}),
         })
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : '')
-        let nota = reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
+        let nota = playAgain ? t.pa_de.replace('{n}', quem.trim()) : reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
         if (real && pag.saiJa) {
           const f = await emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome })
-          nota = f.erro !== undefined ? t.v_fatura_falhou.replace('{e}', f.erro || t.erro) : `${f.numero}. ${f.impressora ? t.v_fatura_ok : t.fat_impressora_off}`
+          const fatura = f.erro !== undefined ? t.v_fatura_falhou.replace('{e}', f.erro || t.erro) : `${f.numero}. ${f.impressora ? t.v_fatura_ok : t.fat_impressora_off}`
+          nota = [nota, fatura].filter(Boolean).join(' ')
         }
         setFeita({ titulo: t.v_feita, total: v.total, nota, ver: { id: v._id, numero: v.numero } })
       }
@@ -66,6 +78,7 @@ export default function Venda() {
       pag.limpar()
       setFiscal(FISCAL_VAZIO)
       setReservaId('')
+      setComprador(null)
     } catch (e: any) {
       setErro(e?.message || t.erro)
     }
@@ -92,11 +105,23 @@ export default function Venda() {
           <h1 className="text-2xl font-bold text-gray-900 flex items-center gap-2"><ShoppingCartIcon className="h-7 w-7 text-park-600" />{t.v_titulo}</h1>
           <p className="text-gray-500">{t.v_desc}</p>
         </div>
-        <EscolherProdutos carrinho={carrinho} permitidas={BALCAO} />
+        <EscolherProdutos carrinho={carrinho} permitidas={A_VENDA} so={soPlayAgain} nomes={{ experience: 'Play Again' }} />
       </section>
       <aside className="lg:sticky lg:top-28 bg-white rounded-2xl shadow-md border border-gray-100 p-5 space-y-4">
         <ResumoCarrinho carrinho={carrinho} semComissao={auto} />
-        {reservas.length > 0 && !auto && (
+        {playAgain && (
+          <fieldset className="rounded-xl border border-park-200 bg-park-50 p-3 space-y-2">
+            <legend className="px-1 text-sm font-semibold text-gray-700">{t.pa_quem}</legend>
+            {reservas.length > 0 && (
+              <select value={reservaId} onChange={e => { setReservaId(e.target.value); setComprador(null) }} aria-label={t.pa_reserva} className={caixa}>
+                <option value="">{t.pa_reserva}</option>
+                {reservas.map(r => <option key={r._id} value={r._id}>{r.hora} · {r.nomeCliente}</option>)}
+              </select>
+            )}
+            <input value={quem} onChange={e => setComprador(e.target.value)} maxLength={160} placeholder={t.pa_nome} aria-label={t.pa_nome} className={caixa} />
+          </fieldset>
+        )}
+        {reservas.length > 0 && !auto && !playAgain && (
           <label className="block text-sm font-semibold text-gray-700">
             {t.k_conta}
             <select value={reservaId} onChange={e => { setReservaId(e.target.value); if (!e.target.value && depois) pag.setMetodo('') }} className={`${caixa} mt-1 font-normal`}>
@@ -107,9 +132,9 @@ export default function Venda() {
         )}
         <div className="space-y-2">
           <p className="text-sm font-semibold text-gray-700">{t.v_pagamento}</p>
-          <Pagamento p={pag} extras={reservaId ? [['depois', t.k_pagam_depois]] : [['auto', t.k_auto]]} />
+          <Pagamento p={pag} extras={contaId ? [['depois', t.k_pagam_depois]] : playAgain ? [] : [['auto', t.k_auto]]} />
         </div>
-        {real && !reservaId && (
+        {real && !contaId && (
           <details className="rounded-xl border border-gray-200 p-3">
             <summary className="text-sm font-semibold text-gray-700 cursor-pointer">{t.k_dados_fatura}</summary>
             <div className="mt-2"><DadosFatura v={fiscal} aoMudar={setFiscal} /></div>
@@ -123,7 +148,7 @@ export default function Venda() {
       </aside>
       {aConfirmar && (
         <Confirmar
-          texto={auto ? t.k_conf_auto.replace('{n}', eu) : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}
+          texto={auto ? t.k_conf_auto.replace('{n}', eu) : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : `${playAgain ? `${t.pa_de.replace('{n}', quem.trim())} ` : ''}${t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}`}
           aoNao={() => setAConfirmar(false)}
           aoSim={finalizar}
         />

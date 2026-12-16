@@ -145,9 +145,9 @@ export function Cartoes({ carrinho, lista }: { carrinho: Carrinho; lista: Produt
   )
 }
 
-/** Pesquisa + categorias + cartões. Sem categoria inicial começa pelos mais usados. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida. */
-export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, inicial, so, depois }: {
-  carrinho: Carrinho; permitidas: string[]; aoCategoria?: (c: string) => void; inicial?: string; so?: (p: Produto) => boolean; depois?: (categoria: string) => ReactNode
+/** Pesquisa + categorias + cartões. Sem categoria inicial começa pelos mais usados. so = esconder alguns produtos; depois = o que aparece a seguir à categoria escolhida; nomes = outro nome para uma categoria. */
+export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, inicial, so, depois, nomes }: {
+  carrinho: Carrinho; permitidas: string[]; aoCategoria?: (c: string) => void; inicial?: string; so?: (p: Produto) => boolean; depois?: (categoria: string) => ReactNode; nomes?: Record<string, string>
 }) {
   const t = useTextosBooking()
   const { produtos } = carrinho
@@ -223,7 +223,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
                     ativa ? 'bg-park-600 border-park-600 text-white' : 'bg-white border-park-200 text-park-800 hover:border-park-500 hover:bg-park-50'
                   }`}
                 >
-                  {c === 'mais' ? t.mais_usados : t.categorias[c] ?? c}
+                  {c === 'mais' ? t.mais_usados : nomes?.[c] ?? t.categorias[c] ?? c}
                 </button>
               )
             })}
@@ -254,7 +254,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
       ) : (
         aMostrar.map(([cat, lista]) => (
           <div key={cat}>
-            {busca.trim() && <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{t.categorias[cat] ?? cat}</h2>}
+            {busca.trim() && <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-500 mb-2">{nomes?.[cat] ?? t.categorias[cat] ?? cat}</h2>}
             <Cartoes carrinho={carrinho} lista={lista} />
           </div>
         ))

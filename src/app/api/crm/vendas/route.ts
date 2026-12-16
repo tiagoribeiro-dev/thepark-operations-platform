@@ -14,16 +14,18 @@ export const dynamic = 'force-dynamic'
 const METODOS = ['cash', 'card', 'mbway', 'transfer', 'voucher']
 const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 
-// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], codigo, empresa, bookingId }
+// POST { itens: [{ produtoId, quantidade, descontoCentimos }], pagamentos: [{ metodo, valorCentimos }], codigo, empresa, bookingId, comprador, reservaDe }
 // Sem bookingId: venda ao balcão já paga (Booking do tipo "sale", sem cliente nem campos, para usar a mesma fatura).
 // Com bookingId: junta os produtos à conta dessa reserva (ex. 10 finos da empresa X); sem pagamentos = pagam depois.
+// Um Play Again é uma venda à parte: comprador = quem o comprou, reservaDe = a reserva dessa pessoa (não mexe na conta dela).
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const falha = (error: string, status = 400) => NextResponse.json({ error }, { status })
   const bookingId = b?.bookingId || ''
-  if (bookingId && !mongoose.Types.ObjectId.isValid(bookingId)) return falha('invalido')
+  const reservaDe = b?.reservaDe || ''
+  if ([bookingId, reservaDe].some(id => id && !mongoose.Types.ObjectId.isValid(id))) return falha('invalido')
   const partes: any[] = Array.isArray(b?.pagamentos) ? b.pagamentos : []
   if (partes.length ? !partes.every(x => METODOS.includes(x?.metodo) && x.valorCentimos > 0) : !bookingId) return falha('invalido')
   try {
@@ -54,6 +56,9 @@ export async function POST(req: Request) {
       return NextResponse.json({ _id: bookingId, numero: r.numero, total: bruto }, { status: 201 })
     }
 
+    const comprador = txt(b.comprador, 160)
+    const dela: any = reservaDe ? await Booking.findOne({ _id: reservaDe, tipo: { $ne: 'sale' } }).select('cliente nomeCliente').lean() : null
+    if (reservaDe && !dela) return falha('invalido')
     const e = b.empresa ?? {}
     const empresa = { nome: txt(e.nome, 200), nif: txt(e.nif, 30), po: txt(e.po, 50), email: txt(e.email, 200).toLowerCase(), morada: txt(e.morada, 300), cidade: txt(e.cidade, 80), codigoPostal: txt(e.codigoPostal, 20), pais: /^[A-Z]{2}$/.test(e.pais) ? e.pais : 'PT' }
     const venda = await Booking.create({
@@ -63,7 +68,9 @@ export async function POST(req: Request) {
       origem: 'walk_in',
       data: lisboa.slice(0, 10),
       hora: lisboa.slice(11, 16),
-      nomeCliente: empresa.nome.slice(0, 160) || 'Consumidor Final',
+      nomeCliente: comprador || empresa.nome.slice(0, 160) || 'Consumidor Final',
+      reservaDe: dela?._id,
+      cliente: dela && dela.nomeCliente === comprador ? dela.cliente : undefined, // pode ter comprado outra pessoa do grupo
       empresa,
       descricao: resumo.slice(0, 500),
       codigoPromocional: txt(b.codigo, 50).toUpperCase(),
@@ -73,6 +80,7 @@ export async function POST(req: Request) {
       criadoPor: autor,
     })
     await registarHistorico('booking', String(venda._id), 'criado', autor)
+    if (dela) await registarHistorico('booking', reservaDe, 'alterado', autor, [{ campo: 'venda', de: null, para: `${venda.numero}: ${resumo}`.slice(0, 500) }])
     return NextResponse.json({ _id: String(venda._id), numero: venda.numero, total: bruto }, { status: 201 })
   } catch (e) {
     console.error('Erro ao registar venda:', e)

@@ -91,6 +91,7 @@ const BookingSchema = new Schema(
     telefoneCliente: { type: String, maxlength: 30, default: '' },
     tipoCliente: { type: String, enum: ['B2C', 'B2B'], default: 'B2C' },
     enquiry: { type: Schema.Types.ObjectId, ref: 'Enquiry' },
+    reservaDe: { type: Schema.Types.ObjectId, ref: 'Booking' }, // numa venda de Play Again: a reserva de quem o comprou
     codigoPromocional: { type: String, maxlength: 50, default: '' },
 
     linhas: { type: [LinhaSchema], default: [] }, // Booking Products
