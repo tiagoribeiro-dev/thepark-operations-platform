@@ -1111,7 +1111,8 @@
 
         // A pessoa está disponível do slot s ao slot e (exclusive) deste dia?
         const disponivel = (emp: Employee, dayIdx: number, s: number, e: number) => {
-          if (foraDoHorario(emp.role) && emp.code !== 'TR') return false;
+          // O TR só entra no horário à mão (pedido do Tiago, 16 dez 2026): ao gerar nunca recebe turnos
+          if (emp.code === 'TR' || foraDoHorario(emp.role)) return false;
           if (!emp.unavailable) return true;
 
           const currentDate = new Date(startOfWeek);
