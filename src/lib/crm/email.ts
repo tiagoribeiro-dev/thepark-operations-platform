@@ -45,6 +45,28 @@ async function guardarNosEnviados(mensagem: SendMailOptions) {
 export const textoParaHtml = (texto: string) =>
   `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
 
+/**
+ * As imagens dos modelos (public/email) vão dentro do email. Num link, o Outlook bloqueia-as e o cliente vê quadrados brancos.
+ * Se uma não se conseguir ler, essa fica com o link: o email tem de sair na mesma.
+ */
+export async function imagensDentro(html: string) {
+  const nomes = Array.from(new Set(Array.from(html.matchAll(/src="https:\/\/office\.thepark\.pt\/email\/([\w.-]+)"/g), m => m[1])))
+  const imagens: { filename: string; content: Buffer; cid: string; contentDisposition: 'inline' }[] = []
+  await Promise.all(nomes.map(async nome => {
+    const url = `https://office.thepark.pt/email/${nome}`
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(8000) })
+      if (!r.ok) throw new Error(`HTTP ${r.status}`)
+      const cid = `${nome}@thepark.pt`
+      imagens.push({ filename: nome, content: Buffer.from(await r.arrayBuffer()), cid, contentDisposition: 'inline' })
+      html = html.replaceAll(`src="${url}"`, `src="cid:${cid}"`)
+    } catch (e) {
+      console.error('Imagem do email ficou com o link:', nome, (e as Error)?.message)
+    }
+  }))
+  return { html, imagens }
+}
+
 const ENDERECO = /^[^\s@,;]+@[^\s@,;]+\.[^\s@,;]+$/
 /** "a@x.pt, b@y.pt" -> lista válida (no máximo 10), ou null se algum endereço for inválido */
 export function enderecos(v: unknown): string[] | null {
@@ -73,7 +95,8 @@ export async function enviarEmail(m: {
     secure: true,
     auth: { user: cfg.utilizador, pass: cfg.password },
   })
-  const html = m.html ?? textoParaHtml(m.texto)
+  const html = m.html ?? textoParaHtml(m.texto) // este é o que fica na conversa do Office, com os links das imagens
+  const comImagens = await imagensDentro(html)
   const mensagem: SendMailOptions = {
     messageId: `<${randomUUID()}@${cfg.utilizador.split('@')[1]}>`,
     date: new Date(),
@@ -83,10 +106,10 @@ export async function enviarEmail(m: {
     bcc: m.bcc || undefined,
     subject: m.assunto,
     text: m.texto,
-    html,
+    html: comImagens.html,
     inReplyTo: m.inReplyTo || undefined,
     references: m.references?.length ? m.references : undefined,
-    attachments: m.anexos,
+    attachments: [...(m.anexos ?? []), ...comImagens.imagens],
     headers: m.cabecalhos,
   }
   const info = await transporte.sendMail(mensagem)

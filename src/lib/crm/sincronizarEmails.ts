@@ -52,7 +52,8 @@ async function sincronizar(): Promise<number> {
     for (const { uid, assunto, numero } of candidatos) {
       const completo = await cliente.fetchOne(String(uid), { source: true }, { uid: true })
       if (!completo || !completo.source) continue
-      const email = await simpleParser(completo.source)
+      // skipImageLinks: as imagens citadas na resposta (as nossas e as assinaturas) não ficam guardadas dentro do html
+      const email = await simpleParser(completo.source, { skipImageLinks: true })
       const de = email.from?.value?.[0]?.address?.toLowerCase() ?? ''
       if (de === cfg.utilizador.toLowerCase()) continue // emails nossos
       const messageId = email.messageId
