@@ -17,6 +17,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 // POST { comecar: true, minutos? } -> começa o bar aberto agora, com a duração escolhida (sem ela, a do produto)
 // POST { pausar: true } / { retomar: true } -> pára e continua a contagem (o tempo em pausa não conta)
 // POST { parar: true } -> acaba o bar aberto antes do tempo (não se retoma)
+// POST { reset: true } -> o tempo volta ao princípio, por começar (as bebidas registadas ficam)
 // POST { pack: 'bar-aberto' | 'bebidas', itens: [{ produtoId, quantidade }] } -> bebidas servidas: ficam na reserva e saem do stock do Cloudware (sem fatura)
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
@@ -55,6 +56,12 @@ export async function POST(req: Request, { params }: Ctx) {
     if (c.parar === true) {
       const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: { $ne: null }, barAbertoFim: null }, { $set: { barAbertoFim: new Date() } })
       if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: null, para: 'terminado (STOP)' }])
+      return NextResponse.json({ ok: true })
+    }
+
+    if (c.reset === true) {
+      const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: { $ne: null } }, { $unset: { barAbertoInicio: 1, barAbertoMinutos: 1, barAbertoPausa: 1, barAbertoPausadoMs: 1, barAbertoFim: 1 } })
+      if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: null, para: 'reset ao tempo' }])
       return NextResponse.json({ ok: true })
     }
 

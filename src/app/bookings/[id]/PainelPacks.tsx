@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon, StopIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking } from '../textos'
 import { useCarrinho, Confirmar, EscolherProdutos, postJSON, type Produto } from '../Loja'
 
@@ -28,7 +28,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const [aviso, setAviso] = useState('')
   const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 120)
   const [aEnviar, setAEnviar] = useState(false)
-  const [aParar, setAParar] = useState(false) // a perguntar se tem a certeza
+  const [aPerguntar, setAPerguntar] = useState<'parar' | 'reset' | null>(null) // a perguntar se tem a certeza
   const [agora, setAgora] = useState(() => Date.now())
   useEffect(() => {
     const i = setInterval(() => setAgora(Date.now()), 1000)
@@ -69,6 +69,10 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const servidasPack = soma(doPack('bebidas'))
   const faltam = pack ? pack.maximo - servidasPack : 0
 
+  const botaoReset = (
+    <button type="button" onClick={() => setAPerguntar('reset')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40"><ArrowPathIcon className={`h-5 w-5 ${aEnviar ? 'animate-spin' : ''}`} />Reset</button>
+  )
+
   return (
     <section className="bg-white rounded-2xl shadow-sm border-2 border-amber-200 p-5 sm:p-6">
       <div className={`grid gap-6 ${bar && pack ? 'lg:grid-cols-2' : ''}`}>
@@ -95,15 +99,19 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
               <div className={`rounded-xl px-4 py-3 ${pausa ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
                 <p className="text-4xl font-bold tabular-nums">{relogio(restante)}</p>
                 <p className="text-sm font-medium">{pausa ? t.bar_pausado.replace('{p}', hora(pausa)) : t.bar_decorre.replace('{i}', hora(ini)).replace('{f}', hora(fim))}</p>
-                <div className="mt-3 flex gap-2">
+                <div className="mt-3 flex flex-wrap sm:flex-nowrap gap-2">
                   <button type="button" onClick={() => enviar(pausa ? { retomar: true } : { pausar: true })} disabled={aEnviar} className={`${botao} bg-white border-2 border-current hover:bg-gray-50`}>
                     {aEnviar ? t.p_a_guardar : pausa ? <><PlayIcon className="h-5 w-5" />{t.bar_retomar}</> : <><PauseIcon className="h-5 w-5" />{t.bar_pausar}</>}
                   </button>
-                  <button type="button" onClick={() => setAParar(true)} disabled={aEnviar} className="shrink-0 flex items-center gap-1.5 px-4 rounded-2xl font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"><StopIcon className="h-5 w-5" />STOP</button>
+                  <button type="button" onClick={() => setAPerguntar('parar')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"><StopIcon className="h-5 w-5" />STOP</button>
+                  {botaoReset}
                 </div>
               </div>
             ) : (
-              <p className="rounded-xl bg-gray-100 text-gray-700 px-4 py-3 font-medium">{t.bar_acabou.replace('{f}', hora(fim)).replace('{i}', hora(ini))}</p>
+              <div className="flex flex-wrap sm:flex-nowrap gap-2">
+                <p className="basis-full sm:basis-0 grow rounded-xl bg-gray-100 text-gray-700 px-4 py-3 font-medium">{t.bar_acabou.replace('{f}', hora(fim)).replace('{i}', hora(ini))}</p>
+                {botaoReset}
+              </div>
             )}
             {!!ini && (
               <button type="button" onClick={() => setARegistar('bar-aberto')} className={`${botao} bg-park-600 text-white hover:bg-park-700`}>
@@ -139,12 +147,12 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
           pack={aRegistar}
           limite={aRegistar === 'bebidas' ? faltam : undefined}
           registadas={soma(doPack(aRegistar))}
-          bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }), parar: () => setAParar(true) } : undefined}
+          bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }), parar: () => setAPerguntar('parar') } : undefined}
           aoFechar={() => setARegistar(null)}
           aoRegistar={async a => { setAviso(a); await aoMudar() }}
         />
       )}
-      {aParar && <Confirmar texto={t.bar_parar_confirmar} aoNao={() => setAParar(false)} aoSim={() => { setAParar(false); enviar({ parar: true }) }} />}
+      {aPerguntar && <Confirmar texto={aPerguntar === 'parar' ? t.bar_parar_confirmar : t.bar_reset_confirmar} aoNao={() => setAPerguntar(null)} aoSim={() => { setAPerguntar(null); enviar({ [aPerguntar]: true }) }} />}
     </section>
   )
 }
