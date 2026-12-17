@@ -41,7 +41,7 @@ type Booking = ValoresBooking & {
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }; reservaDe?: { _id: string; numero: string; nomeCliente: string }
   responsavel?: { nome?: string }; partilha?: { id: string; nome: string }[]; criadoPor?: { id?: string; nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]; inquerito?: Inquerito
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
-  barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoPausadoMs?: number
+  barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoFim?: string; barAbertoPausadoMs?: number
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
   documentos?: string[] // nºs dos feitos no Cloudware e juntados à mão
 }
@@ -214,7 +214,7 @@ export default function PaginaBooking() {
       ) : (
         <>
         <PainelMensagens id={id} mensagens={b.mensagens ?? []} aoMudar={carregar} />
-        {!['cancelled', 'no_show'].includes(b.estado) && <PainelPacks id={id} packs={packs} barEstado={{ inicio: b.barAbertoInicio, minutos: b.barAbertoMinutos, pausa: b.barAbertoPausa, pausadoMs: b.barAbertoPausadoMs }} bebidas={b.bebidasPacks ?? []} aoMudar={carregar} />}
+        {!['cancelled', 'no_show'].includes(b.estado) && <PainelPacks id={id} packs={packs} barEstado={{ inicio: b.barAbertoInicio, minutos: b.barAbertoMinutos, pausa: b.barAbertoPausa, fim: b.barAbertoFim, pausadoMs: b.barAbertoPausadoMs }} bebidas={b.bebidasPacks ?? []} aoMudar={carregar} />}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="space-y-4">
             {b.encomenda?.id ? <PainelEncomenda e={b.encomenda} /> : null}

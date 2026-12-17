@@ -16,6 +16,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 
 // POST { comecar: true, minutos? } -> começa o bar aberto agora, com a duração escolhida (sem ela, a do produto)
 // POST { pausar: true } / { retomar: true } -> pára e continua a contagem (o tempo em pausa não conta)
+// POST { parar: true } -> acaba o bar aberto antes do tempo (não se retoma)
 // POST { pack: 'bar-aberto' | 'bebidas', itens: [{ produtoId, quantidade }] } -> bebidas servidas: ficam na reserva e saem do stock do Cloudware (sem fatura)
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
@@ -39,15 +40,21 @@ export async function POST(req: Request, { params }: Ctx) {
       return NextResponse.json({ ok: true })
     }
     if (c.pausar === true) {
-      const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: { $ne: null }, barAbertoPausa: null }, { $set: { barAbertoPausa: new Date() } })
+      const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: { $ne: null }, barAbertoPausa: null, barAbertoFim: null }, { $set: { barAbertoPausa: new Date() } })
       if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: null, para: 'em pausa' }])
       return NextResponse.json({ ok: true })
     }
     if (c.retomar === true) {
       if (!b.barAbertoPausa) return NextResponse.json({ ok: true }) // já estava a contar (ex. dois cliques)
       const pausa = Math.max(0, Date.now() - new Date(b.barAbertoPausa).getTime())
-      const r = await Booking.updateOne({ _id: params.id, barAbertoPausa: b.barAbertoPausa }, { $unset: { barAbertoPausa: 1 }, $inc: { barAbertoPausadoMs: pausa } })
+      const r = await Booking.updateOne({ _id: params.id, barAbertoPausa: b.barAbertoPausa, barAbertoFim: null }, { $unset: { barAbertoPausa: 1 }, $inc: { barAbertoPausadoMs: pausa } })
       if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: 'em pausa', para: 'retomado' }])
+      return NextResponse.json({ ok: true })
+    }
+
+    if (c.parar === true) {
+      const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: { $ne: null }, barAbertoFim: null }, { $set: { barAbertoFim: new Date() } })
+      if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: null, para: 'terminado (STOP)' }])
       return NextResponse.json({ ok: true })
     }
 

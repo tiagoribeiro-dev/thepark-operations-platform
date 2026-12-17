@@ -184,7 +184,7 @@ const pt = {
   // Bar aberto e pack de bebidas
   bar_titulo: 'Bar aberto', bar_info: '{n} pessoas · {d}', bar_comecar: 'Começar bar aberto', bar_confirmar: 'Começar agora? O bar aberto acaba às {f}.',
   bar_decorre: 'A decorrer: começou às {i} e acaba às {f}.', bar_acabou: 'Terminou às {f} (começou às {i}).',
-  bar_duracao: 'Duração', bar_registadas: '{n} bebidas registadas', bar_pausar: 'Pausar', bar_retomar: 'Retomar', bar_pausado: 'Em pausa desde as {p}.',
+  bar_duracao: 'Duração', bar_registadas: '{n} bebidas registadas', bar_pausar: 'Pausar', bar_retomar: 'Retomar', bar_pausado: 'Em pausa desde as {p}.', bar_parar_confirmar: 'O bar aberto acaba já e não dá para retomar.',
   pk_titulo: 'Pack de bebidas', pk_faltam: 'Faltam {n} bebidas', pk_info: '{n} bebidas ({p} pessoas × 2)', pk_conta: '{s} servidas · faltam {f}',
   pk_registar: 'Registar bebidas', pk_servidas: 'Bebidas servidas ({n})', pk_nenhuma: 'Ainda não se registou nenhuma.',
   pk_pagas: 'Já estão pagas no pack: não se cobram. Cada bebida sai logo do stock do Cloudware.', pk_botao: 'Registar {n} bebida(s)',
@@ -465,7 +465,7 @@ const en: typeof pt = {
   escolher_produto: '— Choose product —', juntar_produtos: 'Add products', juntar_a_reserva: 'Add to booking', mais_usados: 'Most used',
   bar_titulo: 'Open bar', bar_info: '{n} people · {d}', bar_comecar: 'Start open bar', bar_confirmar: 'Start now? The open bar ends at {f}.',
   bar_decorre: 'Running: started at {i}, ends at {f}.', bar_acabou: 'Ended at {f} (started at {i}).',
-  bar_duracao: 'Duration', bar_registadas: '{n} drinks registered', bar_pausar: 'Pause', bar_retomar: 'Resume', bar_pausado: 'Paused since {p}.',
+  bar_duracao: 'Duration', bar_registadas: '{n} drinks registered', bar_pausar: 'Pause', bar_retomar: 'Resume', bar_pausado: 'Paused since {p}.', bar_parar_confirmar: 'The open bar ends now and cannot be resumed.',
   pk_titulo: 'Drinks pack', pk_faltam: '{n} drinks left', pk_info: '{n} drinks ({p} people × 2)', pk_conta: '{s} served · {f} left',
   pk_registar: 'Record drinks', pk_servidas: 'Drinks served ({n})', pk_nenhuma: 'None recorded yet.',
   pk_pagas: 'Already paid in the pack: not charged. Each drink leaves the Cloudware stock straight away.', pk_botao: 'Record {n} drink(s)',

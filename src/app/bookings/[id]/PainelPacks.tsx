@@ -1,12 +1,12 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon } from '@heroicons/react/24/outline'
+import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon, StopIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking } from '../textos'
-import { useCarrinho, EscolherProdutos, postJSON, type Produto } from '../Loja'
+import { useCarrinho, Confirmar, EscolherProdutos, postJSON, type Produto } from '../Loja'
 
 // Bar aberto (conta o tempo, com pausas) e pack de bebidas (conta as bebidas): o que se serve fica na reserva e sai do stock.
 export type Packs = { barAberto?: { pessoas: number; minutos: number }; bebidas?: { maximo: number } }
-type BarEstado = { inicio?: string; minutos?: number; pausa?: string; pausadoMs?: number }
+type BarEstado = { inicio?: string; minutos?: number; pausa?: string; fim?: string; pausadoMs?: number }
 type Pack = 'bar-aberto' | 'bebidas'
 type Bebida = { _id: string; pack: Pack; nome: string; quantidade: number; data: string; stock: string; utilizador?: { nome?: string } }
 
@@ -28,6 +28,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const [aviso, setAviso] = useState('')
   const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 120)
   const [aEnviar, setAEnviar] = useState(false)
+  const [aParar, setAParar] = useState(false) // a perguntar se tem a certeza
   const [agora, setAgora] = useState(() => Date.now())
   useEffect(() => {
     const i = setInterval(() => setAgora(Date.now()), 1000)
@@ -63,8 +64,8 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const ini = barEstado.inicio ? new Date(barEstado.inicio).getTime() : 0
   const pausa = barEstado.pausa ? new Date(barEstado.pausa).getTime() : 0
   const parado = (barEstado.pausadoMs ?? 0) + (pausa ? agora - pausa : 0)
-  const restante = ini ? (barEstado.minutos ?? bar?.minutos ?? 0) * 60_000 - (agora - ini - parado) : 0
-  const fim = agora + restante // se não houver mais pausas
+  const restante = ini && !barEstado.fim ? (barEstado.minutos ?? bar?.minutos ?? 0) * 60_000 - (agora - ini - parado) : 0
+  const fim = barEstado.fim ?? agora + restante // se não houver mais pausas
   const servidasPack = soma(doPack('bebidas'))
   const faltam = pack ? pack.maximo - servidasPack : 0
 
@@ -94,9 +95,12 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
               <div className={`rounded-xl px-4 py-3 ${pausa ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
                 <p className="text-4xl font-bold tabular-nums">{relogio(restante)}</p>
                 <p className="text-sm font-medium">{pausa ? t.bar_pausado.replace('{p}', hora(pausa)) : t.bar_decorre.replace('{i}', hora(ini)).replace('{f}', hora(fim))}</p>
-                <button type="button" onClick={() => enviar(pausa ? { retomar: true } : { pausar: true })} disabled={aEnviar} className={`${botao} mt-3 bg-white border-2 border-current hover:bg-gray-50`}>
-                  {aEnviar ? t.p_a_guardar : pausa ? <><PlayIcon className="h-5 w-5" />{t.bar_retomar}</> : <><PauseIcon className="h-5 w-5" />{t.bar_pausar}</>}
-                </button>
+                <div className="mt-3 flex gap-2">
+                  <button type="button" onClick={() => enviar(pausa ? { retomar: true } : { pausar: true })} disabled={aEnviar} className={`${botao} bg-white border-2 border-current hover:bg-gray-50`}>
+                    {aEnviar ? t.p_a_guardar : pausa ? <><PlayIcon className="h-5 w-5" />{t.bar_retomar}</> : <><PauseIcon className="h-5 w-5" />{t.bar_pausar}</>}
+                  </button>
+                  <button type="button" onClick={() => setAParar(true)} disabled={aEnviar} className="shrink-0 flex items-center gap-1.5 px-4 rounded-2xl font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"><StopIcon className="h-5 w-5" />STOP</button>
+                </div>
               </div>
             ) : (
               <p className="rounded-xl bg-gray-100 text-gray-700 px-4 py-3 font-medium">{t.bar_acabou.replace('{f}', hora(fim)).replace('{i}', hora(ini))}</p>
@@ -135,11 +139,12 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
           pack={aRegistar}
           limite={aRegistar === 'bebidas' ? faltam : undefined}
           registadas={soma(doPack(aRegistar))}
-          bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }) } : undefined}
+          bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }), parar: () => setAParar(true) } : undefined}
           aoFechar={() => setARegistar(null)}
           aoRegistar={async a => { setAviso(a); await aoMudar() }}
         />
       )}
+      {aParar && <Confirmar texto={t.bar_parar_confirmar} aoNao={() => setAParar(false)} aoSim={() => { setAParar(false); enviar({ parar: true }) }} />}
     </section>
   )
 }
@@ -169,7 +174,7 @@ function Lista({ t, lista, aoAnular }: { t: ReturnType<typeof useTextosBooking>;
 }
 
 /** Escolher as bebidas servidas, como na Venda, mas sem cobrar. */
-type BarNaJanela = { tempo: string; pausado: boolean; aEnviar: boolean; mudar: () => void }
+type BarNaJanela = { tempo: string; pausado: boolean; aEnviar: boolean; mudar: () => void; parar: () => void }
 function RegistarBebidas({ id, pack, limite, registadas, bar, aoFechar, aoRegistar }: { id: string; pack: Pack; limite?: number; registadas: number; bar?: BarNaJanela; aoFechar: () => void; aoRegistar: (aviso: string) => Promise<void> }) {
   const t = useTextosBooking()
   const carrinho = useCarrinho(1)
@@ -210,6 +215,7 @@ function RegistarBebidas({ id, pack, limite, registadas, bar, aoFechar, aoRegist
               <button type="button" onClick={bar.mudar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-current hover:bg-gray-50 disabled:opacity-50">
                 {bar.aEnviar ? t.p_a_guardar : bar.pausado ? <><PlayIcon className="h-4 w-4" />{t.bar_retomar}</> : <><PauseIcon className="h-4 w-4" />{t.bar_pausar}</>}
               </button>
+              <button type="button" onClick={bar.parar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"><StopIcon className="h-4 w-4" />STOP</button>
             </span>
           )}
           <button type="button" onClick={aoFechar} aria-label={t.cancelar} className="p-2 rounded-full text-gray-500 hover:bg-gray-100"><XMarkIcon className="h-6 w-6" /></button>
