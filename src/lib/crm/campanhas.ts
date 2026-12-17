@@ -5,8 +5,8 @@ import Booking from '@/models/crm/Booking'
 import Campanha from '@/models/crm/Campanha'
 import Cliente from '@/models/crm/Cliente'
 import { mudancasConsentimento } from './clientes'
-import { enviarEmail, textoParaHtml } from './email'
-import { preencherTemplate } from './templates'
+import { enviarEmail } from './email'
+import { preencherTemplate, textoParaHtml } from './templates'
 
 export type Grupo = { tipoReserva?: string; de?: string; ate?: string; idioma?: string }
 export type Destinatario = { cliente: unknown; email: string; nome: string; apelido?: string }

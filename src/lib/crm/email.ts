@@ -6,7 +6,7 @@
 import { randomUUID } from 'crypto'
 import { ImapFlow } from 'imapflow'
 import nodemailer, { type SendMailOptions } from 'nodemailer'
-import { escapar } from './templates'
+import { textoParaHtml } from './templates'
 
 const SERVIDOR = 'ssl0.ovh.net' // enviar (465) e receber (993)
 
@@ -41,12 +41,8 @@ async function guardarNosEnviados(mensagem: SendMailOptions) {
   }
 }
 
-/** Texto simples -> HTML (mantém parágrafos e quebras de linha). */
-export const textoParaHtml = (texto: string) =>
-  `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
-
 /**
- * As imagens dos modelos (public/email) vão dentro do email. Num link, o Outlook bloqueia-as e o cliente vê quadrados brancos.
+ * As imagens dos modelos (public/email e as que a equipa meteu) vão dentro do email. Num link, o Outlook bloqueia-as e o cliente vê quadrados brancos.
  * Se uma não se conseguir ler, essa fica com o link: o email tem de sair na mesma.
  */
 export async function imagensDentro(html: string) {

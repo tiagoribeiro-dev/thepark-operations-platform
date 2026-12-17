@@ -1,9 +1,10 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { PlusIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, CodeBracketIcon, DocumentDuplicateIcon, PhotoIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CAMPOS_TEMPLATE, preencherTemplate } from '@/lib/crm/templates'
+import { CAMPOS_TEMPLATE, MAX_HTML, preencherTemplate, textoParaHtml } from '@/lib/crm/templates'
 import EmailHtml from '../EmailHtml'
+import { enviarImagem, lerHtml } from './ficheiros'
 
 type Template = { _id?: string; nome: string; descricao?: string; assunto: string; corpo: string; html?: string; idioma: 'pt' | 'en'; ativo: boolean; uso?: string }
 
@@ -21,11 +22,15 @@ type Usos = Record<string, { nota: string; botao: string; reserva?: string }>
 const TXT = {
   pt: {
     titulo: 'Modelos de email', novo: 'Novo modelo', nome: 'Nome do modelo', idioma: 'Idioma', assunto: 'Assunto',
-    corpo: 'Mensagem', ativo: 'Ativo (aparece ao escrever emails)', guardar: 'Guardar', apagar: 'Apagar', vazio: 'Ainda não há modelos.',
+    corpo: 'Mensagem', estado: 'Estado', ativo: 'Ativo (a equipa vê)', inativo_op: 'Inativo (escondido)', inativos: 'Inativos: a equipa não os vê', guardar: 'Guardar', apagar: 'Apagar', vazio: 'Ainda não há modelos.',
     campos: 'Clique para inserir um campo:', previa: 'Pré-visualização (com dados de exemplo)', guardado: 'Guardado.',
     erro: 'Preencha o nome, o assunto e a mensagem.', confirmar: 'Apagar este modelo?', inativo: 'inativo',
     escolha: 'Escolha um modelo à esquerda ou crie um novo.',
-    descricao: 'Descrição (só a equipa a vê)', mexer: 'É assim que o cliente o recebe. Clique no texto para o mudar.',
+    descricao: 'Descrição (só a equipa a vê)', mexer: 'É assim que o cliente o recebe. Clique no texto para o mudar, ou numa imagem para lhe mudar o tamanho.',
+    clonar: 'Clonar', copia: '{n} (cópia)', clonado: 'Esta é a cópia. Mude o que quiser e carregue em Guardar.', a_guardar: 'A guardar…', a_apagar: 'A apagar…',
+    imagem: 'Inserir imagem', html: 'Inserir ficheiro HTML', a_inserir: 'A inserir…', dica: 'Clique primeiro no sítio onde quer pôr, por exemplo na assinatura. Se o HTML tiver imagens à parte, escolha-as ao mesmo tempo.',
+    sem_html: 'Escolha um ficheiro .html ou .htm.', erro_imagem: 'Não foi possível inserir a imagem. Use um ficheiro PNG, JPG ou GIF.', erro_html: 'Não foi possível ler este ficheiro.', falhou: 'Não foi possível guardar. Tente outra vez.', grande: 'O modelo ficou grande demais. Use um HTML mais pequeno.',
+    faltam: 'Imagens que não vieram com o ficheiro: {n}. Insira-as com o botão "Inserir imagem".', com_link: 'Imagens que ficaram noutro site: {n}. O Outlook pode não as mostrar ao cliente: insira-as com o botão "Inserir imagem".',
     usos: {
       pre_reserva: { nota: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]' },
       carrinho: { nota: 'Este email é enviado sozinho 1 hora depois de alguém começar uma reserva no site e não pagar. O {{reserva}} é o que escolheu e o {{botao}} é o botão "Concluir a reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
@@ -33,11 +38,15 @@ const TXT = {
   },
   en: {
     titulo: 'Email Templates', novo: 'New Template', nome: 'Template name', idioma: 'Language', assunto: 'Subject',
-    corpo: 'Body', ativo: 'Active (shown when writing emails)', guardar: 'Save', apagar: 'Delete', vazio: 'No templates yet.',
+    corpo: 'Body', estado: 'Status', ativo: 'Active (team sees it)', inativo_op: 'Inactive (hidden)', inativos: 'Inactive: hidden from the team', guardar: 'Save', apagar: 'Delete', vazio: 'No templates yet.',
     campos: 'Click to insert a merge field:', previa: 'Preview (sample data)', guardado: 'Saved.',
     erro: 'Fill in the name, subject and body.', confirmar: 'Delete this template?', inativo: 'inactive',
     escolha: 'Pick a template on the left or create a new one.',
-    descricao: 'Description (team only)', mexer: 'This is what the customer gets. Click the text to change it.',
+    descricao: 'Description (team only)', mexer: 'This is what the customer gets. Click the text to change it, or an image to resize it.',
+    clonar: 'Clone', copia: '{n} (copy)', clonado: 'This is the copy. Change what you need and press Save.', a_guardar: 'Saving…', a_apagar: 'Deleting…',
+    imagem: 'Insert image', html: 'Insert HTML file', a_inserir: 'Inserting…', dica: 'First click where you want it, for example in the signature. If the HTML has separate images, pick them at the same time.',
+    sem_html: 'Pick an .html or .htm file.', erro_imagem: 'Could not insert the image. Use a PNG, JPG or GIF file.', erro_html: 'Could not read this file.', falhou: 'Could not save. Try again.', grande: 'The template is too big. Use a smaller HTML.',
+    faltam: 'Images that did not come with the file: {n}. Add them with "Insert image".', com_link: 'Images still on another website: {n}. Outlook may not show them to the customer: add them with "Insert image".',
     usos: {
       pre_reserva: { nota: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]' },
       carrinho: { nota: 'This email is sent 1 hour after someone starts a booking on the website and does not pay. {{reserva}} is what they chose and {{botao}} is the "Concluir a reserva" button. Our address, email and phone always go at the end.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
@@ -51,6 +60,9 @@ export default function EmailTemplates() {
   const [lista, setLista] = useState<Template[]>([])
   const [atual, setAtual] = useState<Template | null>(null)
   const [aviso, setAviso] = useState('')
+  const [aFazer, setAFazer] = useState<'' | 'guardar' | 'apagar' | 'imagem' | 'html'>('')
+  const [versao, setVersao] = useState(0) // muda quando se abre outro modelo, para o editor começar de novo
+  const cursorRef = useRef<number | null>(null) // onde se estava a escrever no modelo só com texto; null = no fim
   const corpoRef = useRef<HTMLTextAreaElement>(null)
   const molduraRef = useRef<HTMLIFrameElement>(null)
   const uso = atual?.uso ? t.usos[atual.uso] : undefined
@@ -62,6 +74,58 @@ export default function EmailTemplates() {
   useEffect(() => { carregar() }, [carregar])
 
   const mudar = <K extends keyof Template>(k: K, v: Template[K]) => setAtual(a => (a ? { ...a, [k]: v } : a))
+
+  const abrir = (m: Template, nota = '') => { setAtual(m); setAviso(nota); setVersao(v => v + 1); cursorRef.current = null }
+
+  // Mete HTML onde está o cursor (sem cursor, no fim). bloco = não cabe a meio de um parágrafo, vai para baixo dele
+  const meter = (novo: string, bloco: boolean) => {
+    const d = molduraRef.current?.contentDocument
+    if (!d?.body) {
+      const corte = cursorRef.current ?? Infinity
+      setAtual(a => {
+        if (!a) return a
+        const [antes, depois] = [a.corpo.slice(0, corte), a.corpo.slice(corte)]
+        return { ...a, html: (antes.trim() && textoParaHtml(antes)) + novo + (depois.trim() && textoParaHtml(depois)) }
+      })
+      return
+    }
+    const sel = d.getSelection()
+    const r = sel?.rangeCount && d.body.contains(sel.getRangeAt(0).endContainer) ? sel.getRangeAt(0) : null
+    const aqui = r && (r.endContainer.nodeType === 1 ? r.endContainer as Element : r.endContainer.parentElement)
+    const pedaco = d.createRange().createContextualFragment(novo)
+    const paragrafo = bloco && aqui?.closest('p,h1,h2,h3,h4,ul,ol')
+    if (paragrafo) paragrafo.after(pedaco)
+    else if (r) { r.collapse(false); r.insertNode(pedaco) }
+    else d.body.append(pedaco)
+    d.dispatchEvent(new Event('input')) // o EmailHtml passa a mudança para o modelo
+  }
+
+  const meterImagem = async (f: File) => {
+    setAFazer('imagem')
+    setAviso('')
+    try {
+      const { url, largura } = await enviarImagem(f)
+      const n = Math.min(largura, 300)
+      meter(`<img src="${url}" alt="" width="${n}" style="width:${n}px;max-width:100%;height:auto">`, false)
+    } catch { setAviso(t.erro_imagem) }
+    setAFazer('')
+  }
+
+  const meterHtml = async (fs: File[]) => {
+    const ficheiro = fs.find(f => /\.html?$/i.test(f.name))
+    if (!ficheiro) return setAviso(t.sem_html)
+    setAFazer('html')
+    setAviso('')
+    try {
+      const { html, faltam, comLink } = await lerHtml(ficheiro, fs.filter(f => f !== ficheiro))
+      if (html.length > MAX_HTML) setAviso(t.grande)
+      else {
+        meter(html, true)
+        setAviso([faltam && t.faltam.replace('{n}', String(faltam)), comLink && t.com_link.replace('{n}', String(comLink))].filter(Boolean).join(' '))
+      }
+    } catch { setAviso(t.erro_html) }
+    setAFazer('')
+  }
 
   // Insere {{campo}} onde está o cursor na mensagem
   const inserir = (campo: string) => {
@@ -82,22 +146,28 @@ export default function EmailTemplates() {
 
   const guardar = async () => {
     if (!atual) return
+    if ((atual.html?.length ?? 0) > MAX_HTML) return setAviso(t.grande)
     setAviso('')
+    setAFazer('guardar')
     const r = await fetch(atual._id ? `/api/crm/email-templates/${atual._id}` : '/api/crm/email-templates', {
       method: atual._id ? 'PATCH' : 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(atual),
-    })
-    if (!r.ok) return setAviso(t.erro)
+    }).catch(() => null)
+    setAFazer('')
+    if (!r?.ok) return setAviso(r?.status === 400 ? t.erro : t.falhou)
     const j = await r.json()
-    if (!atual._id) setAtual({ ...atual, _id: j._id })
+    if (!atual._id) setAtual(a => (a ? { ...a, _id: j._id } : a))
     setAviso(t.guardado)
     carregar()
   }
 
   const apagar = async () => {
     if (!atual?._id || !confirm(t.confirmar)) return
-    await fetch(`/api/crm/email-templates/${atual._id}`, { method: 'DELETE' })
+    setAFazer('apagar')
+    const r = await fetch(`/api/crm/email-templates/${atual._id}`, { method: 'DELETE' }).catch(() => null)
+    setAFazer('')
+    if (!r?.ok) return setAviso(t.falhou)
     setAtual(null)
     carregar()
   }
@@ -109,7 +179,7 @@ export default function EmailTemplates() {
       <section className="bg-white rounded-lg border border-gray-200">
         <div className="p-4 border-b border-gray-200 flex items-center">
           <h1 className="text-xl font-bold text-gray-900 mr-auto">{t.titulo}</h1>
-          <button onClick={() => { setAtual({ ...VAZIO }); setAviso('') }} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">
+          <button onClick={() => abrir({ ...VAZIO })} disabled={!!aFazer} className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-60">
             <PlusIcon className="h-4 w-4" />
             {t.novo}
           </button>
@@ -118,11 +188,13 @@ export default function EmailTemplates() {
           <p className="p-4 text-sm text-gray-400">{t.vazio}</p>
         ) : (
           <ul className="divide-y divide-gray-100">
-            {lista.map(tp => (
+            {[...lista.filter(x => x.ativo), ...lista.filter(x => !x.ativo)].map((tp, i, todos) => (
               <li key={tp._id}>
+                {!tp.ativo && (i === 0 || todos[i - 1].ativo) && <p className="px-4 pt-4 pb-1 text-xs font-semibold text-amber-800">{t.inativos}</p>}
                 <button
-                  onClick={() => { setAtual(tp); setAviso('') }}
-                  className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${atual?._id === tp._id ? 'bg-park-50' : ''}`}
+                  onClick={() => abrir(tp)}
+                  disabled={!!aFazer}
+                  className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 ${tp.ativo ? '' : 'opacity-60'} ${atual?._id === tp._id ? 'bg-park-50' : ''}`}
                 >
                   <span className="font-medium text-gray-900">{tp.nome}</span>
                   <span className="ml-2 text-xs text-gray-500 uppercase">{tp.idioma}</span>
@@ -139,9 +211,9 @@ export default function EmailTemplates() {
           <p className="text-sm text-gray-400">{t.escolha}</p>
         ) : (
           <div className="space-y-4">
-            {aviso && <p className="text-sm bg-park-50 text-park-800 border border-park-100 rounded-md px-3 py-2">{aviso}</p>}
+            {aviso && <p role="status" className="text-sm bg-park-50 text-park-800 border border-park-100 rounded-md px-3 py-2">{aviso}</p>}
             {uso && <p className="text-sm bg-amber-50 text-amber-900 rounded-md px-3 py-2">{uso.nota}</p>}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <label className="block sm:col-span-2">
                 <span className="block text-xs font-medium text-gray-600 mb-1">{t.nome}</span>
                 <input value={atual.nome} onChange={e => mudar('nome', e.target.value)} maxLength={120} className={campo} />
@@ -153,6 +225,15 @@ export default function EmailTemplates() {
                   <option value="en">English</option>
                 </select>
               </label>
+              {!atual.uso && (
+                <label className="block">
+                  <span className="block text-xs font-medium text-gray-600 mb-1">{t.estado}</span>
+                  <select value={atual.ativo ? '1' : ''} onChange={e => mudar('ativo', !!e.target.value)} className={`${campo} ${atual.ativo ? '' : 'bg-amber-50 text-amber-900'}`}>
+                    <option value="1">{t.ativo}</option>
+                    <option value="">{t.inativo_op}</option>
+                  </select>
+                </label>
+              )}
             </div>
             {!uso && (
               <label className="block">
@@ -174,21 +255,29 @@ export default function EmailTemplates() {
                 ))}
               </div>
             </div>
+            {/* Os emails automáticos são montados pelo sistema, só com texto */}
+            {!atual.uso && (
+              <div className="flex flex-wrap items-center gap-2">
+                {([['imagem', PhotoIcon, 'image/*', (fs: File[]) => meterImagem(fs[0])], ['html', CodeBracketIcon, '.html,.htm,image/*', meterHtml]] as const).map(([qual, Icone, aceita, fazer]) => (
+                  <label key={qual} className={`flex items-center gap-1.5 px-3 py-1.5 text-sm border border-park-300 text-park-800 rounded-md focus-within:ring-2 focus-within:ring-park-500 ${aFazer ? 'opacity-60' : 'cursor-pointer hover:bg-park-50'}`}>
+                    {aFazer === qual ? <ArrowPathIcon className="h-4 w-4 animate-spin" /> : <Icone className="h-4 w-4" />}
+                    {aFazer === qual ? t.a_inserir : t[qual]}
+                    <input type="file" accept={aceita} multiple={qual === 'html'} disabled={!!aFazer} className="sr-only"
+                      onChange={e => { const fs = Array.from(e.target.files ?? []); e.target.value = ''; if (fs.length) fazer(fs) }} />
+                  </label>
+                ))}
+                <p className="text-xs text-gray-500 basis-full">{t.dica}</p>
+              </div>
+            )}
             {atual.html ? (
               <div>
                 <p className="text-xs text-gray-600 mb-1">{t.mexer}</p>
-                <EmailHtml key={atual._id} moldura={molduraRef} html={atual.html} titulo={t.corpo} aoMudar={(html, corpo) => setAtual(a => (a ? { ...a, html, corpo } : a))} />
+                <EmailHtml key={versao} moldura={molduraRef} html={atual.html} titulo={t.corpo} aoMudar={(html, corpo) => setAtual(a => (a ? { ...a, html, corpo } : a))} />
               </div>
             ) : (
               <label className="block">
                 <span className="block text-xs font-medium text-gray-600 mb-1">{t.corpo}</span>
-                <textarea ref={corpoRef} value={atual.corpo} onChange={e => mudar('corpo', e.target.value)} maxLength={20000} rows={12} className={campo} />
-              </label>
-            )}
-            {!atual.uso && (
-              <label className="flex items-center gap-2 text-sm text-gray-700">
-                <input type="checkbox" checked={atual.ativo} onChange={e => mudar('ativo', e.target.checked)} className="h-4 w-4 accent-park-600" />
-                {t.ativo}
+                <textarea ref={corpoRef} value={atual.corpo} onChange={e => mudar('corpo', e.target.value)} onBlur={e => { cursorRef.current = e.target.selectionEnd }} maxLength={20000} rows={12} className={campo} />
               </label>
             )}
 
@@ -201,8 +290,13 @@ export default function EmailTemplates() {
             </div>}
 
             <div className="flex justify-end gap-2">
-              {atual._id && !atual.uso && <button onClick={apagar} className="px-4 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50">{t.apagar}</button>}
-              <button onClick={guardar} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700">{t.guardar}</button>
+              {atual._id && !atual.uso && <button onClick={apagar} disabled={!!aFazer} className="px-4 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50 disabled:opacity-60">{aFazer === 'apagar' ? t.a_apagar : t.apagar}</button>}
+              {atual._id && !atual.uso && (
+                <button onClick={() => abrir({ ...atual, _id: undefined, nome: t.copia.replace('{n}', atual.nome.slice(0, 110)) }, t.clonado)} disabled={!!aFazer} className="flex items-center gap-1.5 px-4 py-1.5 text-sm border border-gray-300 text-gray-800 rounded-md hover:bg-gray-50 disabled:opacity-60">
+                  <DocumentDuplicateIcon className="h-4 w-4" />{t.clonar}
+                </button>
+              )}
+              <button onClick={guardar} disabled={!!aFazer} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-60">{aFazer === 'guardar' ? t.a_guardar : t.guardar}</button>
             </div>
           </div>
         )}

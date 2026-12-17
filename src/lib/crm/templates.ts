@@ -32,6 +32,10 @@ type DadosEnquiry = {
 export const escapar = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+/** Texto simples -> HTML (mantém parágrafos e quebras de linha). */
+export const textoParaHtml = (texto: string) =>
+  `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
+
 /** Troca {{campo}} pelos dados da Enquiry. Campos desconhecidos ficam como estão. html = o texto é HTML (o que o cliente escreveu não pode virar código). */
 export function preencherTemplate(texto: string, e: DadosEnquiry, html = false): string {
   const { hora = e.horaPretendida ?? '', minutos: dura, dias, ate } = e.bloqueio ?? {}
@@ -58,6 +62,16 @@ export function preencherTemplate(texto: string, e: DadosEnquiry, html = false):
   }
   return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (todo, campo) => (campo in valores ? (html ? escapar(valores[campo]) : valores[campo]) : todo))
 }
+
+/** Onde estão as imagens dos emails: só as deste endereço vão dentro do email (ver imagensDentro) */
+export const IMAGENS_EMAIL = 'https://office.thepark.pt/email/'
+export const MAX_IMAGEM = 1024 * 1024
+
+/** O tipo pelos primeiros bytes, porque o nome do ficheiro pode enganar. null = não serve para emails */
+export const tipoDaImagem = (b: Uint8Array) =>
+  b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 ? 'png'
+    : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff ? 'jpg'
+      : b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46 && b[3] === 0x38 ? 'gif' : null
 
 /** Tamanho máximo do HTML de um email */
 export const MAX_HTML = 100_000

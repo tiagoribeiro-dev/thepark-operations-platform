@@ -3,10 +3,10 @@
 import Atividade from '@/models/crm/Atividade'
 import EmailTemplate from '@/models/crm/EmailTemplate'
 import Enquiry from '@/models/crm/Enquiry'
-import { configEmail, enviarEmail, textoParaHtml } from '@/lib/crm/email'
+import { configEmail, enviarEmail } from '@/lib/crm/email'
 import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { registarHistorico } from '@/lib/crm/historico'
-import { assuntoComNumero, preencherTemplate } from '@/lib/crm/templates'
+import { assuntoComNumero, preencherTemplate, textoParaHtml } from '@/lib/crm/templates'
 
 const MODELOS = {
   pt: {
