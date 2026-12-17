@@ -1,4 +1,5 @@
 import { FASES, FASES_FECHADAS, ORIGENS_ENQUIRY, TIPOS_EVENTO } from '@/models/crm/Enquiry'
+import { nomesResponsaveis } from './responsaveis'
 import { tipoLead } from './tipoLead'
 
 const naLista = (lista: readonly string[], v: string) => { const i = lista.indexOf(v); return i < 0 ? undefined : i }
@@ -10,11 +11,11 @@ const VALORES: Record<string, (l: any) => string | number | undefined> = {
   tipoCliente: tipoLead,
   tipoEvento: l => naLista(TIPOS_EVENTO, l.tipoEvento), fase: l => naLista(FASES, l.fase), origem: l => naLista(ORIGENS_ENQUIRY, l.origem),
   parada: l => (FASES_FECHADAS.includes(l.fase) ? undefined : -data(l.ultimoMovimento ?? l.createdAt)!), // menos dias sem mexer primeiro; as fechadas não mostram dias
-  responsavel: l => (l.enviada?.todos ? 'Todos os funcionários' : l.responsavel?.nome),
+  responsavel: l => (l.enviada?.todos ? 'Todos os funcionários' : nomesResponsaveis(l)),
   dataPretendida: l => l.dataPretendida, pessoas: l => l.pessoas || undefined, createdAt: l => data(l.createdAt), criadoPor: l => l.criadoPor?.nome,
 }
 /** Campos que é preciso ler da base de dados para ordenar por qualquer coluna */
-export const CAMPOS_ORDEM = 'nome apelido numero empresa telefone email tipoCliente tipoEvento fase origem ultimoMovimento enviada.todos responsavel dataPretendida pessoas createdAt criadoPor'
+export const CAMPOS_ORDEM = 'nome apelido numero empresa telefone email tipoCliente tipoEvento fase origem ultimoMovimento enviada.todos responsavel outrosResponsaveis dataPretendida pessoas createdAt criadoPor'
 
 const collator = new Intl.Collator('pt', { numeric: true, sensitivity: 'base' })
 

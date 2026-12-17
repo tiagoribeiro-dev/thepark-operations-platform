@@ -62,6 +62,17 @@ const vendas = (eu: string, mes: string) => pagas.filter(x => x.pessoa === eu &&
 assert.deepStrictEqual(vendas('a', '2026-12'), [['festas', 10000]])
 assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
 assert.deepStrictEqual(vendas('b', '2026-11'), [])
+// Lead com várias pessoas: divide-se em partes iguais, e as partes somam o total ao cêntimo
+const linha = (produto: string, id: string, precoCentimos = 12300) => ({ quantidade: 1, precoCentimos, taxaIva: 23, nome: produto, produto, utilizador: { id } })
+const CATS: Record<string, any> = { tb: { categoria: 'teambuilding' }, fino: { categoria: 'drinks' }, pa: { codigo: 'play-again' } }
+const repartir = (linhas: any[], partilha: string[] | undefined, pago?: number) => vendasPagas([{ _id: 2, numero: 'BKN-2', nomeCliente: 'X', tipo: 'teambuilding', responsavel: { id: 'chefe' }, criadoPor: { id: 'chefe' }, partilha: partilha?.map(id => ({ id, nome: id })), linhas, pagamentos: [{ valorCentimos: pago ?? linhas.reduce((t, l) => t + l.precoCentimos, 0), data: '2026-12-05T10:00:00Z' }] }], p => CATS[p as string])
+  .map(v => [v.pessoa, v.tipo, v.base, v.dividida])
+assert.deepStrictEqual(repartir([linha('tb', 'a')], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2]]) // 100 € sem IVA: 5 € a 5% passam a 2,50 € para cada
+assert.deepStrictEqual(repartir([linha('tb', 'chefe')], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2]]) // quem fez a reserva não é da lead
+assert.deepStrictEqual(repartir([linha('tb', 'a'), linha('tb', 'b')], ['a', 'b', 'c']).map(v => v[2]), [6667, 6666, 6667])
+assert.deepStrictEqual(repartir([linha('tb', 'a')], ['a', 'b'], -12300).map(v => v[2]), [-5000, -5000]) // devolução
+assert.deepStrictEqual(repartir([linha('tb', 'a'), linha('fino', 'host', 1230), linha('pa', 'b', 1230)], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2], ['host', 'bar', 1000, undefined], ['b', 'play_again', 1000, undefined]])
+assert.deepStrictEqual(repartir([linha('tb', 'a')], undefined), [['a', 'teambuilding', 10000, undefined]]) // uma pessoa só: como até aqui
 // As percentagens só valem no mês em que foram postas
 const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': { festas: 5 } }, {})
 assert.deepStrictEqual([ano2026.length, ano2026[11].base, ano2026[11].percentagens.festas, ano2026[11].percentagens.bar, ano2026[11].valor], [12, 10000, 5, 5, 500])

@@ -4,6 +4,7 @@ import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
 import Atividade from '@/models/crm/Atividade'
 import EmailMensagem from '@/models/crm/EmailMensagem'
 import Booking from '@/models/crm/Booking'
+import { nomesResponsaveis } from '@/lib/crm/responsaveis'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
@@ -39,7 +40,7 @@ export async function GET(req: Request) {
       Enquiry.countDocuments(abertas),
       Enquiry.countDocuments({ ...minhas, fase: 'new' }),
       Enquiry.countDocuments(paradas),
-      Enquiry.find(paradas).sort({ ultimoMovimento: 1 }).limit(12).select('nome apelido empresa fase ultimoMovimento responsavel').lean<any[]>(),
+      Enquiry.find(paradas).sort({ ultimoMovimento: 1 }).limit(12).select('nome apelido empresa fase ultimoMovimento responsavel outrosResponsaveis').lean<any[]>(),
       Enquiry.find({ ...abertas, dataLimite: { $gt: '', $lte: hoje } }).sort({ dataLimite: 1 }).limit(12).select('nome apelido empresa fase dataLimite telefone').lean<any[]>(),
       Enquiry.find({ ...minhas, fase: 'slots_blocked', booking: null, bloqueio: { $exists: true } }).sort({ 'bloqueio.aceiteEm': -1, 'bloqueio.ate': 1 }).limit(12).select('nome apelido empresa bloqueio').lean<any[]>(),
       Atividade.find({ ...(gestor ? {} : { $or: [{ 'responsavel.id': eu }, { responsavel: null, 'utilizador.id': eu }] }), tipo: 'task', concluida: false }).sort({ dataLimite: 1 }).limit(50).lean<any[]>(),
@@ -54,7 +55,7 @@ export async function GET(req: Request) {
     return NextResponse.json({
       eu,
       clientes, novos30, abertas: nAbertas, novas: nNovas, paradas: nParadas,
-      listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: l.responsavel?.nome ?? '' })),
+      listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: nomesResponsaveis(l) })),
       followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),
       bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio })),
       tarefas: tarefas.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), entidade: x.entidade, leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),

@@ -4,6 +4,7 @@ import Atividade from '@/models/crm/Atividade'
 import Enquiry from '@/models/crm/Enquiry'
 import { getEmployees } from '@/lib/employeeService'
 import { eGestor, podeVer } from '@/lib/permissoes'
+import { leadsDe } from './responsaveis'
 
 /** Filtro das leads que a pessoa pode ver. Admins e managers: todas. Os funcionários: as B2C que são deles,
  *  as que um admin lhes enviou (a eles ou a todos) e as que têm uma tarefa por fazer para eles. */
@@ -13,8 +14,8 @@ export async function leadsVisiveis(sessao: Session): Promise<Record<string, any
   const comTarefa = await Atividade.distinct('entidadeId', { entidade: 'enquiry', tipo: 'task', concluida: false, 'responsavel.id': eu })
   return {
     $or: [
-      { tipoCliente: { $ne: 'B2B' }, $or: [{ 'criadoPor.id': eu }, { 'responsavel.id': eu }] },
-      { 'responsavel.id': eu, 'enviada.em': { $exists: true } },
+      { tipoCliente: { $ne: 'B2B' }, $or: [{ 'criadoPor.id': eu }, leadsDe(eu)] },
+      { ...leadsDe(eu), 'enviada.em': { $exists: true } },
       { 'enviada.todos': true },
       { _id: { $in: comTarefa } },
     ],

@@ -1,4 +1,5 @@
 // Contas dos dashboards (leads e reservas). Puro: recebe os registos já lidos, não vai à base de dados.
+import { nomesResponsaveis } from './responsaveis'
 import { totais } from './precos'
 import { fimDeSemana } from './feriados'
 import { camposDoGrupo, CAMPOS, SESSAO_MIN } from './campos'
@@ -38,7 +39,7 @@ export type Mudanca = { de: string; para: string; em: Date }
 export type Lead = {
   _id: unknown; fase: string; faseAnterior?: string; faseDesde?: Date; createdAt: Date; contactadaEm?: Date; ultimoMovimento?: Date
   dataPretendida?: string; tipoCliente?: string; tipoEvento?: string; origem?: string; motivoPerda?: string
-  nome?: string; apelido?: string; empresa?: string; responsavel?: { nome?: string }; proveniencia?: { formulario?: string; campanha?: string }
+  nome?: string; apelido?: string; empresa?: string; responsavel?: { nome?: string }; outrosResponsaveis?: { nome?: string }[]; proveniencia?: { formulario?: string; campanha?: string }
   mudancas: Mudanca[] // do histórico, da mais antiga para a mais recente
 }
 
@@ -102,7 +103,7 @@ export function estatisticasLeads(leads: Lead[], abertas: Lead[], de: string, at
 
   const perdidas = atuais.filter(l => l.fase === 'lost')
   const contar = (l: Lead[], chave: (x: Lead) => string) => agrupar(l, chave).map(([k, g]) => ({ chave: k, n: g.length })).sort((a, b) => b.n - a.n)
-  const curta = (l: Lead) => ({ _id: String(l._id), nome: [l.nome, l.apelido].filter(Boolean).join(' '), empresa: l.empresa ?? '', fase: l.fase, responsavel: l.responsavel?.nome ?? '' })
+  const curta = (l: Lead) => ({ _id: String(l._id), nome: [l.nome, l.apelido].filter(Boolean).join(' '), empresa: l.empresa ?? '', fase: l.fase, responsavel: nomesResponsaveis(l) })
   const paradas = abertas.map(l => ({ ...curta(l), dias: Math.max(0, Math.floor((+agora - +new Date(l.ultimoMovimento ?? l.createdAt)) / DIA)) })).sort((a, b) => b.dias - a.dias)
 
   const semana = Array(7).fill(0) as number[]
@@ -123,7 +124,8 @@ export function estatisticasLeads(leads: Lead[], abertas: Lead[], de: string, at
     tipoCliente: gruposLeads(atuais, agora, l => l.tipoCliente || 'B2C'),
     origem: gruposLeads(atuais, agora, l => l.origem || 'other'),
     tipoEvento: gruposLeads(atuais, agora, l => l.tipoEvento || ''),
-    responsavel: gruposLeads(atuais, agora, l => l.responsavel?.nome || ''),
+    // Uma lead de várias pessoas conta em cada uma delas
+    responsavel: gruposLeads(atuais.flatMap(l => [l, ...(l.outrosResponsaveis ?? []).map(responsavel => ({ ...l, responsavel }))]), agora, l => l.responsavel?.nome || ''),
     campanha: gruposLeads(atuais.filter(l => l.proveniencia?.campanha), agora, l => l.proveniencia!.campanha!),
     formulario: gruposLeads(atuais.filter(l => l.proveniencia?.formulario), agora, l => l.proveniencia!.formulario!),
     meses: dozeMeses(ate).map(mes => {

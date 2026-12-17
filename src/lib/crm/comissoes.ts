@@ -50,7 +50,9 @@ export const outroMes = (mes: string, n: number) => new Date(Date.UTC(Number(mes
 
 /** O que cada pessoa vendeu e os clientes pagaram, por mês, reserva e tipo de venda (CATEGORIAS_COMISSAO), sem IVA.
  *  Cada produto é de quem o juntou; nos antigos, que não o dizem, é do responsável da reserva.
- *  Se a reserva só está paga em parte, conta essa parte de cada produto. */
+ *  Se a reserva só está paga em parte, conta essa parte de cada produto.
+ *  Reserva de uma lead com várias pessoas (partilha): o que uma delas ou quem fez a reserva lá pôs divide-se por todas em partes iguais.
+ *  Fica de fora o Play Again, que é sempre de quem o vendeu, e o que outra pessoa da equipa juntou depois. */
 export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => ProdutoComissao | undefined) {
   return bookings.flatMap(b => {
     const t = totais(b)
@@ -61,20 +63,27 @@ export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => Pr
       const m = meses.get(dia.slice(0, 7)) ?? { pago: 0, pagoEm: '' }
       meses.set(dia.slice(0, 7), { pago: m.pago + p.valorCentimos, pagoEm: dia > m.pagoEm ? dia : m.pagoEm })
     }
-    const grupos = new Map<string, { pessoa: string; tipo: string; linhas: any[] }>()
+    const socios: string[] = (b.partilha ?? []).map((p: any) => p.id)
+    const grupos = new Map<string, { pessoas: string[]; tipo: string; linhas: any[] }>()
     for (const l of b.linhas) {
       const pessoa: string = l.utilizador?.id || b.responsavel?.id
       if (!pessoa || l.precoCentimos === 0) continue
       const tipo: string = categoriaDaLinha(l.produto ? produtoDe(l.produto) : undefined, b.tipo)
-      const g = grupos.get(`${pessoa} ${tipo}`) ?? { pessoa, tipo, linhas: [] }
+      const pessoas = socios.length > 1 && tipo !== 'play_again' && [...socios, b.criadoPor?.id].includes(pessoa) ? socios : [pessoa]
+      const g = grupos.get(`${pessoas} ${tipo}`) ?? { pessoas, tipo, linhas: [] }
       g.linhas.push(l)
-      grupos.set(`${pessoa} ${tipo}`, g)
+      grupos.set(`${pessoas} ${tipo}`, g)
     }
-    return Array.from(meses).filter(([, m]) => m.pago !== 0).flatMap(([mes, m]) => Array.from(grupos.values(), ({ pessoa, tipo, linhas }) => ({
-      pessoa, mes, tipo, id: String(b._id), numero: b.numero as string, nome: b.nomeCliente as string, pagoEm: m.pagoEm,
-      produtos: linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', '),
-      base: Math.round((totais({ linhas }).liquido * m.pago) / (t.bruto + t.descontoGeral)),
-    })))
+    return Array.from(meses).filter(([, m]) => m.pago !== 0).flatMap(([mes, m]) => Array.from(grupos.values()).flatMap(({ pessoas, tipo, linhas }) => {
+      const base = Math.round((totais({ linhas }).liquido * m.pago) / (t.bruto + t.descontoGeral))
+      const ate = (i: number) => Math.round((base * i) / pessoas.length) // as partes somam sempre o total, ao cêntimo
+      return pessoas.map((pessoa, i) => ({
+        pessoa, mes, tipo, id: String(b._id), numero: b.numero as string, nome: b.nomeCliente as string, pagoEm: m.pagoEm,
+        produtos: linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', '),
+        base: ate(i + 1) - ate(i),
+        ...(pessoas.length > 1 ? { dividida: pessoas.length } : {}),
+      }))
+    }))
   }).sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
 }
 

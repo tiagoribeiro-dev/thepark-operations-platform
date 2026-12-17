@@ -10,7 +10,7 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
 import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
-import { lerDestino, mudancaDeEnvio } from '@/lib/crm/enviarLeads'
+import { lerDestino, mudancaDeEnvio, nomeNoHistorico } from '@/lib/crm/enviarLeads'
 import { equipaCrm, podeVerLead } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 
@@ -70,8 +70,8 @@ export async function PATCH(req: Request, { params }: Ctx) {
     // Perdida: as horas da pré-reserva ficam logo livres
     const tirar: Record<string, 1> = d.fase === 'lost' ? { bloqueio: 1 } : {}
 
-    // Enviar a lead a um funcionário (passa a ser o responsável), a todos, ou tirá-la a quem foi enviada ("ninguem"): só admins e managers.
-    if (typeof corpo.responsavelId === 'string') {
+    // Enviar a lead a um ou vários funcionários (passam a ser os responsáveis), a todos, ou tirá-la a quem foi enviada ("ninguem"): só admins e managers.
+    if (typeof corpo.responsavelId === 'string' || Array.isArray(corpo.responsavelId)) {
       if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'gestor' }, { status: 403 })
       const destino = await lerDestino(corpo.responsavelId)
       if (!destino) return NextResponse.json({ error: 'invalido' }, { status: 400 })
@@ -97,7 +97,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
     }
 
     const campos = Object.keys(d).concat('responsavel')
-    const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k !== 'responsavel' ? o?.[k] : o?.enviada?.todos ? 'Todos' : o?.[k]?.nome]))
+    const pick = (o: any) => Object.fromEntries(campos.map(k => [k, k !== 'responsavel' ? o?.[k] : nomeNoHistorico(o ?? {})]))
     const depois = { ...antes, ...novo }
     for (const k of Object.keys(tirar)) delete depois[k]
     await registarHistorico('enquiry', params.id, 'alterado', autor, diferencas(pick(antes), pick(depois)))

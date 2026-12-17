@@ -8,6 +8,7 @@ import { eGestor, podeVer } from '@/lib/permissoes'
 import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
 import { MUDOU } from '../AvisoLeads'
 import EnviarLead, { type Funcionario } from '../EnviarLead'
+import { nomesResponsaveis, responsaveisDe } from '@/lib/crm/responsaveis'
 import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
 import PainelAtividade, { type Atividade, type Historico } from './PainelAtividade'
 import PainelPreReserva from './PainelPreReserva'
@@ -173,7 +174,7 @@ export default function DetalheLead() {
             )}
             {estaAtrasada(e) && <span className="text-xs font-semibold px-2 py-1 rounded-full bg-red-600 text-white">{t.dataLimite}: {t.overdue}</span>}
           </div>
-          {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} enviada={!!e.enviada} />}
+          {aVer && gestor && <EnviarLead lead={id} equipa={funcionarios} aoEnviar={carregar} enviada={!!e.enviada} atuais={responsaveisDe(e).map(r => r.id)} />}
           {aVer && gestor && (
             <button onClick={abrirConta} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 rounded-md hover:bg-park-50">
               <UserPlusIcon className="h-4 w-4" />{e.cliente?.empresaId || e.cliente?.nif ? t.editar_conta : t.criar_conta}
@@ -292,7 +293,7 @@ export default function DetalheLead() {
                 {CAMPOS_CLIENTE.map(k => <Dado key={k} rotulo={t[k]} valor={mostrar(t, k, e[k])} />)}
                 <Dado rotulo={t.cliente} valor={e.cliente && gestor ? <Link href={`/crm/accounts/${e.cliente._id}`} className="text-park-700 hover:underline">{[e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ')}</Link> : e.cliente ? [e.cliente.nome, e.cliente.apelido].filter(Boolean).join(' ') : '—'} />
                 <Dado rotulo={t.criadaPor} valor={`${e.criadoPor?.nome || '—'} · ${new Date(e.createdAt).toLocaleDateString('pt-PT')}`} />
-                <Dado rotulo={t.responsavel} valor={e.enviada?.todos ? t.todos_func : e.responsavel?.nome || '—'} />
+                <Dado rotulo={t.responsavel} valor={e.enviada?.todos ? t.todos_func : nomesResponsaveis(e) || '—'} />
                 {(['formulario', 'pagina', 'campanha'] as const).map(k => (e.proveniencia?.[k] ? <Dado key={k} rotulo={t[k]} valor={e.proveniencia[k]} /> : null))}
               </dl>
             </div>

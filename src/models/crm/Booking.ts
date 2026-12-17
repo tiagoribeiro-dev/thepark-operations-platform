@@ -146,6 +146,7 @@ const BookingSchema = new Schema(
     motivoCancelamento: { type: String, maxlength: 500, default: '' },
     dataCancelamento: { type: Date },
     responsavel: { id: String, nome: String },
+    partilha: { type: [new Schema({ id: String, nome: String }, { _id: false, id: false })], default: undefined }, // a lead era de várias pessoas: a comissão divide-se por estas (ver vendasPagas)
     equipa: { type: [new Schema({ id: String, nome: String }, { _id: false, id: false })], default: [] }, // quem acompanha o grupo (pode não ser quem marcou)
     // Outros contactos (ex. professor, quem paga). Os emails da reserva vão só para o principal (emailCliente).
     contactos: {

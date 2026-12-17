@@ -2,18 +2,20 @@
 import { useState } from 'react'
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import type { Funcionario } from './EnviarLead'
+import EscolherPessoas, { paraEnviar } from './EscolherPessoas'
 import { useTextosEnquiry } from './textos'
 
 /** Janela do "Mudar responsável": a quem vão as leads marcadas na lista. Só para admins e managers. */
 export default function EnviarVarias({ ids, equipa, aoEnviar, aoFechar }: { ids: string[]; equipa: Funcionario[]; aoEnviar: (mensagem: string) => void; aoFechar: () => void }) {
   const t = useTextosEnquiry()
-  const [destino, setDestino] = useState('')
+  const [escolhidos, setEscolhidos] = useState<string[]>([])
   const [aEnviar, setAEnviar] = useState(false)
   const [erro, setErro] = useState(false)
   const fechar = () => { if (!aEnviar) aoFechar() }
 
   const enviar = async () => {
-    const nome = destino === 'todos' ? t.todos_func : equipa.find(f => f.id === destino)?.name ?? ''
+    const destino = paraEnviar(escolhidos)
+    const nome = destino === 'todos' ? t.todos_func : escolhidos.map(id => equipa.find(f => f.id === id)?.name).filter(Boolean).join(', ')
     setErro(false)
     setAEnviar(true)
     const d = await fetch('/api/crm/enquiries/enviar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids, responsavelId: destino }) })
@@ -29,22 +31,18 @@ export default function EnviarVarias({ ids, equipa, aoEnviar, aoFechar }: { ids:
         <h2 className="text-lg font-bold text-gray-900">{t.ev_botao}</h2>
         <p className="mt-1 text-sm text-gray-700">{ids.length ? <b>{t.ev_escolhidas.replace('{q}', String(ids.length))}</b> : t.ev_marcar}</p>
         {ids.length > 0 && (
-          <label className="block mt-4 text-sm font-semibold text-gray-700">
-            {t.ev_para}
-            <select autoFocus value={destino} onChange={e => setDestino(e.target.value)} disabled={aEnviar} className="mt-1 w-full px-3 py-2 border border-gray-300 rounded-md bg-white font-normal">
-              <option value="">{t.ev_quem}</option>
-              {equipa.filter(f => f.crm).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-              <option value="todos">{t.todos_func}</option>
-              <option value="ninguem">{t.tirar_envio}</option>
-            </select>
-          </label>
+          <div className="mt-4">
+            <p className="text-sm font-semibold text-gray-700">{t.ev_para}</p>
+            <div className="mt-1 max-h-[40vh] overflow-y-auto border border-gray-300 rounded-md"><EscolherPessoas equipa={equipa} escolhidos={escolhidos} aoEscolher={setEscolhidos} comTirar desligado={aEnviar} /></div>
+            <p className="mt-2 text-xs text-gray-500">{t.ev_varias}</p>
+          </div>
         )}
         {erro && <p role="alert" className="mt-2 text-sm text-red-700">{t.erro}</p>}
         <div className="mt-5 flex justify-end gap-2">
           <button type="button" autoFocus={!ids.length} disabled={aEnviar} onClick={fechar} className="px-4 py-2 text-sm font-semibold border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-50">{ids.length ? t.cancelar : t.ev_ok}</button>
           {ids.length > 0 && (
-            <button type="button" disabled={aEnviar || !destino} onClick={enviar} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">
-              <PaperAirplaneIcon className={`h-4 w-4 ${aEnviar ? 'animate-pulse' : ''}`} />{aEnviar ? t.a_enviar : destino === 'ninguem' ? t.ev_tirar : t.ev_enviar}
+            <button type="button" disabled={aEnviar || !escolhidos.length} onClick={enviar} className="flex items-center gap-1.5 px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">
+              <PaperAirplaneIcon className={`h-4 w-4 ${aEnviar ? 'animate-pulse' : ''}`} />{aEnviar ? t.a_enviar : escolhidos[0] === 'ninguem' ? t.ev_tirar : escolhidos.length > 1 ? t.ev_enviar_n.replace('{n}', String(escolhidos.length)) : t.ev_enviar}
             </button>
           )}
         </div>

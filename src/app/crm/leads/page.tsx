@@ -16,11 +16,12 @@ import EtiquetaTipo from './EtiquetaTipo'
 import { Cabecalho, PainelFiltros, type Filtro } from './Filtros'
 import type { Funcionario } from './EnviarLead'
 import EnviarVarias from './EnviarVarias'
+import { nomesResponsaveis } from '@/lib/crm/responsaveis'
 import { useTextosEnquiry, ORDEM_FASES, FASES_FECHADAS, corFase, estaAtrasada, dataPT, haQuanto, corParada } from './textos'
 
 type Linha = {
   _id: string; numero: string; titulo: string; fase: string; nome: string; apelido?: string
-  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; criadoPor?: { nome?: string }; enviada?: { todos?: boolean }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
+  dataPretendida?: string; pessoas?: number; responsavel?: { nome?: string }; outrosResponsaveis?: { nome: string }[]; criadoPor?: { nome?: string }; enviada?: { todos?: boolean }; dataLimite?: string; createdAt: string; tipoEvento?: string; origem: string
   email?: string; telefone?: string; tipoCliente?: string; empresa?: string; cliente?: { empresaId?: string }; faseAnterior?: string; ultimoMovimento?: string; bloqueio?: { ate: string; aceiteEm?: string }
 }
 type Resposta = { enquiries: Linha[]; total: number; lidas: number } // lidas = quantos blocos de leads já se leram
@@ -193,7 +194,7 @@ function ListaEnquiries() {
     [t.col_numero, t.col_nome, t.col_apelido, t.empresa, t.tipoCliente, t.col_evento, t.col_fase, t.col_owner, t.col_data, t.col_pessoas, t.origem, t.telefone, t.email, t.col_criado, t.criadaPor, t.col_modificada],
     ...(await lerTudo<Linha>(`/api/crm/enquiries?${chave}`, 'enquiries')).map(e => [
       e.numero, e.nome, e.apelido, e.empresa, tipoLead(e).replace('ST', 'School trip'), t.tiposEvento[e.tipoEvento ?? ''], t.fases[e.fase],
-      e.enviada?.todos ? t.todos_func : e.responsavel?.nome, e.dataPretendida, e.pessoas || null, (t.origens[e.origem] ?? e.origem).split(' (')[0], e.telefone, e.email, dia(e.createdAt), e.criadoPor?.nome, dia(e.ultimoMovimento),
+      e.enviada?.todos ? t.todos_func : nomesResponsaveis(e), e.dataPretendida, e.pessoas || null, (t.origens[e.origem] ?? e.origem).split(' (')[0], e.telefone, e.email, dia(e.createdAt), e.criadoPor?.nome, dia(e.ultimoMovimento),
     ]),
   ]
 
@@ -308,7 +309,7 @@ function ListaEnquiries() {
                   <td className="px-2 py-2 whitespace-nowrap">
                     {!FASES_FECHADAS.includes(e.fase) && <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${corParada(e.ultimoMovimento ?? e.createdAt)}`}>{haQuanto(t, e.ultimoMovimento ?? e.createdAt)}</span>}
                   </td>
-                  <td className="px-2 py-2 text-gray-700">{e.enviada?.todos ? t.todos_func : e.responsavel?.nome}</td>
+                  <td className="px-2 py-2 text-gray-700">{e.enviada?.todos ? t.todos_func : nomesResponsaveis(e)}</td>
                   <td className="px-2 py-2 text-gray-700 whitespace-nowrap">{dataPT(e.dataPretendida)}</td>
                   <td className="px-2 py-2 text-gray-700">{e.pessoas || ''}</td>
                   <td className="px-2 py-2 text-gray-700">{(t.origens[e.origem] ?? e.origem).split(' (')[0]}</td>

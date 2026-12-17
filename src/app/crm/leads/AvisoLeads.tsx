@@ -4,11 +4,12 @@ import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { BellAlertIcon } from '@heroicons/react/24/outline'
 import { eGestor } from '@/lib/permissoes'
+import { nomesResponsaveis, responsaveisDe } from '@/lib/crm/responsaveis'
 import EnviarLead, { type Funcionario } from './EnviarLead'
 import EtiquetaTipo from './EtiquetaTipo'
 import { useTextosEnquiry, haQuanto } from './textos'
 
-type Aviso = { _id: string; nome: string; apelido?: string; empresa?: string; tipoCliente?: string; tipoEvento?: string; createdAt: string; criadoPor?: { id?: string; nome?: string }; responsavel?: { nome?: string }; enviada?: { todos?: boolean; por?: { nome?: string }; em?: string } }
+type Aviso = { _id: string; nome: string; apelido?: string; empresa?: string; tipoCliente?: string; tipoEvento?: string; createdAt: string; criadoPor?: { id?: string; nome?: string }; responsavel?: { id?: string; nome?: string }; outrosResponsaveis?: { id: string; nome: string }[]; enviada?: { todos?: boolean; por?: { nome?: string }; em?: string } }
 
 export const MUDOU = 'avisos-leads' // a etiqueta do menu volta a contar
 
@@ -47,7 +48,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
         {avisos.slice(0, todos ? undefined : 5).map(a => {
           // Os admins veem quem a registou; o funcionário vê quem lha enviou
           const registada = gestor && a.criadoPor?.id
-          const destino = enviadas[a._id] ?? (gestor && a.enviada ? (a.enviada.todos ? t.todos_func : a.responsavel?.nome) : '')
+          const destino = enviadas[a._id] ?? (gestor && a.enviada ? (a.enviada.todos ? t.todos_func : nomesResponsaveis(a)) : '')
           return (
             <li key={a._id} className="flex flex-wrap items-center gap-x-4 gap-y-2 bg-white border border-amber-200 rounded-md px-4 py-3">
               <div className="min-w-0 mr-auto">
@@ -59,7 +60,7 @@ export default function AvisoLeads({ aoEnviar }: { aoEnviar: () => void }) {
               </div>
               {destino && <span className="text-sm font-semibold text-green-800">{t.enviada_a.replace('{n}', destino)}</span>}
               <Link href={`/crm/leads/${a._id}`} className="px-3 py-1.5 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.abrir}</Link>
-              {gestor && <EnviarLead lead={a._id} equipa={equipa} aoEnviar={nome => { setEnviadas(x => ({ ...x, [a._id]: nome })); window.dispatchEvent(new Event(MUDOU)); aoEnviar() }} />}
+              {gestor && <EnviarLead lead={a._id} equipa={equipa} atuais={a.enviada ? responsaveisDe(a).map(r => r.id) : []} aoEnviar={nome => { setEnviadas(x => ({ ...x, [a._id]: nome })); window.dispatchEvent(new Event(MUDOU)); aoEnviar() }} />}
             </li>
           )
         })}

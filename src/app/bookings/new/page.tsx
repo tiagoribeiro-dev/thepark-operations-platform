@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, UserIcon, SparklesIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
+import { nomesResponsaveis } from '@/lib/crm/responsaveis'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
 import { hhmm, horasLivres, minutos, preReservaNoCaminho, verHora, type Ocupacao } from '@/lib/crm/campos'
 import Disponibilidade from '@/app/components/Disponibilidade'
@@ -84,11 +85,13 @@ function NovaReserva() {
 
   // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia, a hora e a atividade
   const lead = params.get('lead') ?? ''
+  const [dividida, setDividida] = useState('')
   useEffect(() => {
     if (!lead) return
     fetch(`/api/crm/enquiries/${lead}`).then(r => (r.ok ? r.json() : null)).then(j => {
       const e = j?.enquiry
       if (!e) return
+      if (e.outrosResponsaveis?.length) setDividida(nomesResponsaveis(e))
       setNome([e.nome, e.apelido].filter(Boolean).join(' '))
       setEmail(e.email ?? '')
       setTelefone(e.telefone ?? '')
@@ -396,7 +399,7 @@ function NovaReserva() {
             <li>{t.pessoas_n.replace('{n}', String(pessoas))} · {dataPT(data)} · <b>{hora}{marcada && `–${hhmm(minutos(hora) + duracao)}`}</b>{!soSala && camposDela.length > 0 && ` · ${t.camposJogo} ${camposDela.join(', ')}`}</li>
             {nome.trim() && <li className="font-medium">{nome}</li>}
           </ul>
-          <ResumoCarrinho carrinho={carrinho} quando={{ data, hora }} />
+          <ResumoCarrinho carrinho={carrinho} dividida={dividida} quando={{ data, hora }} />
           {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
           <div className="flex gap-2">
             {passo > 0 && (

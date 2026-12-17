@@ -8,6 +8,7 @@ import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries
 import { empresaDaLead } from '@/lib/crm/empresas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { leadsDe } from '@/lib/crm/responsaveis'
 import { equipaCrm, leadsVisiveis } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 import { eAdmin } from '@/lib/permissoesServidor'
@@ -43,13 +44,14 @@ export async function GET(req: Request) {
   const por = Math.max(1, Math.min(5000, parseInt(p.get('por') ?? '') || POR_PAGINA))
 
   const filtro: Record<string, any> = {}
+  const e: Record<string, any>[] = [] // condições que têm de ser todas verdade
   if (fases.length) filtro.fase = { [operador('fase')]: fases }
   // "Igual a" mostra as fases pedidas mesmo que estejam fechadas; "diferente de" só tira mais fases à vista
   if (!filtro.fase?.$in && vista !== 'todas' && vista !== 'apagadas') filtro.fase = { $nin: [...FASES_FECHADAS, ...fases] }
   if (vista === 'apagadas') {
     if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'Sem acesso' }, { status: 403 })
   }
-  if (vista === 'minhas') filtro['responsavel.id'] = String(sessao.user.id)
+  if (vista === 'minhas') e.push(leadsDe(String(sessao.user.id)))
   if (vista === 'paradas') filtro.ultimoMovimento = { $lt: new Date(Date.now() - DIAS_PARADA * 86_400_000) }
   const origens = varios('origem', ORIGENS_ENQUIRY)
   if (origens.length) filtro.origem = { [operador('origem')]: origens }
@@ -67,13 +69,22 @@ export async function GET(req: Request) {
   if (criadaDe || criadaAte) filtro.createdAt = { ...(criadaDe ? { $gte: inicio(criadaDe, '00:00') } : {}), ...(criadaAte ? { $lt: inicio(diaSeguinte(criadaAte), '00:00') } : {}) }
   if (expDe || expAte) filtro.dataPretendida = { $gt: '', ...(expDe ? { $gte: expDe } : {}), ...(expAte ? { $lte: expAte } : {}) }
   const responsaveis = lerFiltro((p.get('responsavel') ?? '').slice(0, 2000)).valores
-  if (responsaveis.length && eAdmin(sessao)) filtro['responsavel.id'] = { [operador('responsavel')]: responsaveis.flatMap(r => (r === 'nenhum' ? [null, ''] : [r])) }
+  if (responsaveis.length && eAdmin(sessao)) {
+    const sem = operador('responsavel') === '$nin'
+    const pessoas = responsaveis.filter(r => r !== 'nenhum')
+    const condicoes = [
+      { 'responsavel.id': { [operador('responsavel')]: [...pessoas, ...(responsaveis.includes('nenhum') ? [null, ''] : [])] } },
+      { 'outrosResponsaveis.id': { [operador('responsavel')]: pessoas } },
+    ]
+    e.push(sem ? { $and: condicoes } : { $or: condicoes })
+  }
   if (q) {
-    filtro.$and = q.split(/\s+/).map(s => {
+    e.push(...q.split(/\s+/).map(s => {
       const r = new RegExp(escaparRegex(s), 'i')
       return { $or: [{ numero: r }, { titulo: r }, { nome: r }, { apelido: r }, { email: r }, { telefone: r }, { empresa: r }] }
-    })
+    }))
   }
+  if (e.length) filtro.$and = e
 
   try {
     await ligarBD()
@@ -90,7 +101,7 @@ export async function GET(req: Request) {
     const pesquisa = ids ? Enquiry.find({ ...visiveis, _id: { $in: ids } }) : Enquiry.find(visiveis).sort(porDefeito).skip(salto).limit(por)
     const [enquiries, total] = await Promise.all([
       pesquisa
-        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos apagada')
+        .select('numero titulo fase nome apelido tipoEvento dataPretendida pessoas responsavel outrosResponsaveis criadoPor dataLimite origem createdAt email telefone empresa tipoCliente faseAnterior ultimoMovimento bloqueio cliente enviada.todos apagada')
         .populate('cliente', 'empresaId')
         .lean<any[]>(),
       ordenadas ? ordenadas.length : Enquiry.countDocuments(visiveis),

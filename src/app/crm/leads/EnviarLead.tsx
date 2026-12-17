@@ -1,19 +1,23 @@
 'use client'
 import { useState } from 'react'
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline'
+import EscolherPessoas, { paraEnviar } from './EscolherPessoas'
 import { useTextosEnquiry } from './textos'
 
 export type Funcionario = { id: string; name: string; crm?: boolean }
 
-/** Botão dos admins e managers para dar uma lead a um funcionário, ou a todos; se já foi enviada, dá para mudar ou tirá-la. */
-export default function EnviarLead({ lead, equipa, aoEnviar, enviada = false }: { lead: string; equipa: Funcionario[]; aoEnviar: (nome: string) => void; enviada?: boolean }) {
+/** Botão dos admins e managers para dar uma lead a um ou vários funcionários, ou a todos; se já foi enviada, dá para mudar ou tirá-la. atuais = com quem está agora. */
+export default function EnviarLead({ lead, equipa, aoEnviar, enviada = false, atuais = [] }: { lead: string; equipa: Funcionario[]; aoEnviar: (nome: string) => void; enviada?: boolean; atuais?: string[] }) {
   const t = useTextosEnquiry()
   const [aberto, setAberto] = useState(false)
+  const [escolhidos, setEscolhidos] = useState<string[]>([])
   const [aEnviar, setAEnviar] = useState(false)
   const [erro, setErro] = useState(false)
   const [feito, setFeito] = useState('') // para dizer que correu bem
 
-  const enviar = async (responsavelId: string, nome: string) => {
+  const enviar = async () => {
+    const responsavelId = paraEnviar(escolhidos)
+    const nome = responsavelId === 'todos' ? t.todos_func : escolhidos.map(id => equipa.find(f => f.id === id)?.name).filter(Boolean).join(', ')
     setAberto(false)
     setErro(false)
     setFeito('')
@@ -25,11 +29,10 @@ export default function EnviarLead({ lead, equipa, aoEnviar, enviada = false }: 
     setTimeout(() => setFeito(''), 6000)
     aoEnviar(nome)
   }
-  const opcao = 'block w-full text-left px-4 py-2 text-sm hover:bg-park-50 focus:bg-park-50 focus:outline-none'
 
   return (
     <div className="relative" onKeyDown={e => e.key === 'Escape' && setAberto(false)}>
-      <button type="button" disabled={aEnviar} aria-expanded={aberto} onClick={() => setAberto(!aberto)} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 bg-white rounded-md hover:bg-park-50 disabled:opacity-50">
+      <button type="button" disabled={aEnviar} aria-expanded={aberto} onClick={() => { setEscolhidos(atuais.filter(id => equipa.some(f => f.crm && f.id === id))); setAberto(!aberto) }} className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-semibold border border-park-600 text-park-700 bg-white rounded-md hover:bg-park-50 disabled:opacity-50">
         <PaperAirplaneIcon className={`h-4 w-4 ${aEnviar ? 'animate-pulse' : ''}`} />{aEnviar ? t.a_enviar : t.enviar_para}
       </button>
       {erro && <p role="alert" className="text-xs text-red-700 mt-1">{t.erro}</p>}
@@ -41,11 +44,14 @@ export default function EnviarLead({ lead, equipa, aoEnviar, enviada = false }: 
       {aberto && (
         <>
           <button type="button" aria-hidden tabIndex={-1} onClick={() => setAberto(false)} className="fixed inset-0 z-30 cursor-default" />
-          <div className="absolute left-0 sm:left-auto sm:right-0 z-40 mt-1 w-64 max-h-80 overflow-y-auto bg-white border border-gray-200 rounded-lg shadow-lg py-1">
-            <button type="button" onClick={() => enviar('todos', t.todos_func)} className={`${opcao} font-semibold text-park-700 border-b border-gray-100`}>{t.todos_func}</button>
-            {equipa.filter(f => f.crm).map(f => <button key={f.id} type="button" onClick={() => enviar(f.id, f.name)} className={`${opcao} text-gray-800`}>{f.name}</button>)}
-            {enviada && <button type="button" onClick={() => enviar('ninguem', '')} className={`${opcao} font-semibold text-red-700 border-t border-gray-100`}>{t.tirar_envio}</button>}
-            <p className="px-4 pt-2 pb-1 text-xs text-gray-500 border-t border-gray-100">{t.so_com_crm}</p>
+          <div className="absolute left-0 sm:left-auto sm:right-0 z-40 mt-1 w-72 bg-white border border-gray-200 rounded-lg shadow-lg">
+            <div className="max-h-64 overflow-y-auto py-1"><EscolherPessoas equipa={equipa} escolhidos={escolhidos} aoEscolher={setEscolhidos} comTirar={enviada} /></div>
+            <div className="p-3 border-t border-gray-100 space-y-2">
+              <p className="text-xs text-gray-500">{t.ev_varias} {t.so_com_crm}</p>
+              <button type="button" disabled={!escolhidos.length} onClick={enviar} className="w-full px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">
+                {escolhidos[0] === 'ninguem' ? t.ev_tirar : escolhidos.length > 1 ? t.ev_enviar_n.replace('{n}', String(escolhidos.length)) : t.ev_enviar}
+              </button>
+            </div>
           </div>
         </>
       )}

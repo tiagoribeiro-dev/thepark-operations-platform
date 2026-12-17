@@ -264,8 +264,8 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
   )
 }
 
-/** semComissao: ninguém ganha com isto (ex. autoconsumo). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
-export function ResumoCarrinho({ carrinho, semComissao = false, quando }: { carrinho: Carrinho; semComissao?: boolean; quando?: { data: string; hora: string } }) {
+/** semComissao: ninguém ganha com isto (ex. autoconsumo). dividida: os nomes por quem se divide a comissão (reserva de uma lead com várias pessoas). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
+export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
   const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho
   const [texto, setTexto] = useState('')
@@ -402,7 +402,8 @@ export function ResumoCarrinho({ carrinho, semComissao = false, quando }: { carr
         <span className="text-sm text-gray-500">Total</span>
         <span className="text-2xl font-bold text-gray-900">{euros(conta.bruto)}</span>
       </div>
-      {ganhoVenda > 0 && !semComissao && (
+      {dividida && !semComissao && <p className="rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">{t.k_dividida}: <b>{dividida}</b></p>}
+      {ganhoVenda > 0 && !semComissao && !dividida && (
         <p className="flex items-center gap-2 rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">
           <BanknotesIcon className="h-5 w-5" />
           <span className="mr-auto">{t.k_vai_ganhar}</span>

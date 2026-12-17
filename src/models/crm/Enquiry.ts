@@ -60,6 +60,7 @@ const EnquirySchema = new Schema(
     dataPrimeiroContacto: { type: String, default: '' }, // AAAA-MM-DD
     dataLimite: { type: String, default: '' }, // Overdue Date
     responsavel: { id: String, nome: String }, // Owner
+    outrosResponsaveis: { type: [new Schema({ id: String, nome: String }, { _id: false, id: false })], default: undefined }, // enviada a várias pessoas: as outras, além do responsável
     enviada: { type: new Schema({ todos: Boolean, por: { id: String, nome: String }, em: Date }, { _id: false }), default: undefined }, // um admin enviou-a ao responsável, ou a todos
     porVer: { type: [String], default: undefined }, // ids de quem recebeu o aviso desta lead e ainda não a abriu
 
@@ -109,6 +110,7 @@ EnquirySchema.index({ cliente: 1 })
 EnquirySchema.index({ porVer: 1 }, { sparse: true })
 EnquirySchema.index({ email: 1 })
 EnquirySchema.index({ 'responsavel.id': 1 }) // vista "minhas" e quem não é gestor
+EnquirySchema.index({ 'outrosResponsaveis.id': 1 }, { sparse: true })
 EnquirySchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 
 const Enquiry = models.Enquiry || model('Enquiry', EnquirySchema)

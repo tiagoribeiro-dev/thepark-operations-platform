@@ -22,7 +22,7 @@ export async function rankingDoMes(mes: string, pessoas: { id: string; name: str
   const [reservas, leads, pagas] = await Promise.all([
     criados(Booking, mes, ids, { tipo: { $ne: 'sale' }, estado: { $ne: 'cancelled' } }),
     criados(Enquiry as any, mes, ids, { email: { $not: /@example\.com$/ } }), // as leads de demonstração não contam
-    Booking.find({ pagamentos: { $elemMatch: { data: intervalo(mes) } }, ...SEM_TESTES }).select('tipo responsavel linhas descontoCentimos pagamentos').lean(),
+    Booking.find({ pagamentos: { $elemMatch: { data: intervalo(mes) } }, ...SEM_TESTES }).select('tipo responsavel partilha criadoPor linhas descontoCentimos pagamentos').lean(),
   ])
   const barCentimos: Record<string, number> = {}
   for (const v of vendasPagas(pagas as any[], produtoDe)) if (v.mes === mes && v.tipo === 'bar') barCentimos[v.pessoa] = (barCentimos[v.pessoa] ?? 0) + v.base

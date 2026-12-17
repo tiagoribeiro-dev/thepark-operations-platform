@@ -1,4 +1,5 @@
 // Lê da base de dados o que os dashboards (e os relatórios) precisam (só servidor).
+import { leadsDe } from './responsaveis'
 import Enquiry, { FASES_FECHADAS, ORIGENS_ENQUIRY } from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
@@ -32,14 +33,15 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
   const filtro: Record<string, unknown> = { ...visiveis }
   if (f.tipoCliente) filtro.tipoCliente = f.tipoCliente
   if (f.origem) filtro.origem = f.origem
-  if (f.responsavel) filtro['responsavel.nome'] = f.responsavel
-  const campos = 'fase faseAnterior faseDesde createdAt contactadaEm ultimoMovimento dataPretendida tipoCliente tipoEvento origem motivoPerda nome apelido empresa responsavel.nome proveniencia'
-  const [recentes, abertas, todasAtividades, todosEmails, equipa] = await Promise.all([
+  if (f.responsavel) filtro.$and = [leadsDe(f.responsavel, 'nome')]
+  const campos = 'fase faseAnterior faseDesde createdAt contactadaEm ultimoMovimento dataPretendida tipoCliente tipoEvento origem motivoPerda nome apelido empresa responsavel.nome outrosResponsaveis.nome proveniencia'
+  const [recentes, abertas, todasAtividades, todosEmails, equipa, outros] = await Promise.all([
     Enquiry.find({ ...filtro, createdAt: comFolga(inicio(f), f.ate) }).select(campos).lean<any[]>(),
     Enquiry.find({ ...filtro, fase: { $nin: FASES_FECHADAS } }).select(campos).lean<any[]>(),
     Atividade.find({ createdAt: comFolga(f.de, f.ate) }).select('tipo resultado concluida dataLimite responsavel utilizador entidade entidadeId').lean<any[]>(),
     EmailMensagem.find({ direcao: 'enviado', data: comFolga(f.de, f.ate) }).select('utilizador entidade entidadeId').lean<any[]>(),
     Enquiry.distinct('responsavel.nome'),
+    Enquiry.distinct('outrosResponsaveis.nome'),
   ])
   // O que se fez em leads entretanto apagadas (as de teste) não conta como trabalho
   const mexidas = [...todasAtividades, ...todosEmails].filter(x => x.entidade === 'enquiry').map(x => x.entidadeId)
@@ -81,7 +83,7 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
   return {
     ...estatisticasLeads(recentes.map(comMudancas), abertas.map(comMudancas), f.de, f.ate, agora),
     trabalho: Array.from(trabalho, ([nome, t]) => ({ nome, ...t })),
-    equipa: (equipa as string[]).filter(Boolean).sort(),
+    equipa: Array.from(new Set([...equipa, ...outros] as string[])).filter(Boolean).sort(),
   }
 }
 

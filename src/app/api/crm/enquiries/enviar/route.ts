@@ -10,14 +10,14 @@ export const dynamic = 'force-dynamic'
 
 const MAXIMO = 5000
 
-// POST { ids: [...], responsavelId: <id> | 'todos' | 'ninguem' } -> envia várias leads de uma vez (admins e managers)
+// POST { ids: [...], responsavelId: <id> | [<id>, ...] | 'todos' | 'ninguem' } -> envia várias leads de uma vez (admins e managers)
 export async function POST(req: Request) {
   const { sessao, erro } = await exigirQuadrado('crm')
   if (erro) return erro
   if (!eGestor(sessao.user.role)) return NextResponse.json({ error: 'gestor' }, { status: 403 })
   const corpo = await req.json().catch(() => null)
   const ids: unknown[] = Array.isArray(corpo?.ids) ? corpo.ids : []
-  if (!ids.length || ids.length > MAXIMO || !ids.every(id => typeof id === 'string' && mongoose.isObjectIdOrHexString(id)) || typeof corpo.responsavelId !== 'string') {
+  if (!ids.length || ids.length > MAXIMO || !ids.every(id => typeof id === 'string' && mongoose.isObjectIdOrHexString(id))) {
     return NextResponse.json({ error: 'invalido' }, { status: 400 })
   }
   try {
