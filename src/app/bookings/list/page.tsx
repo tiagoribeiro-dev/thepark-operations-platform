@@ -138,7 +138,7 @@ function ListaBookings() {
               <tr><td colSpan={10} className="px-4 py-8 text-center text-gray-400">{t.vazio}</td></tr>
             ) : (
               linhas.map(b => (
-                <tr key={b._id} className="hover:bg-gray-50">
+                <tr key={b._id} className={b.estado === 'provisional' ? 'bg-amber-100 hover:bg-amber-200' : 'hover:bg-gray-50'}>
                   <td className="px-4 py-2 whitespace-nowrap">
                     <Link href={`/bookings/${b._id}`} className="text-park-700 hover:underline font-medium">{b.numero}</Link>
                   </td>

@@ -357,6 +357,7 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
   const Icone = ICONE[b.tipo] ?? TicketIcon
   const fim = horaFim(b.hora, b.horas)
   const riscada = inativa(b)
+  const provisoria = b.estado === 'provisional' // fundo amarelo, como as pré-reservas: ainda não está confirmada
   const extra = b.festa?.aniversariante
     ? `🎂 ${b.festa.aniversariante}${b.festa.idade ? ` · ${t.idade_anos.replace('{n}', String(b.festa.idade))}` : ''}`
     : b.empresa?.nome || ''
@@ -369,7 +370,7 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
         {fim && <p className="text-[11px] text-gray-400">{t.ate} {fim}</p>}
       </div>
       {/* Cartão */}
-      <div className="flex-1 min-w-0 bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden flex group-hover:shadow-md group-hover:border-park-200 transition">
+      <div className={`flex-1 min-w-0 rounded-2xl shadow-sm border overflow-hidden flex group-hover:shadow-md transition ${provisoria ? 'bg-amber-100 border-amber-300 group-hover:border-amber-500' : 'bg-white border-gray-100 group-hover:border-park-200'}`}>
         <span className={`w-1.5 shrink-0 ${cor.faixa}`} />
         <div className="flex-1 min-w-0 p-3 sm:p-4 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className={`h-10 w-10 rounded-xl flex items-center justify-center shrink-0 ${cor.fundo} ${cor.texto}`}>
@@ -377,12 +378,12 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
           </span>
           <div className="min-w-[9rem] flex-1">
             <p className="font-semibold text-gray-900 truncate">{b.nomeCliente}</p>
-            <p className="text-sm text-gray-500 truncate">
+            <p className={`text-sm truncate ${provisoria ? 'text-gray-700' : 'text-gray-500'}`}>
               <span className={cor.texto}>{t.tipos[b.tipo]}</span>
               {b.descricao ? ` · ${b.descricao}` : ''}
             </p>
-            {extra && <p className="text-xs text-gray-500 truncate mt-0.5">{extra}</p>}
-            <p className="text-xs text-gray-400 mt-0.5">{linhaAutores(t, b.autores)}</p>
+            {extra && <p className={`text-xs truncate mt-0.5 ${provisoria ? 'text-gray-700' : 'text-gray-500'}`}>{extra}</p>}
+            <p className={`text-xs mt-0.5 ${provisoria ? 'text-gray-600' : 'text-gray-400'}`}>{linhaAutores(t, b.autores)}</p>
             {b.importante && <p className="text-xs text-amber-800 bg-amber-50 rounded-md px-2 py-0.5 mt-1 truncate">⚠ {b.importante}</p>}
           </div>
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto pl-14 sm:pl-0">
@@ -411,11 +412,11 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
               </span>
             )}
             {b.estado !== 'booked' && (
-              <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${b.estado === 'provisional' ? 'bg-amber-50 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
+              <span className={`text-xs font-semibold rounded-full px-2.5 py-1 ${provisoria ? 'bg-amber-500 text-gray-900' : 'bg-gray-100 text-gray-600'}`}>
                 {t.estados[b.estado]}
               </span>
             )}
-            <span className="text-[11px] text-gray-300 hidden md:inline">{b.numero}</span>
+            <span className={`text-[11px] hidden md:inline ${provisoria ? 'text-gray-600' : 'text-gray-300'}`}>{b.numero}</span>
           </div>
         </div>
       </div>
