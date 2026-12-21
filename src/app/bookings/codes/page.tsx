@@ -11,6 +11,7 @@ type Codigo = {
   _id: string; codigo: string; emPercentagem: boolean; valor: number; categorias: string[]; ate: string; ativo: boolean; nota?: string; criadoPor?: { nome?: string }
   usos: number; limite?: number; dias?: number[]; horaDe?: string; horaAte?: string; maxDescontoCentimos?: number; pinGerente?: boolean; onde?: string; lote?: string
 }
+type Opcoes = { site: boolean; lembrete: boolean; lembretePercentagem: number; lembreteDias: number }
 const VAZIO = {
   codigo: '', valor: '', emPercentagem: true, categorias: [] as string[], ate: '', nota: '',
   limite: '', dias: [] as number[], horaDe: '', horaAte: '', maxDesconto: '', pinGerente: false, onde: 'ambos', quantos: '1',
@@ -31,6 +32,26 @@ export default function Codigos() {
 
   const carregar = useCallback(() => fetch('/api/crm/codigos').then(r => (r.ok ? r.json() : [])).then(setLista), [])
   useEffect(() => { carregar() }, [carregar])
+
+  // Interruptores (o site e o desconto do lembrete); muda logo ao carregar
+  const [op, setOp] = useState<Opcoes | null>(null)
+  const [aMudar, setAMudar] = useState('')
+  const [erroOp, setErroOp] = useState('')
+  const [nums, setNums] = useState({ pct: '', dias: '' })
+  useEffect(() => {
+    fetch('/api/crm/codigos/opcoes').then(r => (r.ok ? r.json() : null)).then((o: Opcoes | null) => {
+      setOp(o)
+      if (o) setNums({ pct: String(o.lembretePercentagem), dias: String(o.lembreteDias) })
+    }).catch(() => {})
+  }, [])
+  const mudar = async (qual: string, corpo: Partial<Opcoes>) => {
+    setAMudar(qual)
+    const r = await fetch('/api/crm/codigos/opcoes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => null)
+    setAMudar('')
+    if (!r?.ok) return setErroOp(t.k_op_erro)
+    setErroOp('')
+    setOp(await r.json())
+  }
 
   const criar = async (e: FormEvent) => {
     e.preventDefault()
@@ -80,6 +101,39 @@ export default function Codigos() {
           ...lista.map(c => [c.codigo, c.emPercentagem ? percentagem(c.valor) : dinheiro(c.valor), c.categorias.length ? c.categorias.map(x => t.categorias[x] ?? x).join(', ') : t.k_cod_tudo, c.ate, c.usos, c.limite || null, regras(c), c.nota, c.criadoPor?.nome, c.ativo ? t.sim : t.nao]),
         ]} />}
       </div>
+      {op && (
+        <section aria-labelledby="op-titulo" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
+          <h2 id="op-titulo" className="font-semibold text-gray-800">{t.k_op_titulo}</h2>
+          {([['site', t.k_op_site, t.k_op_site_nota], ['lembrete', t.k_op_lembrete, t.k_op_lembrete_nota]] as const).map(([k, nome, nota]) => (
+            <div key={k} className="flex items-start gap-3">
+              <button type="button" role="switch" aria-checked={op[k]} aria-label={nome} disabled={!admin || !!aMudar}
+                onClick={() => mudar(k, k === 'site' ? { site: !op.site } : { lembrete: !op.lembrete })}
+                className={`mt-0.5 shrink-0 relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed ${op[k] ? 'bg-park-600' : 'bg-gray-300'} ${admin ? '' : 'opacity-60'}`}>
+                <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all flex items-center justify-center ${op[k] ? 'left-[22px]' : 'left-0.5'}`}>
+                  {aMudar === k && <span className="h-3 w-3 rounded-full border-2 border-park-200 border-t-park-600 animate-spin" aria-hidden />}
+                </span>
+              </button>
+              <div className="text-sm min-w-0">
+                <p className="font-medium text-gray-900">{nome} <span className={op[k] ? 'text-park-700' : 'text-gray-500'}>· {op[k] ? t.k_op_ligado : t.k_op_desligado}</span></p>
+                <p className="text-xs text-gray-600">{nota}</p>
+                {k === 'lembrete' && (
+                  <form onSubmit={e => { e.preventDefault(); mudar('nums', { lembretePercentagem: Number(nums.pct), lembreteDias: Number(nums.dias) }) }} className="mt-2 flex flex-wrap items-end gap-2 text-xs text-gray-600">
+                    <label>{t.k_op_pct}<input type="number" min={1} max={50} step={1} required disabled={!admin} value={nums.pct} onChange={e => setNums({ ...nums, pct: e.target.value })} className={`${campo} block w-20`} /></label>
+                    <label>{t.k_op_dias}<input type="number" min={1} max={60} step={1} required disabled={!admin} value={nums.dias} onChange={e => setNums({ ...nums, dias: e.target.value })} className={`${campo} block w-20`} /></label>
+                    {admin && (
+                      <button disabled={!!aMudar || (Number(nums.pct) === op.lembretePercentagem && Number(nums.dias) === op.lembreteDias)} className="px-3 py-2 rounded-lg bg-park-600 text-white text-sm disabled:opacity-50 inline-flex items-center gap-2">
+                        {aMudar === 'nums' && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden />}{aMudar === 'nums' ? t.k_op_a_guardar : t.guardar}
+                      </button>
+                    )}
+                  </form>
+                )}
+              </div>
+            </div>
+          ))}
+          {!admin && <p className="text-xs text-gray-500">{t.k_op_admin}</p>}
+          {erroOp && <p role="alert" className="text-sm text-red-600">{erroOp}</p>}
+        </section>
+      )}
       {admin && (
         <form onSubmit={criar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
           <p className="font-semibold text-gray-800">{t.k_cod_novo}</p>
