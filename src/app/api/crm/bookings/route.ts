@@ -15,7 +15,7 @@ import { responsaveisDe } from '@/lib/crm/responsaveis'
 import { linhasDosItens, lerPagamentos } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { confirmarTryOut } from '@/lib/crm/emailTryOut'
+import { confirmarReserva } from '@/lib/crm/emailConfirmacao'
 
 export const dynamic = 'force-dynamic'
 
@@ -158,7 +158,7 @@ export async function POST(req: Request) {
         { campo: 'booking', de: null, para: booking.numero },
       ])
     }
-    waitUntil(confirmarTryOut(booking.toObject(), autor).catch(e => console.error('Erro na confirmação do Free Try Out:', e)))
+    waitUntil(confirmarReserva(booking.toObject(), autor).catch(e => console.error('Erro no email de confirmação:', e)))
     return NextResponse.json({ _id: String(booking._id) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao criar booking:', e)
