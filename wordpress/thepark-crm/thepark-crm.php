@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.15.0
+ * Version: 1.16.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -824,6 +824,21 @@ add_filter('woocommerce_get_shop_coupon_data', function ($dados, $codigo) {
 }, 10, 2);
 
 // Porque é que o código não serve (ex. dia da semana): o WooCommerce mostra a mensagem ao cliente
+// A Stripe não cobra menos de 0,50 € (regra dela, não dá para mudar). Abaixo disso, os métodos da Stripe (cartão, Apple Pay,
+// Google Pay, MB WAY) saem do pagamento e fica o PayPal, que aceita valores pequenos. Com 0 € não se paga nada.
+add_filter('woocommerce_available_payment_gateways', function ($metodos) {
+    if (is_admin() || !function_exists('WC') || !WC()->cart) {
+        return $metodos;
+    }
+    $total = (float) WC()->cart->get_total('edit');
+    if ($total <= 0 || $total >= 0.5 || !isset($metodos['ppcp-gateway'])) {
+        return $metodos;
+    }
+    return array_filter($metodos, function ($id) {
+        return strpos($id, 'stripe_') !== 0;
+    }, ARRAY_FILTER_USE_KEY);
+});
+
 // A caixa do cartão presente (carrinho e pagamento) também aceita códigos de desconto: quem escreve lá um código
 // que não é cartão fica com o desconto, em vez de ler "Código do cartão não existe".
 add_filter('rest_request_before_callbacks', function ($resposta, $handler, $pedido) {
