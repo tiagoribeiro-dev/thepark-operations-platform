@@ -12,7 +12,7 @@ type Linha = { produtoId: string; nome: string; quantidade: number; precoCentimo
 type Guardada = Omit<Linha, 'produtoId'> & { produto: string }
 
 /** Disponibilidade sempre à vista + pré-reserva: bloqueia as horas durante uns dias à espera da resposta do cliente. */
-export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: string; lead: any; aoMudar: () => Promise<void>; aoEmail: () => void }) {
+export default function PainelPreReserva({ id, lead, soVer, aoMudar, aoEmail }: { id: string; lead: any; soVer: boolean; aoMudar: () => Promise<void>; aoEmail: () => void }) {
   const t = useTextosEnquiry()
   const b = lead.bloqueio as { data: string; hora: string; minutos?: number; campos?: number[]; pessoas: number; ate: string; aceiteEm?: string; linhas?: Guardada[] } | undefined
   const ativo = !!b && (!!b.aceiteEm || new Date(b.ate) > new Date())
@@ -81,7 +81,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
   const porExtenso = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString('pt-PT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
   const ate = (h: string, min?: number) => (min ? hhmm(minutos(h) + min) : '')
   const horas = (h: string, min?: number) => [h, ate(h, min)].filter(Boolean).join('–')
-  const podeBloquear = !lead.booking && (!FASES_FECHADAS.includes(lead.fase) || lead.fase === 'lost')
+  const podeBloquear = !soVer && !lead.booking && (!FASES_FECHADAS.includes(lead.fase) || lead.fase === 'lost')
 
   return (
     <section className="bg-white rounded-lg border border-gray-200 p-4 space-y-3">
@@ -91,7 +91,7 @@ export default function PainelPreReserva({ id, lead, aoMudar, aoEmail }: { id: s
           <p className="font-semibold flex items-center gap-1.5"><LockClosedIcon className="h-4 w-4 shrink-0" />{t.pre_titulo}: {porExtenso(b.data)} · {horas(b.hora, b.minutos)}{b.campos?.length ? ` · ${t.campos} ${b.campos.join(', ')}` : ''} · {b.pessoas} {t.pessoas.toLowerCase()}</p>
           <p className="flex flex-wrap items-center gap-x-3">
             {b.aceiteEm ? t.pre_aceite.replace('{d}', quando(b.aceiteEm)) : (ativo ? t.pre_ativa : t.pre_acabou).replace('{d}', quando(b.ate))}
-            {ativo && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
+            {ativo && !soVer && <button onClick={libertar} className="underline hover:no-underline">{t.pre_libertar}</button>}
           </p>
         </div>
       )}

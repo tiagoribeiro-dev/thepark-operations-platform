@@ -3,12 +3,12 @@ import Link from 'next/link'
 import { useCallback, useEffect, useState } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { useSession } from 'next-auth/react'
-import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, PhoneIcon, BuildingOffice2Icon, UserIcon, UserPlusIcon } from '@heroicons/react/24/outline'
+import { ArrowRightIcon, CheckIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PhoneIcon, BuildingOffice2Icon, UserIcon, UserPlusIcon } from '@heroicons/react/24/outline'
 import { eGestor, podeVer } from '@/lib/permissoes'
 import FormCliente, { paraValores as paraValoresConta, type ValoresCliente } from '@/app/crm/accounts/FormCliente'
 import { MUDOU } from '../AvisoLeads'
 import EnviarLead, { type Funcionario } from '../EnviarLead'
-import { nomesResponsaveis, responsaveisDe } from '@/lib/crm/responsaveis'
+import { nomesResponsaveis, responsaveisDe, soParaVer } from '@/lib/crm/responsaveis'
 import FormEnquiry, { paraValores, type ValoresEnquiry } from '../FormEnquiry'
 import PainelAtividade, { type Atividade, type Historico } from './PainelAtividade'
 import PainelPreReserva from './PainelPreReserva'
@@ -88,10 +88,7 @@ export default function DetalheLead() {
 
   const guardarEdicao = async (v: ValoresEnquiry) => {
     const r = await atualizar(v)
-    if (!r.erro) {
-      setAEditar(false)
-      if (!gestor && v.tipoCliente === 'B2B' && enquiry.tipoCliente !== 'B2B') router.push('/crm/leads?enviada=1') // passou a B2B: já não é dele
-    }
+    if (!r.erro) setAEditar(false)
     return r
   }
 
@@ -142,6 +139,7 @@ export default function DetalheLead() {
 
   const e = enquiry
   const aVer = !aEditar && !conta && !e.apagada // nenhum formulário aberto (e nada se mexe numa lead apagada)
+  const soVer = soParaVer(e, session?.user?.role, session?.user?.id) // B2B grande: os gestores é que mexem
   const empresa = gestor && e.empresa && e.cliente?.empresaId ? <Link href={`/crm/empresas/${e.cliente.empresaId}`} className="text-park-700 hover:underline">{e.empresa}</Link> : e.empresa
   const indiceAtual = ORDEM_FASES.indexOf(e.fase)
   const aberta = !FASES_FECHADAS.includes(e.fase)
@@ -183,12 +181,18 @@ export default function DetalheLead() {
           {aVer && reservas && e.booking && (
             <Link href={`/bookings/${e.booking._id}`} className="px-3 py-1.5 text-sm border border-park-300 text-park-700 rounded-md hover:bg-park-50">{t.ver_booking} {e.booking.numero}</Link>
           )}
-          {aVer && reservas && !e.booking && (
-            <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
+          {aVer && reservas && !e.booking && (soVer
+            ? <button disabled className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md opacity-40">{t.make_booking}</button>
+            : <Link href={`/bookings/new?lead=${id}`} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-md hover:bg-park-700">{t.make_booking}</Link>
           )}
-          {aVer && <button onClick={() => setAEditar(true)} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50">{t.editar}</button>}
+          {aVer && <button onClick={() => setAEditar(true)} disabled={soVer} className="px-3 py-1.5 text-sm border border-gray-300 rounded-md hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-transparent">{t.editar}</button>}
           {gestor && aVer && <button onClick={() => apagar()} disabled={aApagar} className="px-3 py-1.5 text-sm border border-red-300 text-red-700 rounded-md hover:bg-red-50 disabled:opacity-50">{aApagar ? t.a_eliminar : t.apagar}</button>}
         </div>
+        {soVer && (
+          <p role="status" className="mt-3 flex items-center gap-2 rounded-md bg-amber-50 border border-amber-200 px-3 py-2 text-sm text-amber-900">
+            <LockClosedIcon className="h-4 w-4 shrink-0" />{t.so_ver}
+          </p>
+        )}
         {e.apagada && (
           <div role="status" className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-red-50 border border-red-200 px-3 py-2 text-sm text-red-800">
             <span className="mr-auto">{t.apagada_aviso.replace('{u}', e.apagada.por?.nome || '—').replace('{d}', new Date(e.apagada.em).toLocaleString('pt-PT'))}</span>
@@ -211,7 +215,7 @@ export default function DetalheLead() {
                 ? (f === 'lost' ? 'bg-red-600 text-white' : 'bg-park-600 text-white')
                 : passada ? 'bg-park-100 text-park-800' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
             return (
-              <button key={f} onClick={() => setFaseEscolhida(f)} aria-current={atual ? 'step' : undefined} className={`flex-1 flex items-center justify-center gap-1 whitespace-nowrap px-3 py-2 text-xs font-semibold first:rounded-l-full last:rounded-r-full ${cor}`}>
+              <button key={f} onClick={() => setFaseEscolhida(f)} disabled={soVer} aria-current={atual ? 'step' : undefined} className={`flex-1 flex items-center justify-center gap-1 whitespace-nowrap px-3 py-2 text-xs font-semibold first:rounded-l-full last:rounded-r-full ${cor}`}>
                 {passada && <CheckIcon className="h-3.5 w-3.5" />}
                 {t.fases[f]}
               </button>
@@ -308,11 +312,11 @@ export default function DetalheLead() {
           </section>
 
           <div className="xl:col-span-5 min-w-0">
-            <PainelAtividade id={id} lead={e} atividades={atividades} historico={historico} funcionarios={funcionarios} aoMudar={carregar} emailsNovos={emailsNovos} />
+            <PainelAtividade id={id} lead={e} soVer={soVer} atividades={atividades} historico={historico} funcionarios={funcionarios} aoMudar={carregar} emailsNovos={emailsNovos} />
           </div>
 
           <div className="lg:col-span-2 xl:col-span-4 space-y-3">
-            <PainelPreReserva id={id} lead={e} aoMudar={carregar} aoEmail={() => setEmailsNovos(n => n + 1)} />
+            <PainelPreReserva id={id} lead={e} soVer={soVer} aoMudar={carregar} aoEmail={() => setEmailsNovos(n => n + 1)} />
             <details className="bg-white rounded-lg border border-gray-200 p-4">
               <summary className="font-semibold text-gray-800 cursor-pointer">{t.sec_historico} ({historico.length})</summary>
               {historico.length === 0 ? (

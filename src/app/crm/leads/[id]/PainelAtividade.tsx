@@ -60,8 +60,8 @@ const enviarJSON = (url: string, method: string, corpo: unknown) =>
   fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => null)
 
 // Tudo o que se passou com o cliente numa só linha do tempo: emails, tarefas, chamadas, notas e mudanças de fase
-export default function PainelAtividade({ id, lead, atividades, historico, funcionarios, aoMudar, emailsNovos }: {
-  id: string; lead: any; atividades: Atividade[]; historico: Historico[]; funcionarios: { id: string; name: string }[]
+export default function PainelAtividade({ id, lead, soVer, atividades, historico, funcionarios, aoMudar, emailsNovos }: {
+  id: string; lead: any; soVer: boolean; atividades: Atividade[]; historico: Historico[]; funcionarios: { id: string; name: string }[]
   aoMudar: () => Promise<void>; emailsNovos: number // muda quando se manda um email fora deste painel
 }) {
   const t = useTextosEnquiry()
@@ -183,7 +183,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
         {botoes.map(([k, n]) => {
           const Icone = ICONES[k]
           return (
-            <button key={k} onClick={() => abrir(k)} aria-expanded={aberto === k && !dentro} className={`flex items-center justify-center gap-1.5 px-2 py-2 text-sm font-semibold rounded-md border ${aberto === k && !dentro ? 'bg-park-600 text-white border-park-600' : 'border-park-200 text-park-800 hover:bg-park-50'}`}>
+            <button key={k} onClick={() => abrir(k)} disabled={soVer} aria-expanded={aberto === k && !dentro} className={`flex items-center justify-center gap-1.5 px-2 py-2 text-sm font-semibold rounded-md border disabled:opacity-40 disabled:pointer-events-none ${aberto === k && !dentro ? 'bg-park-600 text-white border-park-600' : 'border-park-200 text-park-800 hover:bg-park-50'}`}>
               <Icone className="h-4 w-4 shrink-0" />{n}
             </button>
           )
@@ -336,7 +336,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
           </button>
           <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
             <span className="text-gray-500">{dataHora(e.data)}</span>
-            {aberta && configurado && <button type="button" onClick={() => responder(e)} className="flex items-center gap-1 font-medium text-park-700 hover:underline"><ArrowUturnLeftIcon className="h-3.5 w-3.5" />{te.responder}</button>}
+            {aberta && configurado && !soVer && <button type="button" onClick={() => responder(e)} className="flex items-center gap-1 font-medium text-park-700 hover:underline"><ArrowUturnLeftIcon className="h-3.5 w-3.5" />{te.responder}</button>}
           </div>
         </div>
         {aberta && (
@@ -363,7 +363,7 @@ export default function PainelAtividade({ id, lead, atividades, historico, funci
         <Icone className="h-4 w-4 mt-0.5 shrink-0 text-park-600" />
         <div className="flex-1 min-w-0">
           <div className="flex items-start gap-2">
-            {tarefa && <input type="checkbox" checked={a.concluida} onChange={() => alternar(a)} aria-label={a.assunto} className="mt-0.5 h-4 w-4 accent-park-600" />}
+            {tarefa && <input type="checkbox" checked={a.concluida} onChange={() => alternar(a)} disabled={soVer} aria-label={a.assunto} className="mt-0.5 h-4 w-4 accent-park-600" />}
             <p className={`font-medium break-words ${a.concluida && tarefa ? 'line-through text-gray-400' : 'text-gray-900'}`}>{a.assunto}</p>
             {a.resultado && <span className={`text-xs px-2 py-0.5 rounded-full ${a.resultado === 'answered' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-700'}`}>{t.resultados[a.resultado]}</span>}
           </div>
