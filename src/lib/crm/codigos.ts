@@ -1,5 +1,7 @@
 // Regras dos códigos de desconto (models/crm/CodigoPromo): servem para o Office e para o site.
 import Booking from '@/models/crm/Booking'
+import OpcoesCodigos from '@/models/crm/OpcoesCodigos'
+import { randomInt } from 'crypto'
 
 export type RegrasCodigo = {
   ativo?: boolean; ate?: string; limite?: number | null; dias?: number[]; horaDe?: string; horaAte?: string; onde?: string
@@ -26,4 +28,22 @@ export async function usosDosCodigos(codigos: string[]): Promise<Record<string, 
     { $group: { _id: '$codigoPromocional', n: { $sum: 1 } } },
   ])
   return Object.fromEntries(l.map(x => [x._id, x.n]))
+}
+
+/** Os interruptores da página Códigos (com os valores de origem se ainda ninguém mexeu) */
+export const opcoesCodigos = () =>
+  OpcoesCodigos.findOneAndUpdate({ _id: 'codigos' }, { $setOnInsert: {} }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean<any>()
+
+// Letras e números sem os que se confundem (0/O, 1/I)
+const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
+export const aoCalhas = (n: number) => Array.from({ length: n }, () => LETRAS[randomInt(LETRAS.length)]).join('')
+
+/** Põe o parágrafo do desconto no {{desconto}}; sem ele no modelo, fica antes do botão. Sem desconto, o {{desconto}} desaparece. */
+export function comDesconto(corpo: string, desconto: string) {
+  const TAG = /\{\{\s*desconto\s*\}\}/g
+  const r = TAG.test(corpo) ? corpo.replace(TAG, desconto)
+    : !desconto ? corpo
+    : /\{\{\s*botao\s*\}\}/.test(corpo) ? corpo.replace(/\{\{\s*botao\s*\}\}/, `${desconto}\n\n{{botao}}`)
+    : `${corpo}\n\n${desconto}`
+  return r.replace(/\n{3,}/g, '\n\n')
 }

@@ -17,7 +17,7 @@ const EXEMPLO = {
 }
 
 // Emails que saem sozinhos: a explicação, o botão e (no carrinho) a lista do que o cliente escolheu
-type Usos = Record<string, { nota: string; botao: string; reserva?: string }>
+type Usos = Record<string, { nota: string; botao: string; reserva?: string; desconto?: string }>
 
 const TXT = {
   pt: {
@@ -33,7 +33,7 @@ const TXT = {
     faltam: 'Imagens que não vieram com o ficheiro: {n}. Insira-as com o botão "Inserir imagem".', com_link: 'Imagens que ficaram noutro site: {n}. O Outlook pode não as mostrar ao cliente: insira-as com o botão "Inserir imagem".',
     usos: {
       pre_reserva: { nota: 'Este email é enviado sozinho ao cliente quando se bloqueiam as horas. O {{botao}} é o botão "Ver e confirmar a pré-reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Ver e confirmar a pré-reserva ]' },
-      carrinho: { nota: 'Este email é enviado sozinho 1 hora depois de alguém começar uma reserva no site e não pagar. O {{reserva}} é o que escolheu e o {{botao}} é o botão "Concluir a reserva". No fim vão sempre a morada, o email e o telefone.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
+      carrinho: { nota: 'Este email é enviado sozinho 1 hora depois de alguém começar uma reserva no site e não pagar. O {{reserva}} é o que escolheu e o {{botao}} é o botão "Concluir a reserva". O {{desconto}} é o código de desconto, só para quem aceitou novidades e se estiver ligado na página Códigos (sem {{desconto}}, vai antes do botão). No fim vão sempre a morada, o email e o telefone.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €', desconto: 'Para ajudar a decidir, oferecemos-lhe 10% de desconto: use o código VOLTA-7K2Q4M ao finalizar a compra, até 28/12/2026. Só pode ser usado uma vez e não vale para cartões presente.' },
     } as Usos,
   },
   en: {
@@ -49,7 +49,7 @@ const TXT = {
     faltam: 'Images that did not come with the file: {n}. Add them with "Insert image".', com_link: 'Images still on another website: {n}. Outlook may not show them to the customer: add them with "Insert image".',
     usos: {
       pre_reserva: { nota: 'This email is sent to the customer when a slot is held. {{botao}} is the "Review and confirm" button. Our address, email and phone always go at the end.', botao: '[ Review and confirm ]' },
-      carrinho: { nota: 'This email is sent 1 hour after someone starts a booking on the website and does not pay. {{reserva}} is what they chose and {{botao}} is the "Concluir a reserva" button. Our address, email and phone always go at the end.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €' },
+      carrinho: { nota: 'This email is sent 1 hour after someone starts a booking on the website and does not pay. {{reserva}} is what they chose and {{botao}} is the "Concluir a reserva" button. {{desconto}} is the discount code, only for people who accepted news and if it is on in the Codes page (without {{desconto}}, it goes before the button). Our address, email and phone always go at the end.', botao: '[ Concluir a reserva ]', reserva: '- The Break-In, 20/12/2026 às 15:00, 4 pessoas\nTotal: 100,00 €', desconto: 'Para ajudar a decidir, oferecemos-lhe 10% de desconto: use o código VOLTA-7K2Q4M ao finalizar a compra, até 28/12/2026. Só pode ser usado uma vez e não vale para cartões presente.' },
     } as Usos,
   },
 }
@@ -285,7 +285,7 @@ export default function EmailTemplates() {
               <p className="px-3 py-1.5 text-xs text-gray-500 border-b border-gray-200 bg-gray-50">{t.previa}</p>
               <div className="p-3 text-sm">
                 <p className="font-semibold text-gray-900">{preencherTemplate(atual.assunto, EXEMPLO)}</p>
-                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}')}</p>
+                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}').replace(/\{\{\s*desconto\s*\}\}/g, uso?.desconto ?? '{{desconto}}')}</p>
               </div>
             </div>}
 

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import CodigoPromo from '@/models/crm/CodigoPromo'
 import { ligarBD } from '@/lib/ligarBD'
 import { chaveCerta } from '@/lib/crm/segredo'
-import { codigoNaoServe, usosDosCodigos, type Motivo } from '@/lib/crm/codigos'
+import { codigoNaoServe, usosDosCodigos, opcoesCodigos, type Motivo } from '@/lib/crm/codigos'
 import { CATALOGO_SITE, OFERTAS_SITE, PRODUTOS_WOO, tipoDaOferta } from '@/lib/crm/catalogoSite'
 
 export const dynamic = 'force-dynamic'
@@ -37,12 +37,14 @@ export async function GET(req: Request) {
     const c: any = await CodigoPromo.findOne({ codigo }).lean()
     if (!c) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const usos = (await usosDosCodigos([codigo]))[codigo] ?? 0
+    // Desligado na página Códigos: nenhum código do Office vale no site
+    const desligado = (await opcoesCodigos())?.site === false
     const motivo = codigoNaoServe(c, { hoje, data, hora, usos, onde: 'site' })
     const cats: string[] = c.categorias ?? []
     const daOferta = (o: string) => CATEGORIA[tipoDaOferta(o, 1).tipo]
     return NextResponse.json({
       codigo: c.codigo, emPercentagem: c.emPercentagem, valor: c.valor, maxDescontoCentimos: c.maxDescontoCentimos ?? null,
-      motivo: motivo ? MOTIVOS[motivo] : null,
+      motivo: desligado ? 'Os códigos de desconto não estão disponíveis de momento.' : motivo ? MOTIVOS[motivo] : null,
       ofertas: cats.length ? [...Object.keys(OFERTAS_SITE), 'visitas-estudo', 'eventos'].filter(o => cats.includes(daOferta(o))) : null,
       produtos: cats.length ? Object.entries(PRODUTOS_WOO).filter(([, cod]) => cats.includes(CATALOGO_SITE.find(i => i.codigo === cod)?.categoria ?? '')).map(([id]) => Number(id)) : null,
     })

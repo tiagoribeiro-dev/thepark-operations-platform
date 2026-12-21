@@ -6,8 +6,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { nossasCategorias } from '@/lib/crm/produtos'
-import { usosDosCodigos } from '@/lib/crm/codigos'
-import { randomInt } from 'crypto'
+import { usosDosCodigos, aoCalhas } from '@/lib/crm/codigos'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,9 +27,6 @@ export async function GET() {
   }
 }
 
-// Ex. 6 letras e números sem os que se confundem (0/O, 1/I)
-const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
-const aoCalhas = (n: number) => Array.from({ length: n }, () => LETRAS[randomInt(LETRAS.length)]).join('')
 const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
 
 // POST { codigo, emPercentagem, valor, categorias, ate, nota, limite, dias, horaDe, horaAte, maxDesconto, pinGerente, onde, quantos } -> novo código (só admin).

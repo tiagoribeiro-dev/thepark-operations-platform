@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server'
 import EmailTemplate from '@/models/crm/EmailTemplate'
 import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
 import Cliente from '@/models/crm/Cliente'
+import CodigoPromo from '@/models/crm/CodigoPromo'
+import { opcoesCodigos, aoCalhas, comDesconto } from '@/lib/crm/codigos'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -17,6 +19,7 @@ export const dynamic = 'force-dynamic'
 // POST /api/integracoes/wordpress/carrinho
 // Reserva por concluir: alguém escreveu o email no checkout do site e não pagou. O plugin "The Park CRM" manda-a 1 hora depois.
 // Cria uma lead para a equipa e manda ao cliente um email de lembrete (modelo "carrinho", que se muda em Modelos de email).
+// Se o desconto do lembrete estiver ligado (página Códigos) e a pessoa aceitou novidades, o email leva um código só dela.
 // Sem sessão: só aceita pedidos com o cabeçalho X-ThePark-Secret igual a WORDPRESS_WEBHOOK_SECRET.
 
 const SITE = { id: '', nome: 'Website' }
@@ -70,6 +73,25 @@ function resumo(linhas: Linha[], total: number) {
   })
   if (total > 0) r.push(`Total: ${total.toFixed(2).replace('.', ',')} €`)
   return r.join('\n')
+}
+
+/** O parágrafo do desconto para o lembrete, ou '' (interruptor desligado ou a pessoa não aceitou novidades). Cria um código só dela, de uso único, só no site. */
+async function descontoDoLembrete(email: string, aceitouAgora: boolean, lead: string) {
+  const op = await opcoesCodigos()
+  if (!op?.lembrete) return ''
+  // Publicidade por email só a quem aceitou: agora no checkout ou antes (e não pediu para não ser contactado, visto antes)
+  if (!aceitouAgora && !(await Cliente.exists({ email, aceitaMarketing: true }))) return ''
+  const ate = new Date(Date.now() + op.lembreteDias * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Lisbon' })
+  for (let i = 0; i < 3; i++) {
+    const codigo = `VOLTA-${aoCalhas(6)}`
+    try {
+      await CodigoPromo.create({ codigo, emPercentagem: true, valor: op.lembretePercentagem, ate, limite: 1, onde: 'site', lote: 'VOLTA', nota: `Reserva por concluir ${lead}`, criadoPor: SITE })
+      return `Para ajudar a decidir, oferecemos-lhe ${op.lembretePercentagem}% de desconto: use o código ${codigo} ao finalizar a compra, até ${ate.split('-').reverse().join('/')}. Só pode ser usado uma vez e não vale para cartões presente.`
+    } catch (err: any) {
+      if (err?.code !== 11000) throw err // 11000 = já havia um código igual: tenta outro
+    }
+  }
+  return ''
 }
 
 export async function POST(req: Request) {
@@ -141,7 +163,9 @@ export async function POST(req: Request) {
           { $setOnInsert: MODELO },
           { upsert: true, new: true, setDefaultsOnInsert: true },
         ).lean<any>()
-        const m = montarPreReserva({ ...modelo, corpo: modelo.corpo.replace(/\{\{\s*reserva\s*\}\}/g, lista) }, lead.toObject(), CHECKOUT, BOTAO)
+        const desconto = await descontoDoLembrete(d.email, txt(e.novidades, 5) === '1', lead.numero)
+        const corpo = comDesconto(modelo.corpo, desconto).replace(/\{\{\s*reserva\s*\}\}/g, lista)
+        const m = montarPreReserva({ ...modelo, corpo }, lead.toObject(), CHECKOUT, BOTAO)
         await enviarEmailDaLead(lead, SITE, { ...m, para: d.email, templateId: String(modelo._id) })
         email = true
       } catch (err: any) {
