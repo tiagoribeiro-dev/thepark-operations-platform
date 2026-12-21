@@ -3,6 +3,7 @@ import mongoose from 'mongoose'
 import Reservation from '@/models/Reservation'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
+import { mudancasConsentimento } from '@/lib/crm/clientes'
 
 // POST /api/checkin/save-client -> o cliente regista-se pelo QR code.
 // PÚBLICO (o cliente não tem conta), por isso valida tudo o que chega.
@@ -12,6 +13,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 const texto = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
+const CHECKIN = { id: '', nome: 'Check-in' }
 
 export async function POST(req: Request) {
   const body = await req.json().catch(() => null)
@@ -45,16 +47,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 })
     }
     // Também fica no CRM (um cliente por email). Se já existir, só atualiza a última visita.
+    // A caixa "receber novidades" vem desmarcada: marcá-la é uma prova nova (com o texto que a pessoa viu) e anula um "não contactar" antigo.
+    // Não a marcar não tira um "sim" dado antes; para deixar de receber há o link em cada email.
     try {
+      const antes: any = body.novidades === true ? await Cliente.findOne({ email: cliente.email }).select('naoContactar').lean() : null
+      const depois = { aceitaMarketing: true, naoContactar: false }
       await Cliente.updateOne(
         { email: cliente.email },
         {
           $setOnInsert: {
             nome: cliente.firstName, apelido: cliente.lastName, email: cliente.email, telefone: cliente.phone,
             dataNascimento: cliente.dob, cidade: cliente.city, tipo: 'B2C', origem: 'checkin',
-            criadoPor: { id: '', nome: 'Check-in' },
+            idioma: body.idioma === 'en' ? 'en' : 'pt', criadoPor: CHECKIN,
           },
           $max: { ultimaVisita: cliente.checkInTime },
+          ...(body.novidades === true ? {
+            $set: depois,
+            $push: { consentimentos: { $each: mudancasConsentimento({ naoContactar: antes?.naoContactar }, depois, 'checkin', CHECKIN, texto(body.novidadesTexto, 1000)) } },
+          } : {}),
         },
         { upsert: true },
       )

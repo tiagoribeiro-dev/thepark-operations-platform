@@ -45,7 +45,7 @@ const ClienteSchema = new Schema(
         canal: { type: String, enum: ['email', 'sms', 'whatsapp', 'nao_contactar'] },
         aceita: Boolean,
         em: Date,
-        origem: { type: String, enum: ['manual', 'site', 'importacao', 'email'] }, // email = link «deixar de receber»
+        origem: { type: String, enum: ['manual', 'site', 'importacao', 'email', 'checkin'] }, // email = link «deixar de receber»; checkin = página do QR code
         texto: { type: String, maxlength: 1000, default: '' },
         por: { id: String, nome: String },
       }, { _id: false })],

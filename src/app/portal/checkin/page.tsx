@@ -185,7 +185,7 @@ export default function CheckInDashboard() {
                 <LanguageSwitcher />
               </div>
 
-              <Link href="/portal/statistics" className="inline-flex items-center px-4 py-2 bg-purple-100 text-purple-700 rounded-lg text-sm font-bold hover:bg-purple-200 transition-colors">
+              <Link href="/portal/statistics" className="inline-flex items-center px-4 py-2 bg-park-50 text-park-700 border border-park-200 rounded-lg text-sm font-bold hover:bg-park-100 transition-colors">
                   <ChartBarIcon className="h-5 w-5 mr-2" />
                   {t.checkin_staff_stats}
               </Link>
@@ -250,8 +250,8 @@ export default function CheckInDashboard() {
                     )}
                     <div className="flex flex-wrap items-center gap-3 text-sm text-gray-500 mt-1">
                     <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase tracking-wide
-                        ${res.eventType === 'birthday' ? 'bg-green-100 text-green-700' : 
-                        res.eventType === 'teambuilding' ? 'bg-purple-100 text-purple-700' : 
+                        ${res.eventType === 'birthday' ? 'bg-park-amarelo text-park-navy' : 
+                        res.eventType === 'teambuilding' ? 'bg-park-navy text-white' : 
                         'bg-gray-100 text-gray-700'}`}>
                         {res.eventType === 'birthday' ? t.event_birthday : 
                          res.eventType === 'teambuilding' ? t.event_teambuilding :
@@ -265,7 +265,7 @@ export default function CheckInDashboard() {
                         {res.clients?.length || 0} / {getTotalPeople(res)} {t.checkin_staff_registered}
                     </span>
                     {res.marketingSource && (
-                        <span className="text-xs text-green-600 flex items-center gap-1 bg-green-50 px-2 py-0.5 rounded border border-green-100">
+                        <span className="text-xs text-park-700 flex items-center gap-1 bg-park-50 px-2 py-0.5 rounded border border-park-100">
                         <CheckBadgeIcon className="w-3 h-3"/> {res.marketingSource}
                         </span>
                     )}
@@ -273,10 +273,10 @@ export default function CheckInDashboard() {
                 </div>
                 </div>
                 
-                {/* BOTÃO ÚNICO - ESCURO E SÓLIDO */}
+                {/* BOTÃO ÚNICO - AMARELO COMO OS DO SITE */}
                 <button 
                 onClick={() => openModal(res)}
-                className="bg-gray-900 hover:bg-black text-white px-6 py-4 rounded-xl font-bold flex items-center gap-3 shadow-lg transform active:scale-95 transition-all min-w-[140px] justify-center"
+                className="bg-park-amarelo hover:brightness-95 text-park-navy px-6 py-4 rounded-xl font-extrabold flex items-center gap-3 shadow-lg transform active:scale-95 transition-all min-w-[140px] justify-center"
                 >
                     <QrCodeIcon className="w-6 h-6" />
                     <span>{res.marketingSource ? t.checkin_staff_view_qr : t.checkin_staff_checkin}</span>
@@ -407,7 +407,7 @@ export default function CheckInDashboard() {
                             {selectedRes.clients.map((client, idx) => (
                                 <div key={idx} className="flex justify-between items-center text-sm bg-white p-2 rounded border border-gray-200 shadow-sm">
                                     <span className="font-medium text-gray-700">{client.firstName} {client.lastName}</span>
-                                    <CheckBadgeIcon className="w-5 h-5 text-green-500" />
+                                    <CheckBadgeIcon className="w-5 h-5 text-park-600" />
                                 </div>
                             ))}
                         </div>

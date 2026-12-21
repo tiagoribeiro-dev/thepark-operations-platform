@@ -24,6 +24,7 @@ const config: Config = {
           950: "#0a3332",
         },
         "park-navy": "#1b202b", // azul escuro usado nas imagens do site do The Park
+        "park-amarelo": "#f9ed32", // amarelo dos botões do site thepark.pt
       },
       backgroundImage: {
         "gradient-radial": "radial-gradient(var(--tw-gradient-stops))",

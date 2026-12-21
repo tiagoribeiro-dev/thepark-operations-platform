@@ -76,7 +76,7 @@ export function validarCliente(b: any): { dados: DadosCliente; erro?: undefined 
 const CANAIS = { email: 'aceitaMarketing', sms: 'aceitaSms', whatsapp: 'aceitaWhatsapp', nao_contactar: 'naoContactar' } as const
 
 /** A prova de cada consentimento que mudou entre antes e depois (só os campos que vêm em "depois"), para juntar a "consentimentos". */
-export function mudancasConsentimento(antes: any, depois: Record<string, unknown>, origem: 'manual' | 'site' | 'importacao' | 'email', por: { id: string; nome: string }, texto = '') {
+export function mudancasConsentimento(antes: any, depois: Record<string, unknown>, origem: 'manual' | 'site' | 'importacao' | 'email' | 'checkin', por: { id: string; nome: string }, texto = '') {
   const em = new Date()
   return Object.entries(CANAIS)
     .filter(([, campo]) => campo in depois && !!antes?.[campo] !== !!depois[campo])

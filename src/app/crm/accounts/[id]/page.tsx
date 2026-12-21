@@ -39,7 +39,7 @@ function Consentimentos({ cliente, t }: { cliente: any; t: T }) {
   const como = (p: Prova) =>
     [
       new Date(p.em).toLocaleString('pt-PT'),
-      p.origem === 'site' ? t.crm_mk_site : p.origem === 'email' ? t.crm_mk_link_email : p.origem === 'importacao' ? t.crm_mk_import : t.crm_mk_manual.replace('{u}', p.por?.nome || '—'),
+      p.origem === 'site' ? t.crm_mk_site : p.origem === 'checkin' ? t.crm_mk_checkin : p.origem === 'email' ? t.crm_mk_link_email : p.origem === 'importacao' ? t.crm_mk_import : t.crm_mk_manual.replace('{u}', p.por?.nome || '—'),
       p.texto && `«${p.texto}»`,
     ].filter(Boolean).join(' · ')
   const canais = [['email', 'aceitaMarketing', t.crm_mk_email], ['sms', 'aceitaSms', t.crm_mk_sms], ['whatsapp', 'aceitaWhatsapp', t.crm_mk_whatsapp]] as const
