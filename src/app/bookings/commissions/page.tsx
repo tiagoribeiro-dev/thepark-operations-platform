@@ -13,7 +13,7 @@ import Equipa, { PlanoComissoes } from './Equipa'
 import { dinheiro, percentagem } from '@/lib/excel'
 import BotaoExcel from '@/app/components/BotaoExcel'
 
-type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number; dividida?: number }
+type Venda = { tipo: string; id: string; numero: string; nome: string; pagoEm: string; produtos: string; base: number; dividida?: number; parte?: 'criou' | 'fechou' }
 type Mes = { mes: string; base: number; valor: number }
 type Minha = Mes & { itens: Venda[]; ano: Mes[]; escalao: number; percentagens: Record<string, number> } // a linha do plano e as percentagens desse mês
 
@@ -70,7 +70,7 @@ export default function Comissoes() {
                 [t.col_data, t.col_numero, t.col_cliente, t.col_tipo, t.p_titulo, t.k_com_vendi, '%', t.k_com_ganhei],
                 ...minha.itens.map(v => {
                   const p = minha.percentagens[v.tipo] ?? 0
-                  return [v.pagoEm, v.numero, v.nome, t.k_cat[v.tipo], v.produtos + (v.dividida ? ` (${t.k_a_dividir.replace('{n}', String(v.dividida))})` : ''), dinheiro(v.base), percentagem(p), dinheiro(Math.round((v.base * p) / 100))]
+                  return [v.pagoEm, v.numero, v.nome, t.k_cat[v.tipo], v.produtos + (v.parte ? ` (${t.k_parte[v.parte]})` : '') + (v.dividida ? ` (${t.k_a_dividir.replace('{n}', String(v.dividida))})` : ''), dinheiro(v.base), percentagem(p), dinheiro(Math.round((v.base * p) / 100))]
                 }),
               ]} />
             </div>
@@ -135,12 +135,12 @@ function Tipo({ tipo, vendas, percentagem }: { tipo: string; vendas: Venda[]; pe
       </summary>
       <ul className="pb-3 px-4 sm:pl-[4.25rem] text-sm divide-y divide-gray-100">
         {vendas.map(v => (
-          <li key={v.id}>
+          <li key={`${v.id} ${v.parte ?? ''}`}>
             <Link href={`/bookings/${v.id}`} className="flex gap-3 py-2 pr-8 hover:bg-park-50 rounded-lg">
               <span className="w-12 shrink-0 text-gray-500">{v.pagoEm.slice(8)}/{v.pagoEm.slice(5, 7)}</span>
               <span className="flex-1 min-w-0">
                 <span className="block font-medium text-gray-900">{v.nome} <span className="text-xs font-normal text-gray-400">{v.numero}</span></span>
-                <span className="block text-gray-500">{v.produtos}{v.dividida && <b className="font-semibold text-park-700"> · {t.k_a_dividir.replace('{n}', String(v.dividida))}</b>}</span>
+                <span className="block text-gray-500">{v.produtos}{v.parte && <b className="font-semibold text-park-700"> · {t.k_parte[v.parte]}</b>}{v.dividida && <b className="font-semibold text-park-700"> · {t.k_a_dividir.replace('{n}', String(v.dividida))}</b>}</span>
               </span>
               <span className="shrink-0 text-right">
                 <span className="block font-semibold text-gray-900">{ganho(v.base)}</span>

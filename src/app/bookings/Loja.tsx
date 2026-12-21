@@ -264,7 +264,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
   )
 }
 
-/** semComissao: ninguém ganha com isto (ex. autoconsumo). dividida: os nomes por quem se divide a comissão (reserva de uma lead com várias pessoas). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
+/** semComissao: ninguém ganha com isto (ex. autoconsumo). dividida: por quem se divide a comissão (ver textoDivisao). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
 export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
   const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho

@@ -16,6 +16,7 @@ import { imprimirJa } from '@/app/components/Impressora'
 import JuntarProdutos from './JuntarProdutos'
 import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
+import { textoDivisao } from '@/lib/crm/responsaveis'
 import PainelPacks, { type Packs } from './PainelPacks'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
@@ -39,7 +40,7 @@ type Encomenda = {
 type Booking = ValoresBooking & {
   _id: string; numero: string; linhas: LinhaB[]; pagamentos: Pagamento[]; mensagens?: Mensagem[]; encomenda?: Encomenda
   cliente?: { _id: string; nome: string; apelido?: string }; enquiry?: { _id: string; numero: string }; reservaDe?: { _id: string; numero: string; nomeCliente: string }
-  responsavel?: { nome?: string }; partilha?: { id: string; nome: string }[]; criadoPor?: { id?: string; nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]; inquerito?: Inquerito
+  responsavel?: { nome?: string }; partilha?: { id: string; nome: string }[]; criadoPor?: { id?: string; nome?: string }; criouLead?: { id?: string; nome?: string }; dataCancelamento?: string; equipa?: Pessoa[]; contactos?: Contacto[]; inquerito?: Inquerito
   createdAt?: string; updatedAt?: string; referenciaExterna?: string
   barAbertoInicio?: string; barAbertoMinutos?: number; barAbertoPausa?: string; barAbertoFim?: string; barAbertoPausadoMs?: number
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
@@ -235,7 +236,7 @@ export default function PaginaBooking() {
                 <Item rotulo={t.enquiry} valor={b.enquiry ? <Link href={`/crm/leads/${b.enquiry._id}`} className="text-park-700 hover:underline">{b.enquiry.numero}</Link> : ''} />
                 {b.reservaDe && <Item rotulo={t.pa_da} valor={<Link href={`/bookings/${b.reservaDe._id}`} className="text-park-700 hover:underline">{b.reservaDe.numero} · {b.reservaDe.nomeCliente}</Link>} />}
                 <Item rotulo={t.responsavel} valor={b.responsavel?.nome} />
-                {b.partilha && <Item rotulo={t.k_dividida} valor={b.partilha.map(p => p.nome).join(', ')} />}
+                {divisao(b) && <Item rotulo={t.k_dividida} valor={divisao(b)} />}
                 {b.estado === 'cancelled' && <Item rotulo={t.motivoCancelamento} valor={b.motivoCancelamento} />}
                 <Item rotulo={t.descricao} valor={b.descricao} largo />
                 <Item rotulo={t.notas} valor={b.notas} largo />
@@ -339,6 +340,9 @@ export default function PaginaBooking() {
     </div>
   )
 }
+
+/** Por quem se divide a comissão do que quem fechou a reserva lá põe (ver vendasPagas) */
+const divisao = (b: Booking) => textoDivisao(b.criouLead, b.partilha ?? (b.criadoPor?.id ? [{ id: b.criadoPor.id, nome: b.criadoPor.nome ?? '' }] : []))
 
 function nomeCampo(t: TextosBooking, campo: string) {
   const extra: Record<string, string> = { venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto }
@@ -493,7 +497,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
       <button type="button" onClick={() => setAJuntar(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-park-300 text-park-800 font-semibold hover:bg-park-50">
         <PlusIcon className="h-5 w-5" />{t.juntar_produtos}
       </button>
-      {aJuntar && <JuntarProdutos id={id} pessoas={b.pessoas} dividida={[...(b.partilha ?? []), b.criadoPor].some(p => p?.id === eu?.id) ? b.partilha?.map(p => p.nome).join(', ') : ''} aoFechar={() => setAJuntar(false)} aoJuntar={aoMudar} />}
+      {aJuntar && <JuntarProdutos id={id} pessoas={b.pessoas} dividida={[...(b.partilha ?? []), b.criadoPor].some(p => p?.id === eu?.id) ? divisao(b) : ''} aoFechar={() => setAJuntar(false)} aoJuntar={aoMudar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )

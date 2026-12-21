@@ -3,7 +3,8 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { MinusIcon, PlusIcon, CheckIcon, ArrowLeftIcon, UserIcon, SparklesIcon, BanknotesIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
-import { nomesResponsaveis } from '@/lib/crm/responsaveis'
+import { useSession } from 'next-auth/react'
+import { responsaveisDe, textoDivisao } from '@/lib/crm/responsaveis'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
 import { hhmm, horasLivres, minutos, preReservaNoCaminho, verHora, type Ocupacao } from '@/lib/crm/campos'
 import Disponibilidade from '@/app/components/Disponibilidade'
@@ -85,13 +86,16 @@ function NovaReserva() {
 
   // Vindo de uma lead (Fazer a reserva): já com os dados do cliente, o dia, a hora e a atividade
   const lead = params.get('lead') ?? ''
-  const [dividida, setDividida] = useState('')
+  const [daLead, setDaLead] = useState<any>(null)
+  const eu = useSession().data?.user
+  // Quem fecha é quem faz a reserva, ou as pessoas da lead se forem várias (ver vendasPagas)
+  const dividida = daLead ? textoDivisao(daLead.criadoPor, daLead.outrosResponsaveis?.length ? responsaveisDe(daLead) : [{ id: eu?.id ?? '', nome: eu?.name ?? '' }]) : ''
   useEffect(() => {
     if (!lead) return
     fetch(`/api/crm/enquiries/${lead}`).then(r => (r.ok ? r.json() : null)).then(j => {
       const e = j?.enquiry
       if (!e) return
-      if (e.outrosResponsaveis?.length) setDividida(nomesResponsaveis(e))
+      setDaLead(e)
       setNome([e.nome, e.apelido].filter(Boolean).join(' '))
       setEmail(e.email ?? '')
       setTelefone(e.telefone ?? '')
