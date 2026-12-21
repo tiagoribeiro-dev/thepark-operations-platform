@@ -126,7 +126,7 @@ export async function POST(req: Request) {
     tipoCliente: empresa ? 'B2B' : 'B2C',
     empresa,
     origem: 'website',
-    comentario: `Reserva por concluir no site (encomenda #${txt(e.numero, 30) || id}): ${ESTADOS[txt(e.estado, 30)] ?? 'não chegou a pagar'}.\n${lista}`,
+    comentario: `Reserva por concluir no site (reserva #${txt(e.numero, 30) || id}): ${ESTADOS[txt(e.estado, 30)] ?? 'não chegou a pagar'}.\n${lista}`,
     tipoEvento,
     dataPretendida: primeira ? dataDe(primeira) : '',
     horaPretendida: primeira ? horaDe(primeira) : '',

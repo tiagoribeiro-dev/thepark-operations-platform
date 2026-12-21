@@ -347,7 +347,7 @@ export default function PaginaBooking() {
 const divisao = (b: Booking) => textoDivisao(b.criouLead, b.partilha ?? (b.criadoPor?.id ? [{ id: b.criadoPor.id, nome: b.criadoPor.nome ?? '' }] : []))
 
 function nomeCampo(t: TextosBooking, campo: string) {
-  const extra: Record<string, string> = { venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto }
+  const extra: Record<string, string> = { venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto, encomenda: t.sec_encomenda }
   return extra[campo] ?? ((t as any)[campo] as string) ?? campo
 }
 
@@ -711,7 +711,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             {f.modo !== 'normal' && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
             <AcoesDoc d={{ id: f.id!, numero: f.numero ?? '', modo: f.modo }} url={url} aoEnviar={enviarDoc} />
-            <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="text-park-700 hover:underline disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
+            <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="px-4 py-2 rounded-full border font-semibold bg-white border-park-200 text-park-800 hover:border-park-500 disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
           </p>
           <p className="text-xs text-gray-500">{f.data ? new Date(f.data).toLocaleString('pt-PT') : ''}{f.utilizador?.nome ? ` · ${t.faturado_por} ${f.utilizador.nome}` : ''}</p>
           <Ligados d={doc(f.numero)} url={url} aoEnviar={enviarDoc} />
@@ -820,8 +820,8 @@ function AcoesDoc({ d, url, aoEnviar }: { d: DocParaEnviar; url: string; aoEnvia
   const t = useTextosBooking()
   return (
     <>
-      <a href={`${url}?pdf=${d.id}`} target="_blank" rel="noopener noreferrer" className="text-park-700 hover:underline">{t.fat_pdf}</a>
-      <button type="button" onClick={() => aoEnviar({ id: d.id, numero: d.numero, modo: d.modo })} className="text-park-700 hover:underline">{t.doc_enviar}</button>
+      <a href={`${url}?pdf=${d.id}`} target="_blank" rel="noopener noreferrer" className="px-4 py-2 rounded-full border font-semibold bg-white border-park-200 text-park-800 hover:border-park-500">{t.fat_pdf}</a>
+      <button type="button" onClick={() => aoEnviar({ id: d.id, numero: d.numero, modo: d.modo })} className="px-4 py-2 rounded-full border font-semibold bg-white border-park-200 text-park-800 hover:border-park-500">{t.doc_enviar}</button>
     </>
   )
 }

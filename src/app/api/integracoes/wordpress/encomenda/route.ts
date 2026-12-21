@@ -228,7 +228,7 @@ export async function POST(req: Request) {
       if (anulada && antes.estado !== 'cancelled') {
         set.estado = 'cancelled'
         set.dataCancelamento = new Date()
-        set.motivoCancelamento = estadoWoo === 'refunded' ? 'Encomenda reembolsada no site' : 'Encomenda cancelada no site'
+        set.motivoCancelamento = estadoWoo === 'refunded' ? 'Reserva reembolsada no site' : 'Reserva cancelada no site'
         alteracoes.push({ campo: 'estado', de: antes.estado, para: 'cancelled' })
         if (estadoWoo === 'refunded' && jaPago) {
           push.pagamentos = { $each: pagamentos(-1, new Date(), `Reembolso site #${encomenda.numero}`) }
