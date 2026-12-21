@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.17.0
+ * Version: 1.18.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -567,6 +567,52 @@ function thepark_crm_reserva($texto)
         (string) $texto
     );
 }
+// O site diz "reserva" em todo o lado, nunca "encomenda": textos do WooCommerce e dos plugins (PHP e JavaScript),
+// páginas, títulos e menus. Só no que o cliente vê (o wp-admin fica como está) e nunca nos endereços (slugs).
+function thepark_crm_reserva_no_site($texto)
+{
+    if (!is_string($texto) || stripos($texto, 'encomend') === false || (is_admin() && !wp_doing_ajax())) {
+        return $texto;
+    }
+    return thepark_crm_reserva($texto);
+}
+add_filter('gettext', 'thepark_crm_reserva_no_site', 20);
+add_filter('ngettext', 'thepark_crm_reserva_no_site', 20);
+add_filter('gettext_with_context', function ($t, $original, $contexto) {
+    return stripos((string) $contexto, 'slug') !== false ? $t : thepark_crm_reserva_no_site($t);
+}, 20, 3);
+add_filter('ngettext_with_context', function ($t, $um, $varios, $n, $contexto) {
+    return stripos((string) $contexto, 'slug') !== false ? $t : thepark_crm_reserva_no_site($t);
+}, 20, 5);
+// Páginas, títulos e menus: só o texto entre etiquetas, nunca os links
+$thepark_crm_reserva_html = function ($html) {
+    if (!is_string($html) || stripos($html, 'encomend') === false || is_admin()) {
+        return $html;
+    }
+    return preg_replace_callback('/(^|>)([^<]+)/u', function ($m) {
+        return $m[1] . thepark_crm_reserva($m[2]);
+    }, $html);
+};
+foreach (['the_content', 'the_title', 'nav_menu_item_title', 'widget_text', 'widget_block_content'] as $filtro) {
+    add_filter($filtro, $thepark_crm_reserva_html, 99);
+}
+// Os textos do carrinho e do pagamento (blocos em JavaScript)
+add_filter('load_script_translations', function ($json) {
+    if (!is_string($json) || stripos($json, 'encomend') === false) {
+        return $json;
+    }
+    $t = json_decode($json, true);
+    if (!is_array($t)) {
+        return $json;
+    }
+    array_walk_recursive($t, function (&$v) {
+        if (is_string($v)) {
+            $v = thepark_crm_reserva($v);
+        }
+    });
+    return wp_json_encode($t);
+}, 20);
+
 // Só no texto que se lê, nunca dentro dos links (ex. /minha-conta/encomendas/)
 add_filter('woocommerce_mail_content', function ($html) {
     return preg_replace_callback('/>[^<]+</u', function ($m) {
