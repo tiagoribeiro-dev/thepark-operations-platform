@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.16.0
+ * Version: 1.17.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -882,6 +882,25 @@ add_action('woocommerce_blocks_loaded', function () {
         },
     ]);
 });
+
+// Quando um código entra, aparece por baixo da caixa "Código X aceite: menos Y €" (a caixa sozinha só se limpava).
+// Sai quando o código é tirado. Se o código foi posto no "Adicionar cupões", o próprio WooCommerce já avisa.
+add_action('wp_footer', function () {
+    if (!function_exists('is_checkout') || !(is_cart() || is_checkout()) || is_order_received_page()) {
+        return;
+    }
+    echo "<script>(function(){if(!window.wp||!wp.data)return;var antes=null;"
+        . "function caixa(){return document.querySelector('[id^=\"pwgc-redeem-gift-c\"]')}"
+        . "function tirar(){var m=document.getElementById('tp-codigo-aceite');if(m)m.remove()}"
+        . "wp.data.subscribe(function(){var s=wp.data.select('wc/store/cart');if(!s||!s.getCartData)return;var d=s.getCartData();if(!d||!d.coupons)return;"
+        . "var cods=d.coupons.map(function(c){return c.code});if(antes===null){antes=cods;return}"
+        . "var novo=cods.filter(function(c){return antes.indexOf(c)<0})[0];var saiu=antes.some(function(c){return cods.indexOf(c)<0});antes=cods;if(saiu)tirar();if(!novo)return;"
+        . "var c=d.coupons.filter(function(x){return x.code===novo})[0],u=c.totals.currency_minor_unit||2;"
+        . "var v=(parseInt(c.totals.total_discount||0,10)+parseInt(c.totals.total_discount_tax||0,10))/Math.pow(10,u);"
+        . "var cx=caixa();if(!cx)return;tirar();var p=document.createElement('p');p.id='tp-codigo-aceite';p.setAttribute('role','status');"
+        . "p.style.cssText='margin:10px 0 0;padding:10px 12px;border-radius:10px;background:#e8f6f6;color:#006e76;font-size:14px;font-weight:600';"
+        . "p.textContent='Código '+novo.toUpperCase()+' aceite: menos '+v.toFixed(2).replace('.',',')+' €';cx.appendChild(p)})})()</script>";
+}, 30);
 
 // Os textos dessa caixa dizem que também serve para códigos de desconto
 add_filter('load_script_translations', function ($json, $ficheiro, $handle, $dominio) {
