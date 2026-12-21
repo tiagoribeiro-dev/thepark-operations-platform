@@ -6,6 +6,7 @@
 import { randomUUID } from 'crypto'
 import { ImapFlow } from 'imapflow'
 import nodemailer, { type SendMailOptions } from 'nodemailer'
+import { simpleParser } from 'mailparser'
 import { textoParaHtml } from './templates'
 
 const SERVIDOR = 'ssl0.ovh.net' // enviar (465) e receber (993)
@@ -36,6 +37,29 @@ async function guardarNosEnviados(mensagem: SendMailOptions) {
     const pasta = (await cliente.list()).find(p => p.specialUse === '\\Sent')
     if (!pasta) throw new Error('não encontrei a pasta Enviados')
     await cliente.append(pasta.path, message as Buffer, ['\\Seen'])
+  } finally {
+    await cliente.logout().catch(() => {})
+  }
+}
+
+/** Os anexos de um email da caixa, para o reencaminhar (o Office só guarda os nomes): procura-o pelo Message-ID no INBOX
+ *  (recebidos) ou nos Enviados. Sem as imagens que vão dentro do texto. null se o email já não estiver lá. */
+export async function anexosDoOriginal(messageId: string, direcao: string) {
+  const cliente = caixaDeCorreio()
+  await cliente.connect()
+  try {
+    const pasta = direcao === 'recebido' ? 'INBOX' : (await cliente.list()).find(p => p.specialUse === '\\Sent')?.path
+    if (!pasta) return null
+    const trinco = await cliente.getMailboxLock(pasta)
+    try {
+      const [uid] = (await cliente.search({ header: { 'message-id': messageId } }, { uid: true })) || []
+      const msg = uid ? await cliente.fetchOne(String(uid), { source: true }, { uid: true }) : null
+      if (!msg || !msg.source) return null
+      const email = await simpleParser(msg.source)
+      return email.attachments.filter(x => x.filename && !x.related).map(x => ({ filename: x.filename as string, content: x.content, contentType: x.contentType }))
+    } finally {
+      trinco.release()
+    }
   } finally {
     await cliente.logout().catch(() => {})
   }

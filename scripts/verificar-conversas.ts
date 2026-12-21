@@ -1,6 +1,6 @@
 // Verificação das conversas de email: npx tsx scripts/verificar-conversas.ts
 import assert from 'node:assert'
-import { assuntoBase, emConversas, semCitacao } from '../src/lib/crm/conversas'
+import { assuntoBase, destinatarios, emConversas, enderecosDe, pessoasNaResposta, semCitacao, textoReencaminhado } from '../src/lib/crm/conversas'
 
 assert.strictEqual(assuntoBase('RE: Re: Fwd: Orçamento [ENQ-000001]'), 'Orçamento [ENQ-000001]')
 assert.strictEqual(assuntoBase('Reserva de sábado'), 'Reserva de sábado')
@@ -27,4 +27,19 @@ for (const citado of [
 // O que não é citação fica
 for (const t of ['Em 2030 fomos 12 pessoas.\nDe: 15h às 17h', 'A Ana escreveu:\nsim', '> tudo citado']) assert.strictEqual(semCitacao(t), t)
 assert.strictEqual(semCitacao('Em 7/12/2030 às 15:00, The Park <p@x.pt> escreveu:\n> Olá\n\nresposta por baixo').includes('resposta por baixo'), true)
+// Responder só à pessoa ou a todos (sem o nosso endereço nem repetidos)
+const NOSSO = 'porto@thepark.pt'
+assert.deepStrictEqual(enderecosDe('"Silva, Ana" <Ana@X.pt>, b@y.pt; ana@x.pt'), ['ana@x.pt', 'b@y.pt'])
+const recebido = { direcao: 'recebido', de: 'Ana Silva <ana@x.pt>', para: 'The Park <porto@thepark.pt>, rui@x.pt', cc: 'Marta <marta@x.pt>, ana@x.pt' }
+assert.deepStrictEqual(destinatarios(recebido, NOSSO, false), { para: 'ana@x.pt', cc: '' })
+assert.deepStrictEqual(destinatarios(recebido, NOSSO, true), { para: 'ana@x.pt', cc: 'rui@x.pt, marta@x.pt' })
+assert.strictEqual(pessoasNaResposta(recebido, NOSSO), 3)
+const daNos = { direcao: 'enviado', de: 'The Park <porto@thepark.pt>', para: 'ana@x.pt, rui@x.pt', cc: 'marta@x.pt, porto@thepark.pt' }
+assert.deepStrictEqual(destinatarios(daNos, NOSSO, false), { para: 'ana@x.pt', cc: '' })
+assert.deepStrictEqual(destinatarios(daNos, NOSSO, true), { para: 'ana@x.pt, rui@x.pt', cc: 'marta@x.pt' })
+assert.strictEqual(pessoasNaResposta({ direcao: 'recebido', de: 'ana@x.pt', para: 'porto@thepark.pt' }, NOSSO), 1) // só ela: não há "todos"
+// Reencaminhar: o original por baixo, com quem mandou, a data e para quem foi
+const fwd = textoReencaminhado({ de: 'Ana <ana@x.pt>', para: 'porto@thepark.pt', cc: 'rui@x.pt', data: '2026-12-21T15:30:00Z', assunto: 'Festa', texto: 'Olá\r\nSomos 12.' })
+assert.strictEqual(fwd, '\n\n---------- Mensagem reencaminhada ----------\nDe: Ana <ana@x.pt>\nData: 21/12/2026, 15:30\nAssunto: Festa\nPara: porto@thepark.pt\nCc: rui@x.pt\n\nOlá\nSomos 12.')
+assert.strictEqual(assuntoBase('Fwd: Festa'), 'Festa') // fica na mesma conversa
 console.log('ok')

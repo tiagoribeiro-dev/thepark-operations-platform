@@ -35,3 +35,26 @@ export function semCitacao(original: string): string {
     .trim().replace(/\n\s*_{5,}$/, '').trim()
   return novo || texto
 }
+
+const EMAIL = /[^\s<>"',;:()]+@[^\s<>"',;:()]+\.[^\s<>"',;:()]+/g
+/** Os endereços de uma lista como "Ana <ana@x.pt>, b@y.pt" (só os endereços, sem repetidos). */
+export const enderecosDe = (lista = '') => Array.from(new Set((lista.match(EMAIL) ?? []).map(e => e.toLowerCase())))
+
+type ParaResponder = { direcao: string; de: string; para: string; cc?: string }
+/** Para quem vai a resposta: só à pessoa (quem mandou; nos que mandámos, o primeiro do Para) ou a todos os do email. O nosso endereço nunca entra. */
+export function destinatarios(e: ParaResponder, nosso: string, todos: boolean) {
+  const fora = (l: string[]) => l.filter(x => x !== nosso.toLowerCase())
+  const principal = e.direcao === 'recebido' ? enderecosDe(e.de) : fora(enderecosDe(e.para))
+  const resto = fora([...(e.direcao === 'recebido' ? enderecosDe(e.para) : []), ...enderecosDe(e.cc)]).filter(x => !principal.includes(x))
+  return todos ? { para: principal.join(', '), cc: Array.from(new Set(resto)).join(', ') } : { para: principal.slice(0, 1).join(', '), cc: '' }
+}
+export const pessoasNaResposta = (e: ParaResponder, nosso: string) => {
+  const d = destinatarios(e, nosso, true)
+  return enderecosDe(`${d.para}, ${d.cc}`).length
+}
+
+/** O email original por baixo de um reencaminhado, como no Outlook. */
+export function textoReencaminhado(e: { de: string; para: string; cc?: string; data: string | Date; assunto: string; texto: string }) {
+  const data = new Date(e.data).toLocaleString('pt-PT', { timeZone: 'Europe/Lisbon', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+  return ['', '', '---------- Mensagem reencaminhada ----------', `De: ${e.de}`, `Data: ${data}`, `Assunto: ${e.assunto}`, `Para: ${e.para}`, ...(e.cc ? [`Cc: ${e.cc}`] : []), '', e.texto.replace(/\r\n/g, '\n').trim()].join('\n')
+}

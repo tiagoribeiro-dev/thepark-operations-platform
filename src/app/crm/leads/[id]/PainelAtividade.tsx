@@ -1,10 +1,10 @@
 'use client'
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
-import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ChevronRightIcon, ClipboardDocumentListIcon, EnvelopeIcon, PaperClipIcon, PencilSquareIcon, PhoneIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronRightIcon, ClipboardDocumentListIcon, EnvelopeIcon, PaperClipIcon, PencilSquareIcon, PhoneIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { preencherTemplate, MAX_ANEXOS } from '@/lib/crm/templates'
-import { assuntoBase, emConversas, semCitacao } from '@/lib/crm/conversas'
+import { assuntoBase, destinatarios, emConversas, enderecosDe, pessoasNaResposta, semCitacao, textoReencaminhado } from '@/lib/crm/conversas'
 import EmailHtml from '../../EmailHtml'
 import { useTextosEnquiry, dataPT, hoje } from '../textos'
 
@@ -15,7 +15,7 @@ type Email = {
   texto: string; data: string; lido: boolean; messageId?: string; inReplyTo?: string; utilizador?: { nome?: string }; anexos?: { nome: string; tamanho: number }[]
 }
 type Template = { _id: string; nome: string; assunto: string; corpo: string; html?: string; idioma: string }
-type Compor = { para: string; cc: string; bcc: string; assunto: string; corpo: string; html: string; templateId: string; respondeA: string }
+type Compor = { para: string; cc: string; bcc: string; assunto: string; corpo: string; html: string; templateId: string; respondeA: string; reencaminha: string }
 
 const TXT = {
   pt: {
@@ -26,6 +26,8 @@ const TXT = {
     enviar: 'Enviar', a_enviar: 'A enviar...', responder: 'Responder', novo: 'Novo', citacao: 'Mostrar ou esconder os emails anteriores',
     erro_envio: 'O email não foi enviado. Verifique os endereços e tente de novo.', invalido: 'Verifique o Para, o Assunto e a Mensagem.',
     anexar: 'Anexar ficheiros', tirar: 'Tirar', anexos_grandes: 'Os anexos têm {n}. No total só podem ter 4 MB: tire algum ou mande um link.',
+    responder_todos: 'Responder a todos', reencaminhar: 'Reencaminhar', responder_a: 'Responder a', so_a: 'Só {email}', todos_n: 'Todos ({n})', vai_todos: 'Vai para todos: {lista}',
+    a_buscar_anexos: 'A buscar os anexos do email...', sem_anexos_orig: 'Não deu para ir buscar os anexos do email original. Pode enviar sem eles ou juntá-los à mão.',
   },
   en: {
     atualizar: 'Check new emails',
@@ -35,10 +37,12 @@ const TXT = {
     enviar: 'Send', a_enviar: 'Sending...', responder: 'Reply', novo: 'New', citacao: 'Show or hide previous emails',
     erro_envio: 'The email was not sent. Check the addresses and try again.', invalido: 'Check To, Subject and Message.',
     anexar: 'Attach files', tirar: 'Remove', anexos_grandes: 'The attachments add up to {n}. The limit is 4 MB in total: remove one or send a link.',
+    responder_todos: 'Reply all', reencaminhar: 'Forward', responder_a: 'Reply to', so_a: 'Only {email}', todos_n: 'Everyone ({n})', vai_todos: 'Going to everyone: {lista}',
+    a_buscar_anexos: 'Getting the email attachments...', sem_anexos_orig: 'Could not get the original attachments. You can send without them or attach them yourself.',
   },
 }
 
-const VAZIO: Compor = { para: '', cc: '', bcc: '', assunto: '', corpo: '', html: '', templateId: '', respondeA: '' }
+const VAZIO: Compor = { para: '', cc: '', bcc: '', assunto: '', corpo: '', html: '', templateId: '', respondeA: '', reencaminha: '' }
 const porLer = (e: Email) => e.direcao === 'recebido' && !e.lido
 /** "Ana Silva <ana@x.pt>" -> "Ana Silva" */
 const nomeDe = (de: string) => de.replace(/<.*>/, '').replace(/"/g, '').trim() || de.replace(/[<>]/g, '')
@@ -81,6 +85,8 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')
   const [abertos, setAbertos] = useState<Record<string, boolean>>({})
+  const [nosso, setNosso] = useState('') // o nosso endereço (porto@thepark.pt): nunca entra no "responder a todos"
+  const [originais, setOriginais] = useState<{ nome: string; tamanho: number }[] | 'a_buscar' | 'erro'>([]) // anexos do email a reencaminhar
 
   const carregarEmails = useCallback(async (forcar = false) => {
     setAAtualizar(true)
@@ -91,6 +97,7 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
         setEmails(j.emails)
         setConfigurado(j.configurado)
         setErroSinc(j.erroSincronizar)
+        setNosso(enderecosDe(j.de)[0] ?? '')
       }
     } finally {
       setAAtualizar(false)
@@ -103,24 +110,35 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
 
   const abrir = (novo: Abrir) => {
     setErro('')
-    if (aberto === novo && !(novo === 'email' && compor.respondeA)) return setAberto(null)
+    if (aberto === novo && !(novo === 'email' && (compor.respondeA || compor.reencaminha))) return setAberto(null)
     setAberto(novo)
     setAnexos([])
     if (novo === 'email') setCompor({ ...VAZIO, para: lead.email ?? '' })
     else setForm({ assunto: novo === 'call' ? t.chamada : '', descricao: '', dataLimite: novo === 'task' ? hoje() : '', responsavelId: String(session?.user?.id ?? ''), resultado: 'answered' })
   }
 
-  const responder = (e: Email) => {
+  const responder = (e: Email, todos = false) => {
     setErro('')
     setAberto('email')
     setAnexos([])
-    const para = e.direcao === 'recebido' ? e.de.match(/<([^>]+)>/)?.[1] ?? e.de : e.para
-    setCompor({ ...VAZIO, para, cc: e.direcao === 'enviado' ? e.cc ?? '' : '', assunto: `Re: ${assuntoBase(e.assunto)}`, respondeA: e._id })
+    setOriginais([])
+    setCompor({ ...VAZIO, ...destinatarios(e, nosso, todos), assunto: `Re: ${assuntoBase(e.assunto)}`, respondeA: e._id })
+  }
+  // Como no Outlook: o email por baixo e os anexos dele (vêm da caixa de correio; cada um pode sair)
+  const reencaminhar = async (e: Email) => {
+    setErro('')
+    setAberto('email')
+    setAnexos([])
+    setCompor({ ...VAZIO, assunto: `Fwd: ${assuntoBase(e.assunto)}`, corpo: textoReencaminhado(e), reencaminha: e._id })
+    if (!e.anexos?.length) return setOriginais([])
+    setOriginais('a_buscar')
+    const r = await fetch(`/api/crm/enquiries/${id}/emails?anexos=${e._id}`).catch(() => null)
+    setOriginais(r?.ok ? await r.json() : 'erro')
   }
 
   const escolherTemplate = (tid: string) => {
     const tp = templates.find(x => x._id === tid)
-    setCompor(c => (tp ? { ...c, templateId: tid, assunto: c.respondeA ? c.assunto : preencherTemplate(tp.assunto, lead), corpo: preencherTemplate(tp.corpo, lead), html: preencherTemplate(tp.html ?? '', lead, true) } : { ...c, templateId: '', html: '', corpo: c.html ? '' : c.corpo }))
+    setCompor(c => (tp ? { ...c, templateId: tid, assunto: c.respondeA || c.reencaminha ? c.assunto : preencherTemplate(tp.assunto, lead), corpo: preencherTemplate(tp.corpo, lead), html: preencherTemplate(tp.html ?? '', lead, true) } : { ...c, templateId: '', html: '', corpo: c.html ? '' : c.corpo }))
   }
 
   const enviarEmail = async (ev: FormEvent) => {
@@ -129,11 +147,12 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
     setAGuardar(true)
     setErro('')
     const corpo = new FormData()
-    corpo.append('dados', JSON.stringify(compor))
+    corpo.append('dados', JSON.stringify({ ...compor, manter: Array.isArray(originais) ? originais.map(a => a.nome) : [] }))
     anexos.forEach(f => corpo.append('anexos', f))
     const r = await fetch(`/api/crm/enquiries/${id}/emails`, { method: 'POST', body: corpo }).catch(() => null)
     setAGuardar(false)
-    if (!r?.ok) return setErro((await r?.json().catch(() => ({})))?.error === 'email_invalido' ? te.invalido : te.erro_envio)
+    const motivo = r?.ok ? '' : (await r?.json().catch(() => ({})))?.error
+    if (!r?.ok) return setErro(motivo === 'email_invalido' ? te.invalido : motivo === 'anexos_original' ? te.sem_anexos_orig : te.erro_envio)
     setAberto(null)
     await carregarEmails()
     await aoMudar()
@@ -174,7 +193,9 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
   const pesoAnexos = anexos.reduce((s, f) => s + f.size, 0)
   const avisoErro = erro && <p role="alert" className="text-sm text-red-700">{erro}</p>
   // Como no Outlook, a resposta escreve-se dentro da conversa
-  const aResponder = (c: Email[]) => aberto === 'email' && c.some(e => e._id === compor.respondeA)
+  const aResponder = (c: Email[]) => aberto === 'email' && c.some(e => e._id === (compor.respondeA || compor.reencaminha))
+  const original = compor.respondeA ? emails.find(e => e._id === compor.respondeA) : undefined
+  const variasPessoas = !!original && pessoasNaResposta(original, nosso) > 1
   const dentro = visiveis.some(i => i.tipo === 'conversa' && aResponder(i.emails))
 
   return (
@@ -251,26 +272,49 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
 
   function formEmail() {
     return (
-      <form key={compor.respondeA} onSubmit={enviarEmail} className="space-y-2 bg-gray-50 border border-gray-200 rounded-md p-3">
+      <form key={compor.respondeA || compor.reencaminha} onSubmit={enviarEmail} className="space-y-2 bg-gray-50 border border-gray-200 rounded-md p-3">
         {!configurado && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-2">{te.nao_config}</p>}
         <select value={compor.templateId} onChange={e => escolherTemplate(e.target.value)} aria-label={te.template} className={campo}>
           <option value="">{te.sem_template}</option>
           {templates.map(tp => <option key={tp._id} value={tp._id}>{tp.nome} ({tp.idioma})</option>)}
         </select>
+        {original && variasPessoas && (() => {
+          const igual = (d: { para: string; cc: string }) => compor.para === d.para && compor.cc === d.cc
+          const todos = igual(destinatarios(original, nosso, true))
+          const so = igual(destinatarios(original, nosso, false))
+          const escolha = (v: boolean) => `px-2.5 py-1 rounded-md border ${v ? 'bg-park-600 text-white border-park-600' : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'}`
+          return (
+            <div className="space-y-1.5">
+              <div role="group" aria-label={te.responder_a} className="flex flex-wrap items-center gap-1.5 text-sm">
+                <span className="text-gray-600">{te.responder_a}:</span>
+                <button type="button" aria-pressed={so} onClick={() => setCompor(c => ({ ...c, ...destinatarios(original, nosso, false) }))} className={escolha(so)}>{te.so_a.replace('{email}', destinatarios(original, nosso, false).para)}</button>
+                <button type="button" aria-pressed={todos} onClick={() => setCompor(c => ({ ...c, ...destinatarios(original, nosso, true) }))} className={escolha(todos)}>{te.todos_n.replace('{n}', String(pessoasNaResposta(original, nosso)))}</button>
+              </div>
+              {todos && <p className="text-sm text-amber-800 bg-amber-50 border border-amber-200 rounded-md px-3 py-1.5 break-words">{te.vai_todos.replace('{lista}', [compor.para, compor.cc].filter(Boolean).join(', '))}</p>}
+            </div>
+          )
+        })()}
         <div className="grid grid-cols-2 gap-2">
-          <input value={compor.para} onChange={e => setCompor({ ...compor, para: e.target.value })} placeholder={te.para} aria-label={te.para} className={`${campo} col-span-2`} />
+          <input value={compor.para} autoFocus={!!compor.reencaminha} onChange={e => setCompor({ ...compor, para: e.target.value })} placeholder={te.para} aria-label={te.para} className={`${campo} col-span-2`} />
           <input value={compor.cc} onChange={e => setCompor({ ...compor, cc: e.target.value })} placeholder={te.cc} aria-label={te.cc} className={campo} />
           <input value={compor.bcc} onChange={e => setCompor({ ...compor, bcc: e.target.value })} placeholder={te.bcc} aria-label={te.bcc} className={campo} />
         </div>
         <input value={compor.assunto} onChange={e => setCompor({ ...compor, assunto: e.target.value })} placeholder={t.assunto} aria-label={t.assunto} maxLength={300} className={campo} />
         {compor.html
           ? <EmailHtml key={compor.templateId} html={compor.html} titulo={te.mensagem} aoMudar={(html, corpo) => setCompor(c => ({ ...c, html, corpo }))} />
-          : <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} autoFocus={!!compor.respondeA} rows={10} maxLength={50000} className={campo} />}
+          : <textarea value={compor.corpo} onChange={e => setCompor({ ...compor, corpo: e.target.value })} placeholder={te.mensagem} aria-label={te.mensagem} autoFocus={!!compor.respondeA} rows={compor.reencaminha ? 14 : 10} maxLength={50000} className={campo} />}
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 rounded-md bg-white cursor-pointer hover:bg-gray-50 focus-within:ring-2 focus-within:ring-park-500">
             <PaperClipIcon className="h-4 w-4" />{te.anexar}
             <input type="file" multiple className="sr-only" onChange={e => { const novos = Array.from(e.target.files ?? []); setAnexos(a => [...a, ...novos]); e.target.value = '' }} />
           </label>
+          {originais === 'a_buscar' && <span className="flex items-center gap-1.5 text-xs text-gray-600"><ArrowPathIcon className="h-4 w-4 animate-spin" />{te.a_buscar_anexos}</span>}
+          {Array.isArray(originais) && originais.map((a, i) => (
+            <span key={`o${i}`} className="flex items-center gap-1.5 max-w-full px-2.5 py-1 text-xs rounded-full bg-park-100 text-park-900">
+              <span className="truncate">{a.nome}</span><span className="shrink-0 text-park-700">{tamanho(a.tamanho)}</span>
+              <button type="button" onClick={() => setOriginais(o => (Array.isArray(o) ? o.filter((_, j) => j !== i) : o))} aria-label={`${te.tirar} ${a.nome}`} className="shrink-0 hover:text-red-700"><XMarkIcon className="h-4 w-4" /></button>
+            </span>
+          ))}
           {anexos.map((f, i) => (
             <span key={i} className="flex items-center gap-1.5 max-w-full px-2.5 py-1 text-xs rounded-full bg-park-100 text-park-900">
               <span className="truncate">{f.name}</span><span className="shrink-0 text-park-700">{tamanho(f.size)}</span>
@@ -278,11 +322,12 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
             </span>
           ))}
         </div>
+        {originais === 'erro' && <p role="alert" className="text-sm text-amber-800">{te.sem_anexos_orig}</p>}
         {pesoAnexos > MAX_ANEXOS && <p role="alert" className="text-sm text-red-700">{te.anexos_grandes.replace('{n}', tamanho(pesoAnexos))}</p>}
         {avisoErro}
         <div className="flex justify-end gap-2">
           <button type="button" onClick={() => setAberto(null)} className="px-4 py-1.5 text-sm border border-gray-300 rounded-md bg-white">{t.cancelar}</button>
-          <button type="submit" disabled={aGuardar || !configurado || pesoAnexos > MAX_ANEXOS} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{aGuardar ? te.a_enviar : te.enviar}</button>
+          <button type="submit" disabled={aGuardar || !configurado || pesoAnexos > MAX_ANEXOS || originais === 'a_buscar'} className="px-4 py-1.5 text-sm bg-park-600 text-white rounded-md hover:bg-park-700 disabled:opacity-50">{aGuardar ? te.a_enviar : te.enviar}</button>
         </div>
       </form>
     )
@@ -336,7 +381,6 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
           </button>
           <div className="flex shrink-0 flex-col items-end gap-1 text-xs">
             <span className="text-gray-500">{dataHora(e.data)}</span>
-            {aberta && configurado && !soVer && <button type="button" onClick={() => responder(e)} className="flex items-center gap-1 font-medium text-park-700 hover:underline"><ArrowUturnLeftIcon className="h-3.5 w-3.5" />{te.responder}</button>}
           </div>
         </div>
         {aberta && (
@@ -347,6 +391,17 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
               <ul className="flex flex-wrap gap-2 mt-2 text-xs text-gray-600">
                 {e.anexos.map((a, i) => <li key={i} className="flex items-center gap-1 max-w-full"><PaperClipIcon className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{a.nome}</span><span className="shrink-0 text-gray-400">{tamanho(a.tamanho)}</span></li>)}
               </ul>
+            )}
+            {configurado && !soVer && (
+              <div className="flex flex-wrap gap-2 mt-3">
+                {([
+                  [te.responder, ArrowUturnLeftIcon, () => responder(e)],
+                  ...(pessoasNaResposta(e, nosso) > 1 ? [[te.responder_todos, ArrowUturnLeftIcon, () => responder(e, true)] as const] : []),
+                  [te.reencaminhar, ArrowUturnRightIcon, () => reencaminhar(e)],
+                ] as const).map(([txt, Icone, fazer]) => (
+                  <button key={txt} type="button" onClick={fazer} className="flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-md border border-gray-300 bg-white text-park-800 hover:bg-park-50"><Icone className="h-3.5 w-3.5" />{txt}</button>
+                ))}
+              </div>
             )}
           </div>
         )}
