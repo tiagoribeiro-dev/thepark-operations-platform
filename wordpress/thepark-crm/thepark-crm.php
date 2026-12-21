@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.12.0
+ * Version: 1.13.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -534,6 +534,54 @@ add_action('woocommerce_order_details_after_order_table', function ($order) {
     $link = thepark_crm_link_alterar($order);
     if ($link) {
         echo '<p class="thepark-mudar-reserva" style="margin:20px 0">Precisas de mudar o dia, a hora ou juntar pessoas? <a href="' . esc_url($link) . '" style="font-weight:700">Mudar a reserva</a> (até 48 horas antes).</p>';
+    }
+});
+
+// ---------------------------------------------------------------------------
+// Emails do WooCommerce: dizem "reserva" e não "encomenda", não levam fotos dos produtos (não têm: saía a imagem
+// genérica em WebP, que o Outlook não mostra) e o logótipo (WooCommerce > Definições > Emails > Imagem de cabeçalho)
+// vai dentro do email, porque o Outlook bloqueia as imagens por link e mostrava quadrados vazios.
+// ---------------------------------------------------------------------------
+
+/** "encomenda(s)" -> "reserva(s)" (as duas palavras são femininas, o resto da frase fica certo) */
+function thepark_crm_reserva($texto)
+{
+    return str_replace(
+        ['encomendou', 'Encomendou', 'encomende', 'Encomende', 'encomenda', 'Encomenda', 'ENCOMENDA'],
+        ['reservou', 'Reservou', 'reserve', 'Reserve', 'reserva', 'Reserva', 'RESERVA'],
+        (string) $texto
+    );
+}
+// Só no texto que se lê, nunca dentro dos links (ex. /minha-conta/encomendas/)
+add_filter('woocommerce_mail_content', function ($html) {
+    return preg_replace_callback('/>[^<]+</u', function ($m) {
+        return thepark_crm_reserva($m[0]);
+    }, (string) $html);
+}, 20);
+add_filter('woocommerce_mail_callback_params', function ($params) {
+    $params[1] = thepark_crm_reserva($params[1]); // o assunto
+    return $params;
+}, 20);
+add_filter('woocommerce_email_order_items_args', function ($args) {
+    $args['show_image'] = false;
+    return $args;
+});
+// O anúncio da app do WooCommerce (em inglês) no fim do email "Nova reserva" para a equipa
+add_action('woocommerce_email_footer', function ($email = null) {
+    if (is_object($email) && is_callable([$email, 'mobile_messaging'])) {
+        remove_action('woocommerce_email_footer', [$email, 'mobile_messaging'], 9);
+    }
+}, 1);
+add_action('phpmailer_init', function ($mail) {
+    $logo = (string) get_option('woocommerce_email_header_image');
+    $pasta = wp_get_upload_dir();
+    if ($logo === '' || strpos($logo, $pasta['baseurl'] . '/') !== 0 || strpos($mail->Body, $logo) === false) {
+        return;
+    }
+    $ficheiro = $pasta['basedir'] . substr($logo, strlen($pasta['baseurl']));
+    if (is_readable($ficheiro)) {
+        $mail->addEmbeddedImage($ficheiro, 'thepark-logo', wp_basename($ficheiro));
+        $mail->Body = str_replace($logo, 'cid:thepark-logo', $mail->Body);
     }
 });
 
