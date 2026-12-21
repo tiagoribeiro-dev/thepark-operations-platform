@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.14.0
+ * Version: 1.15.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -824,6 +824,68 @@ add_filter('woocommerce_get_shop_coupon_data', function ($dados, $codigo) {
 }, 10, 2);
 
 // Porque é que o código não serve (ex. dia da semana): o WooCommerce mostra a mensagem ao cliente
+// A caixa do cartão presente (carrinho e pagamento) também aceita códigos de desconto: quem escreve lá um código
+// que não é cartão fica com o desconto, em vez de ler "Código do cartão não existe".
+add_filter('rest_request_before_callbacks', function ($resposta, $handler, $pedido) {
+    if (!($pedido instanceof WP_REST_Request) || !preg_match('#^/wc/store(/v1)?/cart/extensions$#', $pedido->get_route()) || $pedido->get_param('namespace') !== 'pw-gift-cards') {
+        return $resposta;
+    }
+    $dados = (array) $pedido->get_param('data');
+    $codigo = wc_clean(wp_unslash((string) ($dados['code'] ?? '')));
+    if ($codigo === '' || !empty($dados['remove']) || !class_exists('PW_Gift_Card') || (new PW_Gift_Card($codigo))->get_id()) {
+        return $resposta;
+    }
+    $pedido->set_param('namespace', 'thepark-desconto');
+    return $resposta;
+}, 10, 3);
+
+add_action('woocommerce_blocks_loaded', function () {
+    if (!function_exists('woocommerce_store_api_register_update_callback')) {
+        return;
+    }
+    woocommerce_store_api_register_update_callback([
+        'namespace' => 'thepark-desconto',
+        'callback' => function ($dados) {
+            $codigo = wc_format_coupon_code(wc_clean(wp_unslash((string) ($dados['code'] ?? ''))));
+            $erro = function ($mensagem) {
+                throw new Automattic\WooCommerce\StoreApi\Exceptions\RouteException('thepark_desconto', wp_strip_all_tags(html_entity_decode((string) $mensagem)), 400);
+            };
+            if (WC()->cart->has_discount($codigo)) {
+                return;
+            }
+            $valido = (new WC_Discounts(WC()->cart))->is_coupon_valid(new WC_Coupon($codigo));
+            if (is_wp_error($valido)) {
+                $erro($valido->get_error_message());
+            }
+            wc_clear_notices();
+            $aplicado = WC()->cart->apply_coupon($codigo);
+            $avisos = wc_get_notices('error');
+            wc_clear_notices();
+            if (!$aplicado) {
+                $erro($avisos ? ($avisos[0]['notice'] ?? '') : 'Não foi possível aplicar este código.');
+            }
+        },
+    ]);
+});
+
+// Os textos dessa caixa dizem que também serve para códigos de desconto
+add_filter('load_script_translations', function ($json, $ficheiro, $handle, $dominio) {
+    if ($dominio !== 'pw-woocommerce-gift-cards') {
+        return $json;
+    }
+    $t = json_decode((string) $json, true) ?: ['locale_data' => ['messages' => ['' => ['domain' => 'messages']]]];
+    $chave = array_key_first($t['locale_data'] ?? []) ?: 'messages';
+    foreach ([
+        'Have a gift card?' => 'Tem um cartão presente ou um código de desconto?',
+        'Gift card number' => 'Código',
+        'Apply Gift Card' => 'Aplicar',
+        'Enter a gift card code.' => 'Escreva o código.',
+    ] as $original => $texto) {
+        $t['locale_data'][$chave][$original] = [$texto];
+    }
+    return wp_json_encode($t);
+}, 10, 4);
+
 add_filter('woocommerce_coupon_is_valid', function ($valido, $cupao) {
     $c = $valido ? thepark_crm_codigo_do_cupao($cupao) : null;
     if ($c && !empty($c['motivo'])) {
