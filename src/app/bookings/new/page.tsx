@@ -175,6 +175,7 @@ function NovaReserva() {
   const marcada = !soSala && duracao > 0
   const horas = marcada ? duracao / 60 : Math.max(0.25, Math.max(0, ...itens.map(x => x.produto.duracaoMinutos || 0)) / 60 || 1)
   const paga = !!pag.metodo && total > 0
+  const ultimo = itens.length > 0 && total === 0 ? 1 : 2 // sem nada a pagar (Free Try Out) não há passo do pagamento
 
   const criar = async (forcar = !!bloqueada): Promise<void> => {
     setAConfirmar(false)
@@ -215,14 +216,14 @@ function NovaReserva() {
       ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : comFesta && pessoas < MIN_FESTA ? t.k_min_festa : !data || !hora ? t.data_hora : motivoBloqueio ? motivoBloqueio : ''
       : p === 1 ? (clienteOk ? '' : emailMau ? t.w_email_mau : t.w_falta_cliente)
       : paga ? pag.falta : ''
-  // Vai para o passo p se os anteriores estiverem completos (p = 3: acabar)
+  // Vai para o passo p se os anteriores estiverem completos (a seguir ao último: acabar)
   const irPara = (p: number) => {
     for (let i = 0; i < p; i++) {
       const e = falta(i)
       if (e) { setPasso(i); setErro(e); return }
     }
     setErro('')
-    if (p === 3) return setAConfirmar(true)
+    if (p > ultimo) return setAConfirmar(true)
     setPasso(p)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
@@ -262,8 +263,8 @@ function NovaReserva() {
     <div className="space-y-4">
       <div className="flex flex-col lg:flex-row lg:items-center gap-3">
         <h1 className="text-2xl font-bold text-gray-900 shrink-0">{t.nova}</h1>
-        <ol className="grid grid-cols-3 gap-2 flex-1 lg:max-w-3xl lg:ml-auto">
-          {t.n_passos.map((n, i) => {
+        <ol className={`grid ${ultimo === 1 ? 'grid-cols-2' : 'grid-cols-3'} gap-2 flex-1 lg:max-w-3xl lg:ml-auto`}>
+          {t.n_passos.slice(0, ultimo + 1).map((n, i) => {
             const Icone = i < passo ? CheckIcon : ICONES[i]
             return (
               <li key={n}>
@@ -410,7 +411,7 @@ function NovaReserva() {
               <button onClick={() => { setErro(''); setPasso(passo - 1) }} aria-label={t.n_voltar} className="px-4 rounded-2xl border-2 border-gray-200 text-gray-600 hover:bg-gray-50"><ArrowLeftIcon className="h-5 w-5" /></button>
             )}
             <button onClick={() => irPara(passo + 1)} disabled={aCriar} className="flex-1 py-4 text-base font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700 disabled:opacity-40 shadow">
-              {passo < 2 ? t.n_continuar : aCriar ? t.w_a_criar : t.w_criar}
+              {passo < ultimo ? t.n_continuar : aCriar ? t.w_a_criar : t.w_criar}
             </button>
           </div>
         </aside>

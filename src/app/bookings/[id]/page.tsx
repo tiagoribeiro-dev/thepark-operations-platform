@@ -146,6 +146,8 @@ export default function PaginaBooking() {
     router.push('/bookings')
   }
 
+  // Free Try Out: tudo a 0 €, não há pagamento nem fatura para mostrar
+  const gratis = b.linhas.length > 0 && b.linhas.every(l => !l.precoCentimos) && !b.pagamentos.length && !faturas.length && !b.documentos?.length
   const cor = COR_TIPO[b.tipo] ?? COR_TIPO.other
   const Icone = ICONE[b.tipo] ?? TicketIcon
 
@@ -201,8 +203,8 @@ export default function PaginaBooking() {
           {erro && <p className="mt-3 text-sm text-red-700">{erro}</p>}
           <dl className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
             <NumeroPessoas key={b.pessoas} pessoas={b.pessoas || 0} aoGuardar={mudarPessoas} />
-            <Destaque rotulo={t.bruto} valor={euros(tot.bruto)} icone={BanknotesIcon} />
-            <Destaque rotulo={t.emFalta} valor={tot.emFalta > 0 ? euros(tot.emFalta) : t.pago_tudo} icone={tot.emFalta > 0 ? ExclamationCircleIcon : CheckCircleIcon} vermelho={tot.emFalta > 0} verde={tot.emFalta <= 0 && tot.bruto > 0} />
+            {!gratis && <Destaque rotulo={t.bruto} valor={euros(tot.bruto)} icone={BanknotesIcon} />}
+            {!gratis && <Destaque rotulo={t.emFalta} valor={tot.emFalta > 0 ? euros(tot.emFalta) : t.pago_tudo} icone={tot.emFalta > 0 ? ExclamationCircleIcon : CheckCircleIcon} vermelho={tot.emFalta > 0} verde={tot.emFalta <= 0 && tot.bruto > 0} />}
             <Destaque rotulo={t.checkins} valor={`${checkins} / ${b.pessoas || 0}`} icone={CheckBadgeIcon} />
           </dl>
           {mudanca && <AvisoPessoas m={{ ...mudanca, emFalta: tot.emFalta }} aoFechar={() => setMudanca(null)} />}
@@ -276,7 +278,7 @@ export default function PaginaBooking() {
 
           <div className="space-y-4">
             <PainelProdutos id={id} b={b} aoMudar={carregar} />
-            <Secao titulo={t.sec_financeiro}>
+            {!gratis && <><Secao titulo={t.sec_financeiro}>
               <dl className="text-sm divide-y divide-gray-100">
                 <Linha rotulo={t.subtotal} valor={euros(tot.subtotal)} />
                 {tot.desconto > 0 && <Linha rotulo={t.desconto} valor={`− ${euros(tot.desconto)}`} />}
@@ -288,7 +290,7 @@ export default function PaginaBooking() {
               </dl>
             </Secao>
             <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos id={id} b={b} emFalta={tot.emFalta} faturas={faturas} aoMudar={carregar} /></div>
-            <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} aoMudar={carregar} />
+            <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} aoMudar={carregar} /></>}
             <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
               {listaCheckins.length === 0 ? (
                 <p className="text-sm text-gray-400">{t.sem_checkins}</p>

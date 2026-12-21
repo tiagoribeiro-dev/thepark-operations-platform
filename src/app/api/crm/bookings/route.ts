@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
+import { waitUntil } from '@vercel/functions'
 import Booking, { ESTADOS_BOOKING } from '@/models/crm/Booking'
 import Enquiry from '@/models/crm/Enquiry'
 import { podeMexerNaLead } from '@/lib/crm/acessoLeads'
@@ -14,6 +15,7 @@ import { responsaveisDe } from '@/lib/crm/responsaveis'
 import { linhasDosItens, lerPagamentos } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { confirmarTryOut } from '@/lib/crm/emailTryOut'
 
 export const dynamic = 'force-dynamic'
 
@@ -156,6 +158,7 @@ export async function POST(req: Request) {
         { campo: 'booking', de: null, para: booking.numero },
       ])
     }
+    waitUntil(confirmarTryOut(booking.toObject(), autor).catch(e => console.error('Erro na confirmação do Free Try Out:', e)))
     return NextResponse.json({ _id: String(booking._id) }, { status: 201 })
   } catch (e) {
     console.error('Erro ao criar booking:', e)
