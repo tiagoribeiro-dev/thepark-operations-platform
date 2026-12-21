@@ -32,7 +32,7 @@ import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import { sair } from '@/app/components/SairParado'
 import MinhasTarefas from './MinhasTarefas'
-import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, foraDoHorario, type Quadrado } from '@/lib/permissoes'
+import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, eGestor, foraDoHorario, type Quadrado } from '@/lib/permissoes'
 
 type Chave = keyof (typeof translations)['pt']
 type Icone = ComponentType<SVGProps<SVGSVGElement>>
@@ -62,7 +62,7 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 
-// Admins: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
+// Admins e managers: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
 type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao'
 const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }[] = [
   {
@@ -97,8 +97,14 @@ export default function PortalPage() {
   const t = translations[language]
 
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
-  // Host/Manager: os 4 de sempre + os quadrados extra que o admin lhes deu
+  // Os de sempre + os quadrados extra que o admin lhes deu
   const cartoesFuncionario = quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao)
+  // O manager tem as mesmas secções dos admins, só com o que pode ver; uma secção com um só botão abre-o logo
+  const comSecoes = eGestor(session?.user?.role)
+  const secoes = isAdmin ? SECOES : SECOES
+    .map(s => ({ ...s, cartoes: s.cartoes.filter(c => cartoesFuncionario.some(v => v.href === c.href)) }))
+    .filter(s => s.cartoes.length > 0)
+    .map(s => (s.cartoes.length === 1 ? { ...s, ...s.cartoes[0] } : s))
 
   // Dias em que trabalhou e não escreveu as horas (os admins e managers não escrevem horas)
   const [esquecidos, setEsquecidos] = useState<string[]>([])
@@ -107,7 +113,7 @@ export default function PortalPage() {
     fetch('/api/horas/minhas').then(r => (r.ok ? r.json() : null)).then(d => setEsquecidos(d?.esquecidos ?? []))
   }, [status, session?.user?.role])
 
-  // Secção aberta (só admins). Fica no endereço (#rh, #financeira, #administracao) para o
+  // Secção aberta (admins e managers). Fica no endereço (#rh, #financeira, #administracao) para o
   // botão "voltar" do browser/telemóvel fechar a secção em vez de sair do portal.
   const [secaoAberta, setSecaoAberta] = useState<Secao | null>(null)
   const abriuAqui = useRef(false)
@@ -135,7 +141,7 @@ export default function PortalPage() {
     }
   }
 
-  const secao = isAdmin ? SECOES.find(s => s.id === secaoAberta) : undefined
+  const secao = comSecoes ? secoes.find(s => s.id === secaoAberta) : undefined
 
   // Sem sessão não se mostra nada. Enquanto ela carrega ainda não se sabe se é admin: mostrar só o "a carregar"
   // (senão um admin via por instantes os botões de funcionário normal)
@@ -201,18 +207,18 @@ export default function PortalPage() {
         <MinhasTarefas />
 
         <div className="bg-white p-4 sm:p-8 rounded-2xl shadow-lg">
-          {!isAdmin ? (
-            // ---------- Host/Manager: lista simples, como antes (+ quadrados extra) ----------
+          {!comSecoes ? (
+            // ---------- Host/Marketing: lista simples (+ quadrados extra) ----------
             <>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 sm:mb-8 border-b border-park-100 pb-4">{t.quick_actions}</h2>
               <GrelhaCartoes cartoes={cartoesFuncionario} t={t} />
             </>
           ) : !secao ? (
-            // ---------- Admins: os botões grandes ----------
+            // ---------- Admins e managers: os botões grandes ----------
             <>
               <h2 className="text-xl sm:text-2xl font-bold text-gray-800 mb-6 sm:mb-8 border-b border-park-100 pb-4">{t.quick_actions}</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
-                {SECOES.map(({ id, icon: Icon, title, desc, cartoes, href }) => {
+                {secoes.map(({ id, icon: Icon, title, desc, cartoes, href }) => {
                   const emConstrucao = cartoes.length === 0
                   return (
                     <button
@@ -231,7 +237,7 @@ export default function PortalPage() {
                         <span className="block text-sm text-gray-500 group-hover:text-park-50 mt-1 transition-colors duration-300">
                           {t[desc]}
                         </span>
-                        <span
+                        {cartoes.length !== 1 && <span
                           className={`inline-block mt-3 text-xs font-bold px-2.5 py-1 rounded-full transition-colors duration-300 ${
                             emConstrucao
                               ? 'bg-amber-100 text-amber-800 group-hover:bg-white/20 group-hover:text-white'
@@ -239,7 +245,7 @@ export default function PortalPage() {
                           }`}
                         >
                           {emConstrucao ? t.sec_under_construction : t.sec_options.replace('{n}', String(cartoes.length))}
-                        </span>
+                        </span>}
                       </div>
                       <ArrowRightIcon className="h-6 w-6 shrink-0 text-park-600 group-hover:text-white md:absolute md:top-8 md:right-8 transition-colors duration-300" />
                     </button>
@@ -248,7 +254,7 @@ export default function PortalPage() {
               </div>
             </>
           ) : (
-            // ---------- Admins: dentro de uma secção ----------
+            // ---------- Admins e managers: dentro de uma secção ----------
             <>
               <div className="flex items-center gap-3 sm:gap-4 mb-6 sm:mb-8 border-b border-park-100 pb-4">
                 <button
