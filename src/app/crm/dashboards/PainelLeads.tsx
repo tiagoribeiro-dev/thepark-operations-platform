@@ -59,6 +59,17 @@ export default function PainelLeads({ d, periodo }: { d: DadosLeads; periodo: st
         <Numero titulo={t.l_paradas7} valor={num(d.agora.paradas7)} />
       </div>
 
+      {/* A taxa de conversão ao contrário: o que aconteceu às que não foram ganhas */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Cartao titulo={t.l_nao_fecharam} nota={t.l_nao_fecharam_nota.replace('{n}', num(r.recebidas - r.ganhas)).replace('{t}', num(r.recebidas)).replace('{p}', pct(r.recebidas ? 1 - (r.conversao ?? 0) : null))}>
+          <Barras percentagem vazio={t.l_nenhuma} dados={d.naoFechadas.map(x => {
+            const [tipo, k] = x.chave.split(':')
+            return { nome: tipo === 'lost' ? t.l_perdida.replace('{m}', tl.motivos[k] ?? t.l_sem_motivo) : t.l_aberta.replace('{f}', tl.fases[k] ?? k), valor: x.n }
+          })} />
+        </Cartao>
+        {listaLeads(t.l_escritos, d.motivosEscritos.map(l => ({ ...l, extra: l.texto })), t.c_motivo)}
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-2 2xl:grid-cols-3 gap-4">
         <Cartao titulo={t.l_funil} nota={t.l_funil_nota}>
           <Barras dados={d.funil.map(f => ({ nome: tl.fases[f.fase], valor: f.n, nota: [pct(f.doTotal), f.daAnterior === null ? '' : pct(f.daAnterior)].filter(Boolean).join(' · ') }))} />

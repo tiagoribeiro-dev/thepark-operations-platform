@@ -34,7 +34,7 @@ export async function dadosLeads(f: Filtros, visiveis: Record<string, unknown>) 
   if (f.tipoCliente) filtro.tipoCliente = f.tipoCliente
   if (f.origem) filtro.origem = f.origem
   if (f.responsavel) filtro.$and = [leadsDe(f.responsavel, 'nome')]
-  const campos = 'fase faseAnterior faseDesde createdAt contactadaEm ultimoMovimento dataPretendida tipoCliente tipoEvento origem motivoPerda nome apelido empresa responsavel.nome outrosResponsaveis.nome proveniencia'
+  const campos = 'fase faseAnterior faseDesde createdAt contactadaEm ultimoMovimento dataPretendida tipoCliente tipoEvento origem motivoPerda motivoPerdaTexto nome apelido empresa responsavel.nome outrosResponsaveis.nome proveniencia'
   const [recentes, abertas, todasAtividades, todosEmails, equipa, outros] = await Promise.all([
     Enquiry.find({ ...filtro, createdAt: comFolga(inicio(f), f.ate) }).select(campos).lean<any[]>(),
     Enquiry.find({ ...filtro, fase: { $nin: FASES_FECHADAS } }).select(campos).lean<any[]>(),

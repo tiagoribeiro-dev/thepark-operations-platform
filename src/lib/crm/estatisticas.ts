@@ -38,7 +38,7 @@ const ANTIGAS: Record<string, string> = { follow_up: 'contacted', venue_visit: '
 export type Mudanca = { de: string; para: string; em: Date }
 export type Lead = {
   _id: unknown; fase: string; faseAnterior?: string; faseDesde?: Date; createdAt: Date; contactadaEm?: Date; ultimoMovimento?: Date
-  dataPretendida?: string; tipoCliente?: string; tipoEvento?: string; origem?: string; motivoPerda?: string
+  dataPretendida?: string; tipoCliente?: string; tipoEvento?: string; origem?: string; motivoPerda?: string; motivoPerdaTexto?: string
   nome?: string; apelido?: string; empresa?: string; responsavel?: { nome?: string }; outrosResponsaveis?: { nome?: string }[]; proveniencia?: { formulario?: string; campanha?: string }
   mudancas: Mudanca[] // do histórico, da mais antiga para a mais recente
 }
@@ -120,6 +120,10 @@ export function estatisticasLeads(leads: Lead[], abertas: Lead[], de: string, at
     funil,
     temposFase: CAMINHO.filter(f => tempos[f]).map(fase => ({ fase, dias: media(tempos[fase])!, n: tempos[fase].length })),
     perdas: { motivos: contar(perdidas, l => l.motivoPerda || ''), fases: contar(perdidas, l => ANTIGAS[l.faseAnterior ?? ''] ?? (l.faseAnterior || 'new')) },
+    // A taxa de conversão ao contrário: as que não foram ganhas, perdidas (por motivo) ou ainda em aberto (por fase)
+    naoFechadas: contar(atuais.filter((l, i) => !chegaram[i].ganha), l => (l.fase === 'lost' ? `lost:${l.motivoPerda || ''}` : `open:${ANTIGAS[l.fase] ?? l.fase}`)),
+    motivosEscritos: perdidas.filter(l => l.motivoPerdaTexto?.trim()).sort((a, b) => +new Date(b.ultimoMovimento ?? b.createdAt) - +new Date(a.ultimoMovimento ?? a.createdAt))
+      .slice(0, 50).map(l => ({ ...curta(l), texto: l.motivoPerdaTexto!.trim() })),
     fases: [...CAMINHO, 'lost'].map(fase => ({ chave: fase, n: atuais.filter(l => l.fase === fase).length })),
     tipoCliente: gruposLeads(atuais, agora, l => l.tipoCliente || 'B2C'),
     origem: gruposLeads(atuais, agora, l => l.origem || 'other'),
