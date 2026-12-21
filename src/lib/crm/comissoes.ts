@@ -48,11 +48,20 @@ export const ganho = (bases: Bases, p: Percentagens = {}) =>
 /** O mês (AAAA-MM) que fica n meses antes ou depois. */
 export const outroMes = (mes: string, n: number) => new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5)) - 1 + n, 1)).toISOString().slice(0, 7)
 
+type Parte = { pessoa: string; peso: number; parte?: 'criou' | 'fechou'; dividida?: number }
+/** Pesos de cada pessoa no que se vende numa reserva de uma lead: quem criou 3 por cada uma das n que fecharam, e cada uma destas 7 (30% / 70%). */
+function partesDoNegocio(criou: string | undefined, fecharam: string[]): Parte[] {
+  const n = fecharam.length > 1 ? { dividida: fecharam.length } : {}
+  if (!criou || (fecharam.length === 1 && fecharam[0] === criou)) return fecharam.map(pessoa => ({ pessoa, peso: 1, ...n }))
+  return [{ pessoa: criou, peso: 3 * fecharam.length, parte: 'criou' }, ...fecharam.map(pessoa => ({ pessoa, peso: 7, parte: 'fechou' as const, ...n }))]
+}
+
 /** O que cada pessoa vendeu e os clientes pagaram, por mês, reserva e tipo de venda (CATEGORIAS_COMISSAO), sem IVA.
  *  Cada produto é de quem o juntou; nos antigos, que não o dizem, é do responsável da reserva.
  *  Se a reserva só está paga em parte, conta essa parte de cada produto.
- *  Reserva de uma lead com várias pessoas (partilha): o que uma delas ou quem fez a reserva lá pôs divide-se por todas em partes iguais.
- *  Fica de fora o Play Again, que é sempre de quem o vendeu, e o que outra pessoa da equipa juntou depois. */
+ *  Reserva de uma lead: o que quem a fechou lá pôs (quem fez a reserva, ou as pessoas da lead se eram várias: partilha) divide-se
+ *  30% para quem criou a lead (criouLead, só se for da equipa) e 70% para quem a fechou, em partes iguais. Sem criador, ou se foi
+ *  ele sozinho a fechar, é tudo de quem fechou. Fica de fora o Play Again, que é sempre de quem o vendeu, e o que outra pessoa juntou depois. */
 export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => ProdutoComissao | undefined) {
   return bookings.flatMap(b => {
     const t = totais(b)
@@ -64,25 +73,31 @@ export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => Pr
       meses.set(dia.slice(0, 7), { pago: m.pago + p.valorCentimos, pagoEm: dia > m.pagoEm ? dia : m.pagoEm })
     }
     const socios: string[] = (b.partilha ?? []).map((p: any) => p.id)
-    const grupos = new Map<string, { pessoas: string[]; tipo: string; linhas: any[] }>()
+    const grupos = new Map<string, { partes: Parte[]; tipo: string; linhas: any[] }>()
     for (const l of b.linhas) {
       const pessoa: string = l.utilizador?.id || b.responsavel?.id
       if (!pessoa || l.precoCentimos === 0) continue
       const tipo: string = categoriaDaLinha(l.produto ? produtoDe(l.produto) : undefined, b.tipo)
-      const pessoas = socios.length > 1 && tipo !== 'play_again' && [...socios, b.criadoPor?.id].includes(pessoa) ? socios : [pessoa]
-      const g = grupos.get(`${pessoas} ${tipo}`) ?? { pessoas, tipo, linhas: [] }
+      const doNegocio = tipo !== 'play_again' && [...socios, b.criadoPor?.id].includes(pessoa)
+      const partes = doNegocio ? partesDoNegocio(b.criouLead?.id, socios.length > 1 ? socios : [pessoa]) : [{ pessoa, peso: 1 }]
+      const chave = `${tipo} ${JSON.stringify(partes)}`
+      const g = grupos.get(chave) ?? { partes, tipo, linhas: [] }
       g.linhas.push(l)
-      grupos.set(`${pessoas} ${tipo}`, g)
+      grupos.set(chave, g)
     }
-    return Array.from(meses).filter(([, m]) => m.pago !== 0).flatMap(([mes, m]) => Array.from(grupos.values()).flatMap(({ pessoas, tipo, linhas }) => {
+    return Array.from(meses).filter(([, m]) => m.pago !== 0).flatMap(([mes, m]) => Array.from(grupos.values()).flatMap(({ partes, tipo, linhas }) => {
       const base = Math.round((totais({ linhas }).liquido * m.pago) / (t.bruto + t.descontoGeral))
-      const ate = (i: number) => Math.round((base * i) / pessoas.length) // as partes somam sempre o total, ao cêntimo
-      return pessoas.map((pessoa, i) => ({
-        pessoa, mes, tipo, id: String(b._id), numero: b.numero as string, nome: b.nomeCliente as string, pagoEm: m.pagoEm,
-        produtos: linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', '),
-        base: ate(i + 1) - ate(i),
-        ...(pessoas.length > 1 ? { dividida: pessoas.length } : {}),
-      }))
+      const total = partes.reduce((s, p) => s + p.peso, 0)
+      let ate = 0 // as partes somam sempre o total, ao cêntimo
+      return partes.map(({ peso, ...parte }) => {
+        const antes = Math.round((base * ate) / total)
+        ate += peso
+        return {
+          ...parte, mes, tipo, id: String(b._id), numero: b.numero as string, nome: b.nomeCliente as string, pagoEm: m.pagoEm,
+          produtos: linhas.map(l => `${l.quantidade}x ${l.nome}`).join(', '),
+          base: Math.round((base * ate) / total) - antes,
+        }
+      })
     }))
   }).sort((a, b) => b.pagoEm.localeCompare(a.pagoEm))
 }

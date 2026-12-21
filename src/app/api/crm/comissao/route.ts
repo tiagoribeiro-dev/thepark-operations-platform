@@ -21,7 +21,7 @@ async function dadosDoAno(mes: string, pessoa?: string) {
   const ano = mes.slice(0, 4)
   const [bookings, produtos, comissoes]: any[] = await Promise.all([
     // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
-    Booking.find({ ...SEM_TESTES, 'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) } }).select('numero nomeCliente tipo responsavel partilha criadoPor linhas descontoCentimos pagamentos').lean(),
+    Booking.find({ ...SEM_TESTES, 'pagamentos.data': { $gte: new Date(Date.parse(`${ano}-01-01`) - 86_400_000) } }).select('numero nomeCliente tipo responsavel partilha criadoPor criouLead linhas descontoCentimos pagamentos').lean(),
     Produto.find().select('categoria codigo comissao').lean(),
     Comissao.find({ mes: { $gte: outroMes(`${ano}-01`, -1), $lte: `${ano}-12` }, ...(pessoa ? { pessoa } : {}) }).lean(),
   ])

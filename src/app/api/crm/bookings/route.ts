@@ -141,6 +141,7 @@ export async function POST(req: Request) {
       pagamentos: p?.pagamentos ?? [],
       responsavel: autor,
       partilha: enquiry?.outrosResponsaveis?.length ? responsaveisDe(enquiry) : undefined,
+      criouLead: enquiry?.criadoPor?.id ? enquiry.criadoPor : undefined, // as leads do site e do Salesforce não têm id
       criadoPor: autor,
     })
     const reserva = await sincronizarReserva(booking.toObject())
