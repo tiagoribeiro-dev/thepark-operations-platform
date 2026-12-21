@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 
-const HORAS = Array.from({ length: 38 }, (_, i) => `${String(10 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
+const HORAS = Array.from({ length: 41 }, (_, i) => `${String(10 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 const ERROS: Record<string, string> = {
   cheio: 'Essa hora já não tem lugar para o grupo. Escolhe outra.',
   prazo: 'Já faltam menos de 48 horas para a reserva. Fala connosco pelo telefone.',
