@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import {
   TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
   CakeIcon, BriefcaseIcon, AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon,
-  ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, ArrowTopRightOnSquareIcon, MinusIcon, PlusIcon,
+  ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, MinusIcon, PlusIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useSession } from 'next-auth/react'
@@ -950,15 +950,6 @@ function PainelEncomenda({ e }: { e: Encomenda }) {
       <div className="flex items-center gap-3 mb-4">
         <ShoppingBagIcon className="h-6 w-6 text-violet-500" />
         <span className="text-lg font-bold text-gray-900 mr-auto">#{e.numero || e.id}</span>
-        <a
-          href={`https://thepark.pt/wp-admin/post.php?post=${e.id}&action=edit`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex items-center gap-1 text-sm text-park-700 hover:underline"
-        >
-          {t.enc_abrir}
-          <ArrowTopRightOnSquareIcon className="h-4 w-4" />
-        </a>
       </div>
       <Grelha>
         <Item rotulo={t.enc_estado} valor={e.estado ? t.enc_estados[e.estado] ?? e.estado : ''} />
