@@ -2,10 +2,12 @@
 import { useLanguage } from '@/context/LanguageContext'
 
 const pt = {
-  titulo: 'Marketing', subtitulo: 'Campanhas e anúncios', construcao: 'Em construção',
-  aviso: 'Estes números são inventados, só para mostrar como vai ficar. Os verdadeiros aparecem aqui sozinhos quando ligarmos as contas dos anúncios.',
-  por_ligar: 'Por ligar:',
-  canais: { meta: 'Facebook e Instagram', google_ads: 'Google Ads', tiktok: 'TikTok', linkedin: 'LinkedIn' },
+  titulo: 'Marketing', subtitulo: 'Campanhas e anúncios',
+  aviso: 'Os pedidos e as reservas são verdadeiros: vêm do Office, de quem chegou ao site por um anúncio ou pelo ChatGPT. O dinheiro gasto, as vezes que viram os anúncios e os cliques aparecem quando ligarmos as contas dos anúncios.',
+  por_ligar: 'Gasto e cliques por ligar:',
+  canais: { meta: 'Facebook e Instagram', google_ads: 'Google Ads', tiktok: 'TikTok', linkedin: 'LinkedIn', chatgpt: 'ChatGPT' },
+  so_reais: 'Reservas que vieram de anúncios e do ChatGPT', leads: 'Pedidos de informação', viraram: 'Pedidos que viraram reserva',
+  meses_pedidos: 'Pedidos e reservas', canal_reservas: 'De onde vêm as reservas', canal_retorno: 'De onde vem o dinheiro', sem_campanha: 'Sem nome de campanha',
   resumo: 'Resumo das campanhas', onde: 'Onde', vazio: 'Não houve campanhas nestas datas.',
   por_euro_antes: 'Por cada 1 € gasto em anúncios', por_euro_depois: 'voltaram em reservas',
   melhor: 'A que rende mais', pior: 'A que rende menos',
@@ -42,10 +44,12 @@ const pt = {
 }
 
 const en: typeof pt = {
-  titulo: 'Marketing', subtitulo: 'Campaigns and ads', construcao: 'Under construction',
-  aviso: 'These numbers are made up, just to show how it will look. The real ones will appear here on their own once the ad accounts are connected.',
-  por_ligar: 'Not connected yet:',
-  canais: { meta: 'Facebook and Instagram', google_ads: 'Google Ads', tiktok: 'TikTok', linkedin: 'LinkedIn' },
+  titulo: 'Marketing', subtitulo: 'Campaigns and ads',
+  aviso: 'Requests and bookings are real: they come from the Office, from people who reached the site through an ad or through ChatGPT. Money spent, ad views and clicks will appear once the ad accounts are connected.',
+  por_ligar: 'Spend and clicks not connected:',
+  canais: { meta: 'Facebook and Instagram', google_ads: 'Google Ads', tiktok: 'TikTok', linkedin: 'LinkedIn', chatgpt: 'ChatGPT' },
+  so_reais: 'Bookings that came from ads and ChatGPT', leads: 'Information requests', viraram: 'Requests that became bookings',
+  meses_pedidos: 'Requests and bookings', canal_reservas: 'Where bookings come from', canal_retorno: 'Where the money comes from', sem_campanha: 'No campaign name',
   resumo: 'Campaign summary', onde: 'Where', vazio: 'There were no campaigns on these dates.',
   por_euro_antes: 'For every €1 spent on ads', por_euro_depois: 'came back in bookings',
   melhor: 'Best return', pior: 'Lowest return',

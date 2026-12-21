@@ -184,7 +184,7 @@ const pt = {
     school: 'Escola / ATL', experience: 'Experiência', room_rental: 'Aluguer de sala', gift_card: 'Cartão presente', other: 'Outro',
   } as Record<string, string>,
   origens: {
-    website: 'Website', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', cold_lead: 'Cold lead',
+    website: 'Website', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', chatgpt: 'ChatGPT', cold_lead: 'Cold lead',
     phone: 'Telefone', email: 'Email', walk_in: 'Ao balcão', other: 'Outro',
   } as Record<string, string>,
   motivos: {
@@ -370,7 +370,7 @@ const en: typeof pt = {
     experience: 'Experience', room_rental: 'Room rental', gift_card: 'Gift card', other: 'Other',
   },
   origens: {
-    website: 'Website', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', cold_lead: 'Cold lead',
+    website: 'Website', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', chatgpt: 'ChatGPT', cold_lead: 'Cold lead',
     phone: 'Phone', email: 'Email', walk_in: 'Walk-in', other: 'Other',
   },
   motivos: {

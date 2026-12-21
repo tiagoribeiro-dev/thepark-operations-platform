@@ -82,13 +82,15 @@ export async function marcarMovimento(id: string, contactou = false) {
 }
 
 /** De onde veio a pessoa, pelo endereço da página onde preencheu o formulário (utm_source, fbclid, gclid...). */
-export function origemDoEndereco(endereco: string): { origem: 'website' | 'meta' | 'google_ads' | 'linkedin'; campanha: string } {
+export function origemDoEndereco(endereco: string): { origem: 'website' | 'meta' | 'google_ads' | 'linkedin' | 'chatgpt'; campanha: string } {
   const p = new URLSearchParams(endereco.split('?')[1]?.split('#')[0] ?? '')
   const fonte = (p.get('utm_source') ?? '').toLowerCase()
   const campanha = (p.get('utm_campaign') ?? '').slice(0, 200)
   if (p.has('fbclid') || /^(fb|ig|meta|facebook|instagram)/.test(fonte)) return { origem: 'meta', campanha }
   if (p.has('gclid') || p.has('gbraid') || p.has('wbraid') || /google|adwords/.test(fonte)) return { origem: 'google_ads', campanha }
   if (p.has('li_fat_id') || fonte.includes('linkedin')) return { origem: 'linkedin', campanha }
+  // Os links das respostas e dos anúncios do ChatGPT trazem utm_source=chatgpt.com
+  if (/chatgpt|openai/.test(fonte)) return { origem: 'chatgpt', campanha }
   return { origem: 'website', campanha }
 }
 

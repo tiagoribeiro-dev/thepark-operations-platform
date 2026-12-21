@@ -79,7 +79,7 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
     desc: 'sec_comercial_desc',
     cartoes: GRUPOS.comercial.map(cartao),
   },
-  { id: 'marketing', ...cartao('marketing'), cartoes: [] }, // em construção: a página ainda tem números de exemplo
+  { id: 'marketing', ...cartao('marketing'), cartoes: GRUPOS.marketing.map(cartao) },
   { id: 'financeira', icon: CurrencyEuroIcon, title: 'sec_finance', desc: 'sec_finance_desc', cartoes: [] }, // em construção
   {
     id: 'administracao',

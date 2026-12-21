@@ -13,7 +13,7 @@ export const TIPOS_EVENTO = [
   'kids_party', 'teambuilding', 'school', 'experience', 'room_rental', 'gift_card', 'other',
 ] as const
 
-export const ORIGENS_ENQUIRY = ['website', 'meta', 'google_ads', 'linkedin', 'cold_lead', 'phone', 'email', 'walk_in', 'other'] as const
+export const ORIGENS_ENQUIRY = ['website', 'meta', 'google_ads', 'linkedin', 'chatgpt', 'cold_lead', 'phone', 'email', 'walk_in', 'other'] as const
 
 export const MOTIVOS_PERDA = [
   'price', 'date_unavailable', 'no_response', 'competitor', 'event_cancelled', 'other',

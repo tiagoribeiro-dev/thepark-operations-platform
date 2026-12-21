@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { sincronizarReserva } from '@/lib/crm/bookings'
-import { ligarCliente } from '@/lib/crm/enquiries'
+import { ligarCliente, origemDoEndereco } from '@/lib/crm/enquiries'
 import { mudancasConsentimento } from '@/lib/crm/clientes'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico } from '@/lib/crm/historico'
@@ -145,6 +145,10 @@ export async function POST(req: Request) {
       criadaEm: quando(e.criada_em),
       pagaEm: quando(e.paga_em),
     }
+    // Entrou no site por um anúncio ou pelo ChatGPT (o plugin guarda o endereço de entrada na encomenda)
+    const pagina = txt(e.pagina, 1000)
+    const { origem: canal, campanha } = origemDoEndereco(pagina)
+    const proveniencia = canal === 'website' ? undefined : { canal, campanha, pagina: pagina.split('?')[0].slice(0, 300) }
     const codigo = (g: Grupo, l: LinhaWoo) => (g.linhas[0] === l && g.oferta ? produtoDaOferta(g.oferta, g.data) : PRODUTOS_WOO[Number(l.produto_id)])
     const codigos = grupos.flatMap(g => g.linhas.map(l => codigo(g, l))).filter(Boolean)
     const produtos = new Map((await Produto.find({ codigo: { $in: codigos } }).select('codigo').lean()).map((p: any) => [p.codigo, p._id]))
@@ -205,6 +209,7 @@ export async function POST(req: Request) {
             : [],
           encomenda: { ...encomenda, oferta: g.oferta },
           referenciaExterna: ref,
+          proveniencia,
           criadoPor: SITE,
         })
         if (paga && noSite > 0) faturarDepois(b._id, b)

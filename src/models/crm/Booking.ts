@@ -117,6 +117,8 @@ const BookingSchema = new Schema(
       pagaEm: Date,
       oferta: String, // ex. mission-planet-x
     },
+    // Reserva do site que veio de um anúncio ou do ChatGPT (pelo endereço de entrada no site): conta na página Marketing
+    proveniencia: { canal: String, campanha: String, pagina: String },
 
     fatura: { type: FaturaSchema, default: undefined }, // a última
     documentos: { type: [String], default: undefined }, // nºs dos feitos no Cloudware e juntados à mão (FT, OT, PF, NC...)

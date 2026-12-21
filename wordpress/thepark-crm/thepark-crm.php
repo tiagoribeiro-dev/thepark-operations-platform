@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.13.0
+ * Version: 1.14.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -74,11 +74,25 @@ function thepark_crm_enviar($entryId, $formData, $form)
     }
 }
 
-// Quem chega por um anúncio (utm_source, fbclid, gclid, li_fat_id) anda por várias páginas antes de preencher:
-// guarda-se o endereço de entrada durante 30 dias, só quando vem de um anúncio.
+// Quem chega por um anúncio (utm_source, fbclid, gclid, li_fat_id) ou pelo ChatGPT anda por várias páginas antes de preencher
+// ou de pagar: guarda-se o endereço de entrada durante 30 dias. Do ChatGPT sem utm_source, marca-se pelo site de onde veio.
 add_action('wp_footer', function () {
-    echo "<script>(function(){var s=location.search;if(/[?&](utm_source|fbclid|gclid|gbraid|wbraid|li_fat_id)=/.test(s)){document.cookie='thepark_entrada='+encodeURIComponent((location.pathname+s).slice(0,900))+';path=/;max-age=2592000;SameSite=Lax;Secure'}})()</script>";
+    echo "<script>(function(){var s=location.search;if(!/[?&](utm_source|fbclid|gclid|gbraid|wbraid|li_fat_id)=/.test(s)){if(!/(^|\\.)(chatgpt\\.com|openai\\.com)$/.test((document.referrer.split('/')[2]||'')))return;s+=(s?'&':'?')+'utm_source=chatgpt.com'}document.cookie='thepark_entrada='+encodeURIComponent((location.pathname+s).slice(0,900))+';path=/;max-age=2592000;SameSite=Lax;Secure'})()</script>";
 });
+
+// A reserva paga no site leva o endereço de entrada (o pagamento confirma-se depois, sem o browser do cliente)
+function thepark_crm_guardar_entrada($order)
+{
+    if (is_numeric($order)) {
+        $order = wc_get_order($order);
+    }
+    if ($order && !empty($_COOKIE['thepark_entrada'])) {
+        $order->update_meta_data('_thepark_entrada', substr(esc_url_raw(wp_unslash($_COOKIE['thepark_entrada'])), 0, 1000));
+        $order->save();
+    }
+}
+add_action('woocommerce_checkout_order_created', 'thepark_crm_guardar_entrada');
+add_action('woocommerce_store_api_checkout_order_processed', 'thepark_crm_guardar_entrada');
 
 // Nome novo e nome antigo do mesmo evento (depende da versão do Fluent Forms)
 add_action('fluentform/submission_inserted', 'thepark_crm_enviar', 10, 3);
@@ -154,6 +168,7 @@ function thepark_crm_enviar_encomenda($orderId)
             'metodo_pagamento_id' => $order->get_payment_method(),
             'total' => (float) $order->get_total(),
             'nota_cliente' => $order->get_customer_note(),
+            'pagina' => (string) $order->get_meta('_thepark_entrada'),
             'cliente' => [
                 'nome' => $order->get_billing_first_name(),
                 'apelido' => $order->get_billing_last_name(),

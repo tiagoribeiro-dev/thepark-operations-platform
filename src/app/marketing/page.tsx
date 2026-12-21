@@ -2,9 +2,9 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, WrenchScrewdriverIcon } from '@heroicons/react/24/outline'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CANAIS, dadosMarketing, exemplo, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
+import { CANAIS, dadosMarketing, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
 import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoSair from '@/app/components/BotaoSair'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -19,16 +19,20 @@ import { useTextosMarketing } from './textos'
 const dinheiro = (n: number | null) => (n === null ? '—' : euros(Math.round(n)))
 const redondo = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 
-// Marketing: o resumo das campanhas. Por agora com números de exemplo (ver src/lib/crm/marketing.ts).
+// Marketing: o resumo das campanhas. Pedidos e reservas vêm do Office; gasto e cliques quando se ligarem as contas dos anúncios.
 export default function MarketingPage() {
   const t = useTextosMarketing()
   const td = useTextosDados()
   const { de, ate, camposPeriodo } = usePeriodo('marketing_periodo', 'd30')
   const [{ canal }, mudar] = useFiltroGuardado('marketing', { canal: '' })
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
-  // Quando houver contas ligadas, é aqui que se vai buscar os números verdadeiros
-  useEffect(() => setLinhas(exemplo(hojeISO())), [])
+  const [erro, setErro] = useState(false)
+  useEffect(() => {
+    fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(setLinhas).catch(() => setErro(true))
+  }, [])
   const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() })
+  // Enquanto nenhuma conta de anúncios estiver ligada, não há gasto nem cliques: mostra-se só o que é verdadeiro
+  const custos = !!linhas?.some(l => l.gasto || l.impressoes || l.cliques)
 
   return (
     <div className="min-h-screen bg-gray-100 font-sans">
@@ -42,8 +46,7 @@ export default function MarketingPage() {
             <p className="text-lg font-bold tracking-tight">{t.titulo}</p>
             <p className="text-xs text-white/80">{t.subtitulo}</p>
           </div>
-          {/* Fica sempre à vista, para ninguém pensar que os números são verdadeiros */}
-          <span className="mr-auto flex items-center gap-1.5 rounded-full bg-amber-100 text-amber-900 text-xs font-bold px-2.5 py-1 whitespace-nowrap"><WrenchScrewdriverIcon className="h-4 w-4 hidden sm:block" />{t.construcao}</span>
+          <span className="mr-auto" />
           <Link href="/marketing/campanhas" className="rounded-md border border-white/60 px-2.5 py-1 text-sm font-semibold whitespace-nowrap hover:bg-white/10">{t.cp_titulo}</Link>
           <BotaoSair className="border border-white/60 hover:bg-white/10" />
           <LanguageSwitcher />
@@ -51,17 +54,18 @@ export default function MarketingPage() {
       </header>
 
       <main className="p-3 sm:p-4 max-w-[1920px] mx-auto space-y-4">
-        <div className="rounded-lg border border-amber-200 bg-amber-50 text-amber-900 p-4 flex gap-3">
-          <WrenchScrewdriverIcon className="h-6 w-6 shrink-0 text-amber-600" />
-          <div className="text-sm">
-            <p className="font-bold">{t.construcao}</p>
-            <p>{t.aviso}</p>
-            <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-              <li className="font-semibold">{t.por_ligar}</li>
-              {CANAIS.map(c => <li key={c} className="rounded-full bg-white border border-amber-200 px-2 py-0.5">{t.canais[c]}</li>)}
-            </ul>
+        {!custos && (
+          <div className="rounded-lg border border-park-100 bg-park-50 text-gray-800 p-4 flex gap-3">
+            <InformationCircleIcon className="h-6 w-6 shrink-0 text-park-600" />
+            <div className="text-sm">
+              <p>{t.aviso}</p>
+              <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                <li className="font-semibold">{t.por_ligar}</li>
+                {CANAIS.map(c => <li key={c} className="rounded-full bg-white border border-park-100 px-2 py-0.5">{t.canais[c]}</li>)}
+              </ul>
+            </div>
           </div>
-        </div>
+        )}
 
         <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-end gap-x-4 gap-y-3">
           <h1 className="mr-auto text-xl font-bold text-gray-900">{t.resumo}</h1>
@@ -74,9 +78,10 @@ export default function MarketingPage() {
           </label>
         </div>
 
-        {!d ? <p className="py-16 text-center text-gray-400">{td.a_carregar}</p>
+        {erro ? <p className="py-16 text-center text-red-700">{td.erro}</p>
+          : !d ? <p className="py-16 text-center text-gray-400">{td.a_carregar}</p>
           : !d.campanhas.length ? <p className="py-16 text-center text-gray-500">{t.vazio}</p>
-          : <Painel d={d} />}
+          : custos ? <Painel d={d} /> : <SoReais d={d} />}
       </main>
     </div>
   )
@@ -163,6 +168,47 @@ function Painel({ d }: { d: DadosMarketing }) {
         <Cartao titulo={t.canal_euro}><Barras formato={euros} dados={barras(c => Math.round((c.porEuro ?? 0) * 100))} /></Cartao>
         <Cartao titulo={t.canal_clique}><Barras formato={euros} dados={barras(c => Math.round(c.porClique ?? 0))} /></Cartao>
       </div>
+    </div>
+  )
+}
+
+/** Sem contas de anúncios ligadas: só os pedidos e as reservas que o Office sabe de onde vieram. */
+function SoReais({ d }: { d: DadosMarketing }) {
+  const t = useTextosMarketing()
+  const { language } = useLanguage()
+  const { resumo: r, antes } = d
+  const meses = d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: [m.leads, m.reservas] }))
+  const barras = (valor: (c: DadosMarketing['canais'][number]) => number) => d.canais.map(c => ({ nome: t.canais[c.canal], valor: valor(c) })).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor)
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-1 xl:grid-cols-4 gap-3">
+        <section className="rounded-lg bg-gradient-to-br from-park-800 to-park-600 text-white p-5">
+          <p className="text-sm text-white/90">{t.so_reais}</p>
+          <p className="text-5xl font-extrabold tracking-tight mt-1">{num(r.reservas)}</p>
+          <p className="text-sm text-white/90 mt-1">{euros(r.retorno)}</p>
+        </section>
+        <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
+          <Numero titulo={t.leads} valor={num(r.leads)} n={r.leads} antes={antes.leads} />
+          <Numero titulo={t.reservas} valor={num(r.reservas)} n={r.reservas} antes={antes.reservas} />
+          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
+          <Numero titulo={t.viraram} valor={r.leads ? pct(Math.min(r.reservas, r.leads) / r.leads) : '—'} />
+        </div>
+      </div>
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div className="lg:col-span-2"><Cartao titulo={t.meses_pedidos} nota={t.doze}><Colunas series={[t.leads, t.reservas]} dados={meses} /></Cartao></div>
+        <Cartao titulo={t.canal_reservas}><Barras percentagem dados={barras(c => c.reservas)} /></Cartao>
+      </div>
+      <Cartao titulo={t.campanhas}>
+        <Tabela
+          cabecas={[t.c_campanha, t.leads, t.reservas, t.s_retorno]}
+          linhas={d.campanhas.map(c => [
+            <div key={c.id} className="min-w-[11rem]"><p className="font-medium">{c.nome || t.sem_campanha}</p><p className="text-xs text-gray-500">{t.canais[c.canal]}</p></div>,
+            num(c.leads), num(c.reservas), euros(c.retorno),
+          ])}
+          total={[t.total, num(r.leads), num(r.reservas), euros(r.retorno)]}
+        />
+      </Cartao>
+      <Cartao titulo={t.canal_retorno}><Barras percentagem formato={euros} dados={barras(c => c.retorno)} /></Cartao>
     </div>
   )
 }

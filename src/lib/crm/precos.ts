@@ -47,7 +47,7 @@ export function repartirPagamento(partes: (number | null)[], total: number): num
 }
 
 /** Comissão do mês: a percentagem do escalão mais alto que a base (sem IVA) atinge conta para a base toda. */
-type Linha = { quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number }
+export type Linha = { quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number }
 type Pagamento = { valorCentimos: number }
 
 /** Totais: bruto (com IVA), líquido, IVA (também por taxa), pago e em falta.
