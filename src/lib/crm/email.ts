@@ -7,7 +7,7 @@ import { randomUUID } from 'crypto'
 import { ImapFlow } from 'imapflow'
 import nodemailer, { type SendMailOptions } from 'nodemailer'
 import { simpleParser } from 'mailparser'
-import { textoParaHtml } from './templates'
+import { textoParaHtml, comMarca, textoComMarca } from './templates'
 
 const SERVIDOR = 'ssl0.ovh.net' // enviar (465) e receber (993)
 
@@ -115,7 +115,8 @@ export async function enviarEmail(m: {
     secure: true,
     auth: { user: cfg.utilizador, pass: cfg.password },
   })
-  const html = m.html ?? textoParaHtml(m.texto) // este é o que fica na conversa do Office, com os links das imagens
+  // Todos levam o logótipo e o rodapé dos modelos (os modelos que já os têm ficam iguais). Este é o que fica na conversa do Office, com os links das imagens
+  const html = comMarca(m.html ?? textoParaHtml(m.texto))
   const comImagens = await imagensDentro(html)
   const mensagem: SendMailOptions = {
     messageId: `<${randomUUID()}@${cfg.utilizador.split('@')[1]}>`,
@@ -125,7 +126,7 @@ export async function enviarEmail(m: {
     cc: m.cc || undefined,
     bcc: m.bcc || undefined,
     subject: m.assunto,
-    text: m.texto,
+    text: textoComMarca(m.texto),
     html: comImagens.html,
     inReplyTo: m.inReplyTo || undefined,
     references: m.references?.length ? m.references : undefined,

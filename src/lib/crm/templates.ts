@@ -90,3 +90,30 @@ export function assuntoComNumero(assunto: string, numero: string): string {
 
 /** Tamanho de todos os anexos de um email. A Vercel não aceita pedidos com mais de 4,5 MB. */
 export const MAX_ANEXOS = 4 * 1024 * 1024
+
+// Logótipo e rodapé de todos os emails do Office, copiados dos modelos de email (o logótipo redondo, o mais recente, e o
+// rodapé com a morada, o mapa, o telefone, o site e as redes). Os modelos que já os trazem ficam iguais.
+export const LOGO_EMAIL = 'https://office.thepark.pt/email/logo-redondo.png'
+const MORADA = /Rua D\. Jo(ã|&atilde;)o I/
+const RODAPE = '<div style="margin-top:28px;padding-top:16px;border-top:1px solid #e5e7eb;font-size:13px;line-height:1.6;color:#555">'
+  + '<p style="margin:0 0 6px"><strong>The Park VR Porto</strong><br>Rua D. João I, 316<br>4450-162 Matosinhos</p>'
+  + '<p style="margin:0 0 6px"><a href="https://maps.google.com/?q=The+Park+VR+Porto+Matosinhos" style="color:#0f766e">Google Maps</a></p>'
+  + '<p style="margin:0 0 6px">Tel. +351 922 219 649<br><a href="https://thepark.pt" style="color:#0f766e">https://thepark.pt</a></p>'
+  + '<p style="margin:0"><a href="https://www.instagram.com/theparkvr_porto" style="color:#0f766e">Instagram</a>&nbsp; &nbsp;'
+  + '<a href="https://www.facebook.com/p/The-Park-VR-Porto-61559046865667/" style="color:#0f766e">Facebook</a>&nbsp; &nbsp;'
+  + '<a href="https://www.youtube.com/watch?v=8d8D1HG4_q0" style="color:#0f766e">Youtube</a>&nbsp; &nbsp;'
+  + '<a href="mailto:porto@thepark.pt" style="color:#0f766e">Email</a>&nbsp; &nbsp;'
+  + '<a href="https://www.linkedin.com/company/the-park-vr-porto" style="color:#0f766e">Linkedin</a></p></div>'
+
+/** O HTML do email com o logótipo em cima e o rodapé em baixo (só o que lhe faltar). */
+export function comMarca(html: string) {
+  const temLogo = /office\.thepark\.pt\/email\/logo-/.test(html)
+  const temRodape = MORADA.test(html)
+  if (temLogo && temRodape) return html
+  const logo = temLogo ? '' : `<img alt="The Park VR Porto" src="${LOGO_EMAIL}" width="82" height="82" style="display:block;border:0;margin:0 0 20px">`
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#253337;max-width:600px">${logo}${html}${temRodape ? '' : RODAPE}</div>`
+}
+
+/** O texto simples do email (para quem não vê HTML) com o rodapé no fim. */
+export const textoComMarca = (texto: string) => (MORADA.test(texto) ? texto
+  : `${texto}\n\n--\nThe Park VR Porto\nRua D. João I, 316 · 4450-162 Matosinhos\nTel. +351 922 219 649 · porto@thepark.pt\nhttps://thepark.pt`)
