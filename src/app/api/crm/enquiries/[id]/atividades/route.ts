@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
-import Enquiry from '@/models/crm/Enquiry'
 import Atividade, { TIPOS_ATIVIDADE, RESULTADOS_CHAMADA } from '@/models/crm/Atividade'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { marcarMovimento } from '@/lib/crm/enquiries'
 import { getEmployeeById } from '@/lib/employeeService'
-import { podeVerLead } from '@/lib/crm/acessoLeads'
+import { podeMexerNaLead } from '@/lib/crm/acessoLeads'
 
 export const dynamic = 'force-dynamic'
 
@@ -28,7 +27,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
   try {
     await ligarBD()
-    if (!(await Enquiry.exists({ _id: params.id })) || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!(await podeMexerNaLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     // Tarefa: quem a vai fazer (por omissão, quem a cria)
     let responsavel = quem(sessao)
     if (tipo === 'task' && typeof b.responsavelId === 'string' && b.responsavelId && b.responsavelId !== responsavel.id) {
@@ -66,7 +65,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   }
   try {
     await ligarBD()
-    if (!(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!(await podeMexerNaLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const r = await Atividade.updateOne(
       { _id: b.atividadeId, entidade: 'enquiry', entidadeId: params.id },
       { $set: { concluida: b.concluida } },

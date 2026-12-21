@@ -11,7 +11,7 @@ import { validarEnquiry, tituloEnquiry, ligarCliente, mudancaDeFase } from '@/li
 import { ligarEmpresa } from '@/lib/crm/empresas'
 import { registarHistorico, diferencas, quem } from '@/lib/crm/historico'
 import { lerDestino, mudancaDeEnvio, nomeNoHistorico } from '@/lib/crm/enviarLeads'
-import { equipaCrm, podeVerLead } from '@/lib/crm/acessoLeads'
+import { equipaCrm, podeMexerNaLead, podeVerLead } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 
 export const dynamic = 'force-dynamic'
@@ -53,7 +53,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const antes: any = await Enquiry.findById(params.id).lean()
-    if (!antes || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!antes || !(await podeMexerNaLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
     const v = validarEnquiry({ ...antes, ...corpo })
     if (!v.dados) return NextResponse.json({ error: v.erro }, { status: 400 })

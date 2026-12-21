@@ -1,6 +1,7 @@
 // Verificação do envio de leads: npx tsx --env-file=.env.local scripts/verificar-enviar-leads.ts (não escreve nada)
 import assert from 'node:assert'
 import { jaEnviada, mudancaDeEnvio, nomeNoHistorico, type Destino } from '../src/lib/crm/enviarLeads'
+import { soParaVer, textoDivisao } from '../src/lib/crm/responsaveis'
 const chefe = { id: 'c', nome: 'Chefe' }, ana = { id: 'a', nome: 'Ana' }
 const equipa = ['a', 'b']
 const daBia = { responsavel: { id: 'b', nome: 'Bia' }, enviada: { todos: false }, porVer: ['b', 'g'] }
@@ -31,5 +32,22 @@ assert(jaEnviada(dasDuas, [bia, ana]) && !jaEnviada(dasDuas, [ana]) && !jaEnviad
 assert.equal(nomeNoHistorico(dasDuas), 'Ana, Bia')
 for (const d of [[rui], 'todos', 'ninguem'] as Destino[]) assert.equal(mudancaDeEnvio(dasDuas, d, equipa, chefe).unset.outrosResponsaveis, 1) // a outra pessoa deixa de a ter
 assert.deepStrictEqual(mudancaDeEnvio(dasDuas, [rui], equipa, chefe).set.porVer, ['g', 'r'])
+// Só para ver: B2B com mais de 25 pessoas que não é School Trip. Os gestores mexem sempre, e quem a recebeu de um gestor também.
+const b2b = (pessoas: number, extra = {}) => ({ tipoCliente: 'B2B', tipoEvento: 'teambuilding', pessoas, ...extra })
+assert(soParaVer(b2b(26), 'host', 'a') && !soParaVer(b2b(25), 'host', 'a') && !soParaVer(b2b(0), 'host', 'a'))
+assert(!soParaVer(b2b(40, { tipoEvento: 'school' }), 'host', 'a') && !soParaVer({ tipoCliente: 'B2C', tipoEvento: 'kids_party', pessoas: 40 }, 'host', 'a'))
+assert(!soParaVer(b2b(40), 'admin', 'a') && !soParaVer(b2b(40), 'manager', 'a') && soParaVer(b2b(40), 'marketing', 'a'))
+assert(!soParaVer(b2b(40, { responsavel: ana, enviada: { em: new Date() } }), 'host', 'a')) // um gestor enviou-lha
+assert(!soParaVer(b2b(40, { responsavel: bia, outrosResponsaveis: [ana], enviada: { em: new Date() } }), 'host', 'a'))
+assert(soParaVer(b2b(40, { responsavel: bia, enviada: { em: new Date() } }), 'host', 'a')) // enviada a outra pessoa
+assert(soParaVer(b2b(40, { responsavel: ana }), 'host', 'a')) // está com ela, mas nenhum gestor lha enviou
+assert(!soParaVer(b2b(40, { enviada: { todos: true } }), 'host', 'a'))
+// Por quem se divide a comissão: 30% de quem criou a lead (se for da equipa) e 70% de quem fecha
+const carla = { id: 'c', nome: 'Carla' }
+assert.equal(textoDivisao(carla, [ana]), 'Carla 30% · Ana 70%')
+assert.equal(textoDivisao(carla, [ana, bia]), 'Carla 30% · Ana, Bia 70%')
+assert.equal(textoDivisao(ana, [ana]), '') // criou e fecha: é tudo dela
+assert.equal(textoDivisao(undefined, [ana]), '')
+assert.equal(textoDivisao({ id: '', nome: 'Website' }, [ana, bia]), 'Ana, Bia') // do site: só partes iguais
 console.log('ok')
 process.exit(0)

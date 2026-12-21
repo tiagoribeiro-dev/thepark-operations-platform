@@ -8,7 +8,7 @@ import { nomesResponsaveis } from '@/lib/crm/responsaveis'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
-import { leadsVisiveis } from '@/lib/crm/acessoLeads'
+import { leadsMinhas } from '@/lib/crm/acessoLeads'
 import { eGestor } from '@/lib/permissoes'
 
 export const dynamic = 'force-dynamic'
@@ -27,7 +27,7 @@ export async function GET(req: Request) {
       await sincronizarEmails().catch(e => console.error('Erro ao sincronizar emails:', e?.message ?? e))
     }
     const hoje = new Date().toISOString().slice(0, 10)
-    const minhas = await leadsVisiveis(sessao)
+    const minhas = await leadsMinhas(sessao)
     const abertas = { ...minhas, fase: { $nin: FASES_FECHADAS } }
     const gestor = eGestor(sessao.user.role)
     const reais = { email: { $not: /@example\.com$/ } } // as fichas de demonstração não contam

@@ -9,7 +9,7 @@ import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { sincronizarEmails } from '@/lib/crm/sincronizarEmails'
 import { MAX_ANEXOS, MAX_HTML, paginaHtml } from '@/lib/crm/templates'
 import { quem } from '@/lib/crm/historico'
-import { leadsVisiveis, podeVerLead } from '@/lib/crm/acessoLeads'
+import { leadsVisiveis, podeMexerNaLead, podeVerLead } from '@/lib/crm/acessoLeads'
 import type { Session } from 'next-auth'
 
 export const dynamic = 'force-dynamic'
@@ -76,7 +76,7 @@ export async function POST(req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     const enquiry: any = await Enquiry.findById(params.id).select('numero').lean()
-    if (!enquiry || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (!enquiry || !(await podeMexerNaLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
 
     // A responder a um email da conversa: mantém a "thread" no email do cliente
     let inReplyTo = ''
