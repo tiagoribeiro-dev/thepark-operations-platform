@@ -12,6 +12,7 @@ import { registarHistorico } from '@/lib/crm/historico'
 import { chaveCerta } from '@/lib/crm/segredo'
 import { temChave, faturas } from '@/lib/crm/faturacao'
 import { faturarReserva } from '@/lib/crm/emitirFatura'
+import { precoDaLinha } from '@/lib/crm/precos'
 import { tipoDaOferta, ofertaPeloNome, produtoDaOferta, PRODUTOS_WOO, CARTAO_PRESENTE_WOO } from '@/lib/crm/catalogoSite'
 
 export const dynamic = 'force-dynamic'
@@ -28,12 +29,14 @@ const SITE = { id: '', nome: 'Website' }
 const PAGAS = ['processing', 'completed']
 const ANULADAS = ['cancelled', 'refunded', 'failed']
 
-type LinhaWoo = { produto_id?: number; nome?: string; quantidade?: number; total?: string | number; iva?: string | number; meta?: Record<string, string> }
+type LinhaWoo = { produto_id?: number; nome?: string; quantidade?: number; total?: string | number; subtotal?: string | number; iva?: string | number; meta?: Record<string, string> }
 
 const txt = (v: unknown, max = 500) => (typeof v === 'string' || typeof v === 'number' ? String(v).trim().slice(0, max) : '')
 const centimos = (v: unknown) => Math.round(Number(v) * 100) || 0
 const quantidade = (l: LinhaWoo) => Math.min(10000, Math.max(1, Number(l.quantidade) || 1))
-const preco = (l: LinhaWoo) => Math.max(0, Math.round(centimos(l.total) / quantidade(l))) // unitário
+/** Preço unitário inicial e desconto do código (as versões antigas do plugin não mandam o subtotal) */
+const preco = (l: LinhaWoo) => precoDaLinha(quantidade(l), centimos(l.total), centimos(l.subtotal))
+const pago = (l: { quantidade: number; precoCentimos: number; descontoCentimos: number }) => l.precoCentimos * l.quantidade - l.descontoCentimos
 const dataValida = (v: unknown) => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '')
 const horaValida = (v: unknown) => (typeof v === 'string' && /^\d{2}:\d{2}$/.test(v) ? v : '')
 const quando = (v: unknown) => {
@@ -156,7 +159,7 @@ export async function POST(req: Request) {
     // Cartões presente usados para pagar esta encomenda: abatem primeiro na primeira reserva
     let emCartao = (Array.isArray(e.cartoes) ? e.cartoes : []).reduce((s: number, x: any) => s + Math.max(0, centimos(x?.valor)), 0)
     // O que se cobrou tem de ser igual ao que vai na fatura (um desconto pode estragar a conta)
-    const bateCerto = grupos.flatMap(g => g.linhas).reduce((s, l) => s + preco(l) * quantidade(l), 0) === encomenda.totalCentimos + emCartao
+    const bateCerto = grupos.flatMap(g => g.linhas).reduce((s, l) => s + pago({ quantidade: quantidade(l), ...preco(l) }), 0) === encomenda.totalCentimos + emCartao
     const faturarDepois = (idBooking: unknown, b: any) => {
       if (temChave()) waitUntil(faturar(idBooking, b, bateCerto).catch(err => console.error('Erro na fatura do site:', err)))
     }
@@ -171,12 +174,12 @@ export async function POST(req: Request) {
           produto: cod ? produtos.get(cod) : undefined,
           nome: txt((j === 0 && g.nomeOferta && (g.pack ? `${g.pack} — ${g.nomeOferta}` : g.nomeOferta)) || l.nome, 150) || 'Produto do site',
           quantidade: quantidade(l),
-          precoCentimos: preco(l),
+          ...preco(l),
           taxaIva: g.presente ? 23 : taxa(centimos(l.total), centimos(l.iva)), // o site vende o cartão sem IVA à parte; no Cloudware é a 23%
           hora: j === 0 && !g.presente ? g.hora : '',
         }
       })
-      const totalGrupo = linhas.reduce((s, l) => s + l.precoCentimos * l.quantidade, 0)
+      const totalGrupo = linhas.reduce((s, l) => s + pago(l), 0)
       const doCartao = Math.min(emCartao, totalGrupo)
       emCartao -= doCartao
       const noSite = totalGrupo - doCartao

@@ -7,7 +7,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestor } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { talao, lerTalao } from '@/lib/crm/faturacao'
-import { proximoTalao, devolverAFila, ipDaRede } from '@/lib/crm/impressao'
+import { centrarTalao, proximoTalao, devolverAFila, ipDaRede } from '@/lib/crm/impressao'
 
 export const dynamic = 'force-dynamic'
 
@@ -59,7 +59,7 @@ export async function POST(req: Request) {
   try {
     const formato = programa ? 'escpos' : 'html'
     const dados = i.talao && i.formato === formato ? i.talao : await talao(i.doc, i.modo, formato)
-    return NextResponse.json(programa ? { id: String(i._id), ip: i.ip, dados } : { numero: i.numero, html: lerTalao(dados) })
+    return NextResponse.json(programa ? { id: String(i._id), ip: i.ip, dados: centrarTalao(dados) } : { numero: i.numero, html: lerTalao(dados) })
   } catch (e) {
     console.error('Erro ao ir buscar o talão:', e)
     await devolverAFila(i._id)

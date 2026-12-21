@@ -268,7 +268,8 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   }
 
   // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
-  const notas = [atendente && `Feito por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+  const temDesconto = t.descontoGeral > 0 || b.linhas.some((l: any) => l.descontoCentimos > 0)
+  const notas = [temDesconto && b.codigoPromocional && `Código de desconto: ${b.codigoPromocional}`, atendente && `Feito por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
 
   return {
     corpo: {

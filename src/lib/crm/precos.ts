@@ -39,6 +39,14 @@ export function repartirDesconto(linhas: { valor: number; entra: boolean }[], de
   })
 }
 
+/** Linha do site: do que se pagou (total) e do valor antes do código (subtotal, 0 = não se sabe) tira o preço inicial de cada unidade e o desconto da linha. */
+export function precoDaLinha(quantidade: number, total: number, subtotal: number) {
+  const inicial = Math.round(subtotal / quantidade)
+  const descontoCentimos = inicial * quantidade - total
+  if (subtotal > total && descontoCentimos > 0) return { precoCentimos: inicial, descontoCentimos }
+  return { precoCentimos: Math.max(0, Math.round(total / quantidade)), descontoCentimos: 0 }
+}
+
 /** Pagamento em vários métodos: cada parte em cêntimos; as vazias (null) são o resto, que fica na última delas. */
 export function repartirPagamento(partes: (number | null)[], total: number): number[] {
   const resto = total - partes.reduce<number>((s, v) => s + (v ?? 0), 0)

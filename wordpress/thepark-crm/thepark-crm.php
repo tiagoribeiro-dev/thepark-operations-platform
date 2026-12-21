@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.18.0
+ * Version: 1.19.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -123,6 +123,8 @@ function thepark_crm_linhas($order)
             'nome' => $item->get_name(),
             'quantidade' => (int) $item->get_quantity(),
             'total' => (float) $item->get_total() + (float) $item->get_total_tax(),
+            // Antes do código de desconto: a fatura mostra o preço inicial e o desconto
+            'subtotal' => (float) $item->get_subtotal() + (float) $item->get_subtotal_tax(),
             'iva' => (float) $item->get_total_tax(),
             'meta' => $meta,
         ];

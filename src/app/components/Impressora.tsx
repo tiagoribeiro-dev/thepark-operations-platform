@@ -12,7 +12,7 @@ const esperar = (ms: number) => new Promise(x => setTimeout(x, ms))
 export const imprimirJa = () => window.dispatchEvent(new Event(VER_JA))
 
 // O talão do Cloudware vem com uma moldura de 280px: aqui ocupa o rolo de 80 mm (72 mm de impressão)
-const CSS = '<style>@page{margin:0}html,body{margin:0;background:#fff}#container-receipt{width:72mm!important;border:0!important}</style>'
+const CSS = '<style>@page{margin:0}html,body{margin:0;background:#fff}#container-receipt{width:72mm!important;margin:0 auto!important;border:0!important}</style>'
 
 export async function imprimir(html: string) {
   document.getElementById('talao')?.remove()

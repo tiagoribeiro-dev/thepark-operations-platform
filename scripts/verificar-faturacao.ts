@@ -3,6 +3,7 @@ import assert from 'node:assert'
 import { eFatura, emailDocumento, numeroDoc } from '../src/lib/crm/documentos'
 import { ofertaPeloNome, produtoDaOferta } from '../src/lib/crm/catalogoSite'
 import { emVoucher, faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
+import { precoDaLinha } from '../src/lib/crm/precos'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
   booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
@@ -64,4 +65,9 @@ assert(numeroDoc(' ft01cp2026/345 ') === 'FT 01CP2026/345' && eFatura('fr 1/2') 
 const doc = { numero: 'NC 01CP2026/79', teste: false, nome: 'Maria Silva', data: '2027-01-21', venda: false, idioma: 'pt' }
 assert(emailDocumento(doc).assunto === 'Nota de crédito NC 01CP2026/79 | The Park VR Porto' && /^Olá Maria,[\s\S]+21\/01\/2027/.test(emailDocumento(doc).texto) && emailDocumento(doc).ficheiro === 'NC-01CP2026-79.pdf')
 assert(/^TESTE - Credit note/.test(emailDocumento({ ...doc, teste: true, nome: '', idioma: 'en' }).assunto) && /^Hi,/.test(emailDocumento({ ...doc, nome: '', idioma: 'en' }).texto))
+// Código de desconto do site: a fatura mostra o preço inicial, o desconto e, no fim, o código
+assert.deepStrictEqual(precoDaLinha(2, 90, 4500), { precoCentimos: 2250, descontoCentimos: 4410 })
+assert.deepStrictEqual([precoDaLinha(2, 4500, 4500), precoDaLinha(2, 4500, 0), precoDaLinha(3, 0, 6750)], [{ precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 6750 }])
+const comCodigo: any = prepararFatura({ ...base, booking: { ...base.booking, descontoCentimos: 0, codigoPromocional: 'NATAL10', linhas: [{ ...base.booking.linhas[0], descontoCentimos: 450 }], pagamentos: [{ metodo: 'card', valorCentimos: 4050 }] } })
+assert(comCodigo.corpo.items[0].gross_price === '22.50' && comCodigo.corpo.items[0].discount_amount === '4.50' && comCodigo.corpo.notes.startsWith('Código de desconto: NATAL10'))
 console.log('ok')
