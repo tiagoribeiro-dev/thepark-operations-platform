@@ -1,7 +1,7 @@
 // Verificação da fatura: npx tsx scripts/verificar-faturacao.ts (não liga à internet)
 import assert from 'node:assert'
 import { eFatura, emailDocumento, numeroDoc } from '../src/lib/crm/documentos'
-import { produtoDaOferta } from '../src/lib/crm/catalogoSite'
+import { ofertaPeloNome, produtoDaOferta } from '../src/lib/crm/catalogoSite'
 import { emVoucher, faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
@@ -56,6 +56,7 @@ assert(pagaNoSite({ pagamentos: [{ metodo: 'stripe' }] }) && !pagaNoSite({ pagam
 assert(pagaNoSite({ pagamentos: [{ metodo: 'voucher' }, { metodo: 'stripe' }] }) && !pagaNoSite({ pagamentos: [{ metodo: 'voucher' }] }))
 assert.deepStrictEqual(['2026-12-09', '2026-12-12', '2026-12-25'].map(d => produtoDaOferta('aniversarios', d)), ['aniversarios-semana', 'aniversarios-fim-de-semana', 'aniversarios-fim-de-semana'])
 assert(produtoDaOferta('roboclash', '2026-12-12') === 'roboclash')
+assert(produtoDaOferta(ofertaPeloNome('Team Building — 10 a 25 participantes'), '2026-12-12') === 'team-building')
 // Documentos juntados à mão: uma fatura trava outra igual no Office; um orçamento ou uma pró-forma não
 assert.match(erro({ modo: 'normal', booking: { ...base.booking, documentos: ['OT 1/1', 'FT 1/2'] } }), /FT 1\/2/)
 assert.equal(erro({ modo: 'normal', booking: { ...base.booking, documentos: ['OT 1/1', 'PF 1/3', 'NC 1/4'] } }), undefined)

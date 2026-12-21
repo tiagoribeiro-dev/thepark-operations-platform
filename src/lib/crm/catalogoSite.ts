@@ -51,16 +51,16 @@ export function tipoDaOferta(oferta: string, pessoas: number): { tipo: string; h
   return { tipo: 'experience', horas: 1 }
 }
 
-/** Oferta do site -> código do Product (as festas têm um para a semana e outro para o fim de semana) */
-export const produtoDaOferta = (oferta: string, data: string) => (oferta === 'aniversarios' ? `aniversarios-${fimDeSemana(data) ? 'fim-de-semana' : 'semana'}` : oferta)
+/** Oferta do site -> código do Product (as festas têm um para a semana e outro para o fim de semana; os packs de team building são o mesmo) */
+export const produtoDaOferta = (oferta: string, data: string) => (oferta === 'aniversarios' ? `aniversarios-${fimDeSemana(data) ? 'fim-de-semana' : 'semana'}` : oferta.startsWith('team-building') ? 'team-building' : oferta)
 
 /** Ofertas do formulário de reserva do site: nome que fica na encomenda ("Experiência / produto") -> chave */
 export const OFERTAS_SITE: Record<string, string> = {
   'the-break-in': 'The Break-In', 'mask-of-the-pharaoh': 'Mask of the Pharaoh', 'dont-scream': 'Don’t Scream',
   roboclash: 'Roboclash', 'nanoclash-focus': 'NanoClash Focus', 'mission-planet-x': 'Mission Planet X',
   'abyss-vault': 'Abyss Vault', 'carnival-showdown': 'Carnival Showdown', aniversarios: 'Festa de Aniversário',
-  'team-building': 'Team Building', 'team-building-ate-25': 'Team Building — até 25 participantes',
-  'team-building-26-45': 'Team Building — 26 a 45 participantes', salas: 'Aluguer de Salas',
+  'team-building': 'Team Building', 'team-building-ate-25': 'Team Building — 10 a 25 participantes',
+  'team-building-26-40': 'Team Building — 26 a 40 participantes', salas: 'Aluguer de Salas',
   'sala-formacao': 'Sala de Formação', 'sala-reuniao': 'Sala de Reunião',
 }
 
