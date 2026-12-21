@@ -9,6 +9,7 @@ import Voltar from '@/app/components/Voltar'
 import BotaoSair from '@/app/components/BotaoSair'
 import { bookingsSoGestores, eGestor } from '@/lib/permissoes'
 import { useTextosBooking } from './textos'
+import Ocorrencias from './Ocorrencias'
 
 // Bookings: área própria (fora do CRM), para a receção trabalhar o dia-a-dia.
 export default function BookingsLayout({ children }: { children: React.ReactNode }) {
@@ -40,6 +41,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <p className="text-lg font-bold tracking-tight hidden sm:block">Bookings</p>
               <p className="text-xs text-white/70 hidden sm:block">The Park Porto</p>
             </div>
+            <Ocorrencias />
             <Link href="/bookings/sell" className="flex items-center gap-1.5 border border-white/60 font-semibold text-sm px-3 sm:px-4 py-2 rounded-full hover:bg-white/10" title={t.v_titulo}>
               <ShoppingCartIcon className="h-4 w-4" />
               <span className="hidden sm:inline">{t.v_titulo}</span>

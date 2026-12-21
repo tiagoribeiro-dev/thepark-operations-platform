@@ -18,6 +18,7 @@ import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
 import { textoDivisao } from '@/lib/crm/responsaveis'
 import PainelPacks, { type Packs } from './PainelPacks'
+import Ocorrencias from '../Ocorrencias'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
@@ -186,6 +187,7 @@ export default function PaginaBooking() {
                 >
                   {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                 </select>
+                <Ocorrencias reserva={{ id: b._id, numero: b.numero, nome: b.nomeCliente }} />
                 <button onClick={() => setAEditar(true)} className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full border border-gray-200 hover:bg-gray-50">
                   <PencilSquareIcon className="h-4 w-4" />
                   {t.editar}
