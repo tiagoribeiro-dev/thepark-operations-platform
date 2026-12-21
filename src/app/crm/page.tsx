@@ -20,7 +20,7 @@ type Resumo = {
 const TXT = {
   pt: {
     titulo: 'O que precisa de atenção', abertas: 'Leads abertas', novas: 'Novas, por contactar', paradas: 'Paradas há 3 dias ou mais', contas: 'Contas', contas30: '{n} novas em 30 dias',
-    p_emails: 'Respostas de clientes por ler', p_follow: 'Follow-ups para fazer', p_paradas: 'Leads paradas há mais tempo', p_bloq: 'Pré-reservas à espera de resposta', p_aceites: 'Pré-reservas aceites: fazer a reserva', p_tarefas: 'Tarefas por fazer',
+    p_emails: 'Respostas de clientes por ler', p_follow: 'Clientes para voltar a contactar', p_paradas: 'Leads paradas há mais tempo', p_bloq: 'Pré-reservas à espera de resposta', p_aceites: 'Pré-reservas aceites: fazer a reserva', p_tarefas: 'Tarefas por fazer',
     nada: 'Está tudo em dia.', minhas: 'As minhas', todas: 'Todas', ate: 'até {d}', acabou: 'prazo acabou', importar: 'Importar dados', erro: 'Não foi possível carregar. Atualize a página.', ver: 'Ver todas',
   },
   en: {

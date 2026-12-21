@@ -26,7 +26,7 @@ const pt = {
   cp_de: 'Visita de', cp_ate: 'até', cp_lingua: 'Língua do cliente', cp_todas: 'Todas',
   linguas: { pt: 'Português', en: 'Inglês', es: 'Espanhol', fr: 'Francês', nl: 'Neerlandês' } as Record<string, string>,
   cp_ver: 'Ver quem recebe', cp_a_ver: 'A contar...', cp_recebem: 'Clientes que recebem: {n}', cp_e_mais: 'e mais {n}',
-  cp_template: 'Começar de um template', cp_assunto: 'Assunto', cp_texto: 'Texto',
+  cp_template: 'Começar de um modelo', cp_assunto: 'Assunto', cp_texto: 'Texto',
   cp_campos: 'Pode usar {{nome}} e {{apelido}}. O link para deixar de receber é posto sozinho no fim.',
   cp_teste_para: 'Enviar um teste para', cp_teste: 'Enviar teste', cp_a_testar: 'A enviar...', cp_teste_ok: 'Teste enviado.',
   cp_enviar: 'Enviar agora ({n})', cp_enviar_curto: 'Enviar', cp_a_criar: 'A preparar...',

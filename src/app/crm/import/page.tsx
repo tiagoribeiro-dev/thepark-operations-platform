@@ -12,14 +12,14 @@ import { CAMPOS_IMPORTACAO, mapearColunas, normalizarCabecalho, type TipoImporta
 // e podem ser corrigidas antes de importar. Importar duas vezes o mesmo ficheiro não duplica.
 
 const pt = {
-  titulo: 'Data Import',
+  titulo: 'Importar dados',
   desc: 'Importe os dados antigos (Salesforce / BookNow) a partir de um Excel ou CSV. Pode importar o mesmo ficheiro outra vez: o que já existe não é duplicado.',
   so_admin: 'Só o admin pode importar dados.',
   passo1: '1. O que vai importar?', passo2: '2. Escolha o ficheiro', passo3: '3. Confirme as colunas', passo4: '4. Pré-visualização',
   tipos: {
-    accounts: ['Accounts', 'Clientes (pessoas e empresas)'],
-    enquiries: ['Enquiries', 'Pedidos de orçamento'],
-    bookings: ['Bookings', 'Reservas (as futuras entram também nos horários e no check-in)'],
+    accounts: ['Contas', 'Clientes (pessoas e empresas)'],
+    enquiries: ['Leads', 'Pedidos de orçamento'],
+    bookings: ['Reservas', 'As antigas e as futuras (estas entram também nos horários e no check-in)'],
   } as Record<TipoImportacao, [string, string]>,
   ficheiro: 'Excel (.xlsx, .xls) ou CSV', linhas: '{n} linhas encontradas na folha "{f}"', cabecalho: 'Cabeçalho na linha {n}',
   campo: 'Campo no CRM', coluna: 'Coluna no ficheiro', exemplo: 'Exemplo', nao_importar: '— não importar —',
@@ -35,13 +35,13 @@ const pt = {
   falta_essencial: 'Ligue pelo menos estas colunas: {c}',
 }
 const en: typeof pt = {
-  ...pt,
+  ...pt, titulo: 'Import data',
   desc: 'Import the old data (Salesforce / BookNow) from an Excel or CSV file. Importing the same file again is safe: existing records are not duplicated.',
   so_admin: 'Only the admin can import data.',
   passo1: '1. What are you importing?', passo2: '2. Choose the file', passo3: '3. Check the columns', passo4: '4. Preview',
   tipos: {
     accounts: ['Accounts', 'Customers (people and companies)'],
-    enquiries: ['Enquiries', 'Quote requests'],
+    enquiries: ['Leads', 'Quote requests'],
     bookings: ['Bookings', 'Bookings (future ones also go to the schedule and check-in)'],
   },
   ficheiro: 'Excel (.xlsx, .xls) or CSV', linhas: '{n} rows found in sheet "{f}"', cabecalho: 'Header on row {n}',

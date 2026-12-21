@@ -249,7 +249,7 @@ export default function EmailTemplates() {
               <p className="text-xs text-gray-600 mb-1">{t.campos}</p>
               <div className="flex flex-wrap gap-1.5">
                 {[...CAMPOS_TEMPLATE, ...(uso ? [{ campo: 'botao', descricao: uso.botao }] : []), ...(uso?.reserva ? [{ campo: 'reserva', descricao: uso.reserva }] : [])].map(c => (
-                  <button key={c.campo} type="button" title={c.descricao} onClick={() => inserir(c.campo)} className="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700 hover:bg-park-100">
+                  <button key={c.campo} type="button" title={c.descricao.split(' / ').at(language === 'en' ? -1 : 0)} onClick={() => inserir(c.campo)} className="px-2 py-0.5 text-xs rounded-full bg-gray-100 text-gray-700 hover:bg-park-100">
                     {`{{${c.campo}}}`}
                   </button>
                 ))}

@@ -70,7 +70,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const faltam = pack ? pack.maximo - servidasPack : 0
 
   const botaoReset = (
-    <button type="button" onClick={() => setAPerguntar('reset')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40"><ArrowPathIcon className={`h-5 w-5 ${aEnviar ? 'animate-spin' : ''}`} />Reset</button>
+    <button type="button" onClick={() => setAPerguntar('reset')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40"><ArrowPathIcon className={`h-5 w-5 ${aEnviar ? 'animate-spin' : ''}`} />{t.bar_reset}</button>
   )
 
   return (
@@ -103,7 +103,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
                   <button type="button" onClick={() => enviar(pausa ? { retomar: true } : { pausar: true })} disabled={aEnviar} className={`${botao} bg-white border-2 border-current hover:bg-gray-50`}>
                     {aEnviar ? t.p_a_guardar : pausa ? <><PlayIcon className="h-5 w-5" />{t.bar_retomar}</> : <><PauseIcon className="h-5 w-5" />{t.bar_pausar}</>}
                   </button>
-                  <button type="button" onClick={() => setAPerguntar('parar')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"><StopIcon className="h-5 w-5" />STOP</button>
+                  <button type="button" onClick={() => setAPerguntar('parar')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-red-600 text-white hover:bg-red-700 disabled:opacity-40"><StopIcon className="h-5 w-5" />{t.bar_parar}</button>
                   {botaoReset}
                 </div>
               </div>
@@ -223,7 +223,7 @@ function RegistarBebidas({ id, pack, limite, registadas, bar, aoFechar, aoRegist
               <button type="button" onClick={bar.mudar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-white border border-current hover:bg-gray-50 disabled:opacity-50">
                 {bar.aEnviar ? t.p_a_guardar : bar.pausado ? <><PlayIcon className="h-4 w-4" />{t.bar_retomar}</> : <><PauseIcon className="h-4 w-4" />{t.bar_pausar}</>}
               </button>
-              <button type="button" onClick={bar.parar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"><StopIcon className="h-4 w-4" />STOP</button>
+              <button type="button" onClick={bar.parar} disabled={bar.aEnviar} className="flex items-center gap-1 px-3 py-1 rounded-full bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"><StopIcon className="h-4 w-4" />{t.bar_parar}</button>
             </span>
           )}
           <button type="button" onClick={aoFechar} aria-label={t.cancelar} className="p-2 rounded-full text-gray-500 hover:bg-gray-100"><XMarkIcon className="h-6 w-6" /></button>

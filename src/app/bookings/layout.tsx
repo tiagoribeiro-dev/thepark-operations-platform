@@ -38,7 +38,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
               <Image src="/the-park-logo.png" alt="The Park" width={36} height={36} className="h-9 w-9 rounded-full ring-2 ring-white/40" />
             </Link>
             <div className="mr-auto leading-tight">
-              <p className="text-lg font-bold tracking-tight hidden sm:block">Bookings</p>
+              <p className="text-lg font-bold tracking-tight hidden sm:block">{t.titulo}</p>
               <p className="text-xs text-white/70 hidden sm:block">The Park Porto</p>
             </div>
             <Ocorrencias />

@@ -502,7 +502,7 @@ export default function HorarioPage() {
             <button
               onClick={loadScheduleData}
               className="p-2.5 rounded-xl bg-gray-100 hover:bg-cyan-100 hover:text-cyan-700 transition-all duration-200 ml-2"
-              title="Refresh"
+              title={language === 'pt' ? 'Atualizar' : 'Refresh'}
             >
               <ArrowPathIcon className={`w-5 h-5 ${isLoading ? 'animate-spin' : ''}`} />
             </button>
@@ -596,7 +596,7 @@ export default function HorarioPage() {
             {/* Legend */}
             <div className="px-6 py-4 bg-gray-50 border-t border-gray-200">
               <div className="flex flex-wrap gap-4 items-center text-xs text-gray-600">
-                <span className="font-semibold text-gray-700">👥 Staff:</span>
+                <span className="font-semibold text-gray-700">👥 {language === 'pt' ? 'Equipa' : 'Staff'}:</span>
                 {Array.from(new Set(shifts.map(s => s.employeeCode))).sort().map(code => {
                   const colors = getCodeColor(code)
                   const emp = employees.find(e => e.code === code)
@@ -806,7 +806,7 @@ export default function HorarioPage() {
                     </span>
                   </div>
                   <p className="text-xs text-cyan-600 text-center">
-                    {selectedSwapSlots.length} {selectedSwapSlots.length === 1 ? 'slot' : 'slots'}
+                    {selectedSwapSlots.length} {language === 'pt' ? (selectedSwapSlots.length === 1 ? 'turno' : 'turnos') : selectedSwapSlots.length === 1 ? 'slot' : 'slots'}
                   </p>
                 </div>
               )}
