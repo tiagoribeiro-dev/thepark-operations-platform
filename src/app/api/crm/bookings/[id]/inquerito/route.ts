@@ -15,7 +15,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const b = await Booking.findById(params.id).select('numero nomeCliente emailCliente cliente inquerito').lean<any>()
+    const b = await Booking.findById(params.id).select('numero data nomeCliente emailCliente cliente inquerito reservaOperacional').lean<any>()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     if (!b.emailCliente) return NextResponse.json({ error: 'sem_email' }, { status: 400 })
     try {

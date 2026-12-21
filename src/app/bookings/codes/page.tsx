@@ -11,7 +11,7 @@ type Codigo = {
   _id: string; codigo: string; emPercentagem: boolean; valor: number; categorias: string[]; ate: string; ativo: boolean; nota?: string; criadoPor?: { nome?: string }
   usos: number; limite?: number; dias?: number[]; horaDe?: string; horaAte?: string; maxDescontoCentimos?: number; pinGerente?: boolean; onde?: string; lote?: string
 }
-type Opcoes = { site: boolean; lembrete: boolean; lembretePercentagem: number; lembreteDias: number }
+type Opcoes = { site: boolean; lembrete: boolean; lembretePercentagem: number; lembreteDias: number; inquerito: boolean; inqueritoCodigo: string; inqueritoDias: number }
 const VAZIO = {
   codigo: '', valor: '', emPercentagem: true, categorias: [] as string[], ate: '', nota: '',
   limite: '', dias: [] as number[], horaDe: '', horaAte: '', maxDesconto: '', pinGerente: false, onde: 'ambos', quantos: '1',
@@ -37,18 +37,18 @@ export default function Codigos() {
   const [op, setOp] = useState<Opcoes | null>(null)
   const [aMudar, setAMudar] = useState('')
   const [erroOp, setErroOp] = useState('')
-  const [nums, setNums] = useState({ pct: '', dias: '' })
+  const [nums, setNums] = useState({ pct: '', dias: '', codigo: '', diasInq: '' })
   useEffect(() => {
     fetch('/api/crm/codigos/opcoes').then(r => (r.ok ? r.json() : null)).then((o: Opcoes | null) => {
       setOp(o)
-      if (o) setNums({ pct: String(o.lembretePercentagem), dias: String(o.lembreteDias) })
+      if (o) setNums({ pct: String(o.lembretePercentagem), dias: String(o.lembreteDias), codigo: o.inqueritoCodigo, diasInq: String(o.inqueritoDias) })
     }).catch(() => {})
   }, [])
   const mudar = async (qual: string, corpo: Partial<Opcoes>) => {
     setAMudar(qual)
     const r = await fetch('/api/crm/codigos/opcoes', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) }).catch(() => null)
     setAMudar('')
-    if (!r?.ok) return setErroOp(t.k_op_erro)
+    if (!r?.ok) return setErroOp((await r?.json().catch(() => null))?.error === 'codigo' ? t.k_op_codigo_erro : t.k_op_erro)
     setErroOp('')
     setOp(await r.json())
   }
@@ -104,10 +104,10 @@ export default function Codigos() {
       {op && (
         <section aria-labelledby="op-titulo" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
           <h2 id="op-titulo" className="font-semibold text-gray-800">{t.k_op_titulo}</h2>
-          {([['site', t.k_op_site, t.k_op_site_nota], ['lembrete', t.k_op_lembrete, t.k_op_lembrete_nota]] as const).map(([k, nome, nota]) => (
+          {([['site', t.k_op_site, t.k_op_site_nota], ['lembrete', t.k_op_lembrete, t.k_op_lembrete_nota], ['inquerito', t.k_op_inquerito, t.k_op_inquerito_nota]] as const).map(([k, nome, nota]) => (
             <div key={k} className="flex items-start gap-3">
               <button type="button" role="switch" aria-checked={op[k]} aria-label={nome} disabled={!admin || !!aMudar}
-                onClick={() => mudar(k, k === 'site' ? { site: !op.site } : { lembrete: !op.lembrete })}
+                onClick={() => mudar(k, { [k]: !op[k] })}
                 className={`mt-0.5 shrink-0 relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed ${op[k] ? 'bg-park-600' : 'bg-gray-300'} ${admin ? '' : 'opacity-60'}`}>
                 <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all flex items-center justify-center ${op[k] ? 'left-[22px]' : 'left-0.5'}`}>
                   {aMudar === k && <span className="h-3 w-3 rounded-full border-2 border-park-200 border-t-park-600 animate-spin" aria-hidden />}
@@ -125,6 +125,25 @@ export default function Codigos() {
                         {aMudar === 'nums' && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden />}{aMudar === 'nums' ? t.k_op_a_guardar : t.guardar}
                       </button>
                     )}
+                  </form>
+                )}
+                {k === 'inquerito' && (
+                  <form onSubmit={e => { e.preventDefault(); mudar('email', { inqueritoCodigo: nums.codigo, inqueritoDias: Number(nums.diasInq) }) }} className="mt-2 flex flex-wrap items-end gap-2 text-xs text-gray-600">
+                    <label>{t.k_op_codigo}
+                      <select disabled={!admin} value={nums.codigo} onChange={e => setNums({ ...nums, codigo: e.target.value })} className={`${campo} block w-44`}>
+                        <option value="">{t.k_op_sem_codigo}</option>
+                        {(lista ?? []).filter(c => (c.ativo && !c.lote) || c.codigo === op.inqueritoCodigo).map(c => (
+                          <option key={c._id} value={c.codigo}>{c.codigo} · {c.emPercentagem ? `${c.valor}%` : euros(c.valor)}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label>{t.k_op_dias_email}<input type="number" min={1} max={365} step={1} required disabled={!admin} value={nums.diasInq} onChange={e => setNums({ ...nums, diasInq: e.target.value })} className={`${campo} block w-20`} /></label>
+                    {admin && (
+                      <button disabled={!!aMudar || (nums.codigo === op.inqueritoCodigo && Number(nums.diasInq) === op.inqueritoDias)} className="px-3 py-2 rounded-lg bg-park-600 text-white text-sm disabled:opacity-50 inline-flex items-center gap-2">
+                        {aMudar === 'email' && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden />}{aMudar === 'email' ? t.k_op_a_guardar : t.guardar}
+                      </button>
+                    )}
+                    <p className="basis-full text-gray-500">{t.k_op_codigo_nota}</p>
                   </form>
                 )}
               </div>

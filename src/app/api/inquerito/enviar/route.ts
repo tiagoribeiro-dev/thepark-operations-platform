@@ -7,8 +7,8 @@ import { origemDoSite } from '@/lib/crm/preReserva'
 export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
-// POST -> manda os inquéritos que estão na hora. Para ser chamado pelo Vercel de 15 em 15 minutos (vercel.json, "schedules": ainda desligado,
-// à espera do OK do chefe ao texto do email).
+// POST -> manda os emails de depois da visita que estão na hora. A Vercel chama isto de 15 em 15 minutos (vercel.json, "schedules"),
+// mas só sai alguma coisa com o interruptor "Email depois da visita" ligado na página Códigos.
 // Se houver CRON_SECRET na Vercel, só aceita quem o traz. Sem ele, chamar isto só adianta o que já estava na hora.
 export async function POST(req: Request) {
   if (process.env.CRON_SECRET && !chaveCerta(req.headers.get('authorization'), `Bearer ${process.env.CRON_SECRET}`)) {

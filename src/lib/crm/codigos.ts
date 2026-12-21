@@ -30,9 +30,10 @@ export async function usosDosCodigos(codigos: string[]): Promise<Record<string, 
   return Object.fromEntries(l.map(x => [x._id, x.n]))
 }
 
-/** Os interruptores da página Códigos (com os valores de origem se ainda ninguém mexeu) */
-export const opcoesCodigos = () =>
-  OpcoesCodigos.findOneAndUpdate({ _id: 'codigos' }, { $setOnInsert: {} }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean<any>()
+/** Os interruptores da página Códigos (com os valores de origem se ainda ninguém mexeu); com $set, muda esses antes.
+ *  Sem lean: assim os campos novos vêm com o valor de origem no documento que já existia. */
+export const opcoesCodigos = async ($set?: Record<string, unknown>) =>
+  (await OpcoesCodigos.findOneAndUpdate({ _id: 'codigos' }, $set ? { $set } : { $setOnInsert: {} }, { upsert: true, new: true, setDefaultsOnInsert: true }))!.toObject() as any
 
 // Letras e números sem os que se confundem (0/O, 1/I)
 const LETRAS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'

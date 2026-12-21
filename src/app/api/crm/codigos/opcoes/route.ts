@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import OpcoesCodigos from '@/models/crm/OpcoesCodigos'
+import CodigoPromo from '@/models/crm/CodigoPromo'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
@@ -15,14 +15,14 @@ export async function GET() {
   return NextResponse.json(await opcoesCodigos())
 }
 
-// PUT { site?, lembrete?, lembretePercentagem?, lembreteDias? } -> muda só o que vier (só admin)
+// PUT { site?, lembrete?, lembretePercentagem?, lembreteDias?, inquerito?, inqueritoCodigo?, inqueritoDias? } -> muda só o que vier (só admin)
 export async function PUT(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)
   const $set: Record<string, unknown> = { alteradoPor: quem(sessao) }
-  for (const k of ['site', 'lembrete'] as const) if (typeof b?.[k] === 'boolean') $set[k] = b[k]
+  for (const k of ['site', 'lembrete', 'inquerito'] as const) if (typeof b?.[k] === 'boolean') $set[k] = b[k]
   const pct = Number(b?.lembretePercentagem), dias = Number(b?.lembreteDias)
   if (b?.lembretePercentagem !== undefined) {
     if (!Number.isInteger(pct) || pct < 1 || pct > 50) return NextResponse.json({ error: 'invalido' }, { status: 400 })
@@ -32,7 +32,17 @@ export async function PUT(req: Request) {
     if (!Number.isInteger(dias) || dias < 1 || dias > 60) return NextResponse.json({ error: 'invalido' }, { status: 400 })
     $set.lembreteDias = dias
   }
+  if (b?.inqueritoDias !== undefined) {
+    const n = Number(b.inqueritoDias)
+    if (!Number.isInteger(n) || n < 1 || n > 365) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+    $set.inqueritoDias = n
+  }
   await ligarBD()
-  const o = await OpcoesCodigos.findOneAndUpdate({ _id: 'codigos' }, { $set }, { upsert: true, new: true, setDefaultsOnInsert: true }).lean()
-  return NextResponse.json(o)
+  // O código de agradecimento tem de existir (vazio = sem código)
+  if (b?.inqueritoCodigo !== undefined) {
+    const codigo = String(b.inqueritoCodigo ?? '').trim().toUpperCase().slice(0, 30)
+    if (codigo && !(await CodigoPromo.exists({ codigo }))) return NextResponse.json({ error: 'codigo' }, { status: 400 })
+    $set.inqueritoCodigo = codigo
+  }
+  return NextResponse.json(await opcoesCodigos($set))
 }
