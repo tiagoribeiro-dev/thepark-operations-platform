@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.11.0
+ * Version: 1.12.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -201,8 +201,8 @@ add_action('woocommerce_order_status_changed', 'thepark_crm_estado_encomenda', 2
 
 // ---------------------------------------------------------------------------
 // Reservas por concluir: quem escreve o email no checkout e não paga.
-// De hora a hora, as encomendas paradas há mais de 1 hora (e menos de 1 dia) vão para a plataforma,
-// que cria uma lead e manda ao cliente um email de lembrete. Cada encomenda só vai uma vez.
+// De 15 em 15 minutos, as encomendas paradas há mais de 1 hora (e menos de 1 dia) vão para a plataforma,
+// que cria uma lead e manda ao cliente um email de lembrete (com código de desconto se aceitou novidades). Cada encomenda só vai uma vez.
 // ---------------------------------------------------------------------------
 
 function thepark_crm_carrinhos()
@@ -257,6 +257,8 @@ function thepark_crm_carrinhos()
                         'empresa' => $order->get_billing_company(),
                     ],
                     'linhas' => thepark_crm_linhas($order),
+                    // A caixa "receber novidades e promoções": '1' = aceitou (só assim leva código de desconto)
+                    'novidades' => (string) $order->get_meta('_wc_other/thepark/novidades'),
                 ]),
             ]);
             // Se a plataforma não respondeu, tenta-se outra vez daqui a 1 hora
@@ -271,10 +273,18 @@ function thepark_crm_carrinhos()
 }
 add_action('thepark_crm_carrinhos', 'thepark_crm_carrinhos');
 
-// Corre de hora a hora no Action Scheduler do WooCommerce (Ferramentas > Ações agendadas, grupo thepark-crm)
+// Corre de 15 em 15 minutos no Action Scheduler do WooCommerce (Ferramentas > Ações agendadas, grupo thepark-crm)
 add_action('admin_init', function () {
-    if (function_exists('as_has_scheduled_action') && !as_has_scheduled_action('thepark_crm_carrinhos')) {
-        as_schedule_recurring_action(time() + 600, HOUR_IN_SECONDS, 'thepark_crm_carrinhos', [], 'thepark-crm');
+    if (!function_exists('as_has_scheduled_action')) {
+        return;
+    }
+    // A versão antiga corria de hora a hora: volta a agendar uma vez
+    if ((int) get_option('thepark_crm_carrinhos_intervalo') !== 15 * MINUTE_IN_SECONDS) {
+        as_unschedule_all_actions('thepark_crm_carrinhos');
+        update_option('thepark_crm_carrinhos_intervalo', 15 * MINUTE_IN_SECONDS, false);
+    }
+    if (!as_has_scheduled_action('thepark_crm_carrinhos')) {
+        as_schedule_recurring_action(time() + 60, 15 * MINUTE_IN_SECONDS, 'thepark_crm_carrinhos', [], 'thepark-crm');
     }
 });
 register_deactivation_hook(__FILE__, function () {
