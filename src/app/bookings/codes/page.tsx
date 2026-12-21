@@ -27,6 +27,7 @@ export default function Codigos() {
   const [aCriar, setACriar] = useState(false)
   const [feitos, setFeitos] = useState<string[]>([]) // os códigos do último lote, para copiar
   const [aberto, setAberto] = useState('') // lote aberto na lista
+  const [aEditar, setAEditar] = useState<Codigo | null>(null) // o formulário de cima muda este em vez de criar
   const [nossas, setNossas] = useState<string[]>([])
   useEffect(() => { fetch('/api/crm/categorias').then(r => (r.ok ? r.json() : [])).then(setNossas).catch(() => {}) }, [])
 
@@ -58,15 +59,32 @@ export default function Codigos() {
     setACriar(true)
     const valor = n.emPercentagem ? Number(n.valor.replace(',', '.')) : paraCentimos(n.valor)
     const corpo = { ...n, valor, limite: Number(n.limite) || 0, quantos: Number(n.quantos) || 1, maxDescontoCentimos: n.maxDesconto ? paraCentimos(n.maxDesconto) : 0 }
-    const r = await postJSON('/api/crm/codigos', corpo).catch(() => null)
+    const r = await (aEditar
+      ? fetch('/api/crm/codigos', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...corpo, ...(aEditar.lote ? { lote: aEditar.lote } : { id: aEditar._id }) }) })
+      : postJSON('/api/crm/codigos', corpo)).catch(() => null)
     const j = await r?.json().catch(() => null)
     setACriar(false)
     if (!r?.ok) return setErro(r?.status === 409 ? t.k_cod_existe : r?.status === 400 ? t.k_cod_mau : t.erro)
     setErro('')
     setFeitos(j?.codigos?.length > 1 ? j.codigos : [])
     setN(VAZIO)
+    setAEditar(null)
     carregar()
   }
+  // Põe o código no formulário de cima, com as regras que tem agora
+  const editar = (c: Codigo) => {
+    const emEuros = (v?: number) => (v ? (v / 100).toFixed(2).replace('.', ',') : '')
+    setN({
+      codigo: c.lote || c.codigo, valor: c.emPercentagem ? String(c.valor).replace('.', ',') : emEuros(c.valor), emPercentagem: c.emPercentagem,
+      categorias: c.categorias, ate: c.ate, nota: c.nota ?? '', limite: c.lote ? '' : String(c.limite || ''), dias: c.dias ?? [],
+      horaDe: c.horaDe ?? '', horaAte: c.horaAte ?? '', maxDesconto: emEuros(c.maxDescontoCentimos), pinGerente: !!c.pinGerente, onde: c.onde || 'ambos', quantos: '1',
+    })
+    setAEditar(c)
+    setErro('')
+    setFeitos([])
+    document.getElementById('form-codigo')?.scrollIntoView({ behavior: 'smooth' })
+  }
+  const cancelar = () => { setAEditar(null); setN(VAZIO); setErro('') }
   const ligar = async (c: Codigo) => {
     await fetch('/api/crm/codigos', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...(c.lote ? { lote: c.lote } : { id: c._id }), ativo: !c.ativo }) })
     carregar()
@@ -154,10 +172,11 @@ export default function Codigos() {
         </section>
       )}
       {admin && (
-        <form onSubmit={criar} className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
-          <p className="font-semibold text-gray-800">{t.k_cod_novo}</p>
+        <form id="form-codigo" onSubmit={criar} className={`bg-white rounded-2xl shadow-sm border p-5 space-y-4 scroll-mt-4 ${aEditar ? 'border-park-500 ring-2 ring-park-100' : 'border-gray-100'}`}>
+          <p className="font-semibold text-gray-800">{aEditar ? t.k_cod_editar_titulo.replace('{c}', aEditar.lote ? `${aEditar.lote}-…` : aEditar.codigo) : t.k_cod_novo}</p>
+          {aEditar && <p className="text-xs text-gray-500 -mt-2">{t.k_cod_editar_nota}</p>}
           <div className="flex flex-wrap gap-3 items-end text-xs text-gray-600">
-            <label>{t.p_codigo}<input required value={n.codigo} onChange={e => setN({ ...n, codigo: e.target.value.toUpperCase().replace(/\s/g, '') })} maxLength={Number(n.quantos) > 1 ? 20 : 30} placeholder="PARK10" className={`${campo} block w-40`} /></label>
+            <label>{t.p_codigo}<input required disabled={!!aEditar} value={n.codigo} onChange={e => setN({ ...n, codigo: e.target.value.toUpperCase().replace(/\s/g, '') })} maxLength={Number(n.quantos) > 1 ? 20 : 30} placeholder="PARK10" className={`${campo} block w-40`} /></label>
             <label>{t.k_cod_valor}<input required value={n.valor} onChange={e => setN({ ...n, valor: e.target.value.replace(/[^\d.,]/g, '') })} inputMode="decimal" className={`${campo} block w-24`} /></label>
             <select value={n.emPercentagem ? '%' : '€'} onChange={e => setN({ ...n, emPercentagem: e.target.value === '%' })} aria-label="% / €" className={campo}><option>%</option><option>€</option></select>
             <label>{t.k_cod_ate}<input type="date" min={hojeISO()} value={n.ate} onChange={e => setN({ ...n, ate: e.target.value })} className={`${campo} block`} /></label>
@@ -176,7 +195,7 @@ export default function Codigos() {
           <fieldset className="border-t border-gray-100 pt-3 space-y-3">
             <legend className="text-sm font-medium text-gray-800">{t.k_cod_regras}</legend>
             <div className="flex flex-wrap gap-3 items-end text-xs text-gray-600">
-              <label>{t.k_cod_limite}<input type="number" min={1} value={n.limite} onChange={e => setN({ ...n, limite: e.target.value })} disabled={Number(n.quantos) > 1} className={`${campo} block w-28`} /></label>
+              <label>{t.k_cod_limite}<input type="number" min={1} value={n.limite} onChange={e => setN({ ...n, limite: e.target.value })} disabled={Number(n.quantos) > 1 || !!aEditar?.lote} className={`${campo} block w-28`} /></label>
               <label>{t.k_cod_das}<input type="time" step={900} value={n.horaDe} onChange={e => setN({ ...n, horaDe: e.target.value })} className={`${campo} block`} /></label>
               <label>{t.k_cod_as}<input type="time" step={900} value={n.horaAte} onChange={e => setN({ ...n, horaAte: e.target.value })} className={`${campo} block`} /></label>
               <label>{t.k_cod_max}<input value={n.maxDesconto} onChange={e => setN({ ...n, maxDesconto: e.target.value.replace(/[^\d.,]/g, '') })} inputMode="decimal" className={`${campo} block w-28`} /></label>
@@ -199,16 +218,17 @@ export default function Codigos() {
               <input type="checkbox" checked={n.pinGerente} onChange={e => setN({ ...n, pinGerente: e.target.checked })} className="h-4 w-4 accent-park-600" />
               {t.k_cod_pin_gerente}
             </label>
-            <div className="flex flex-wrap items-end gap-3 text-xs text-gray-600">
+            {!aEditar && <div className="flex flex-wrap items-end gap-3 text-xs text-gray-600">
               <label>{t.k_cod_quantos}<input type="number" min={1} max={500} value={n.quantos} onChange={e => setN({ ...n, quantos: e.target.value })} className={`${campo} block w-24`} /></label>
               <p className="flex-1 min-w-[12rem] pb-2">{t.k_cod_quantos_nota}</p>
-            </div>
+            </div>}
           </fieldset>
 
           <div className="flex items-center gap-3">
             <button disabled={aCriar} className="flex items-center gap-2 px-5 py-2 text-sm font-semibold bg-park-600 text-white rounded-lg hover:bg-park-700 disabled:opacity-60">
-              {aCriar && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden />}{aCriar ? t.k_cod_a_criar : t.juntar}
+              {aCriar && <span className="h-4 w-4 rounded-full border-2 border-white/40 border-t-white animate-spin" aria-hidden />}{aEditar ? (aCriar ? t.oc_a_guardar : t.guardar) : aCriar ? t.k_cod_a_criar : t.juntar}
             </button>
+            {aEditar && <button type="button" onClick={cancelar} disabled={aCriar} className="px-4 py-2 text-sm text-gray-700 rounded-lg border border-gray-200 hover:bg-gray-50">{t.cancelar}</button>}
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
           </div>
           {feitos.length > 0 && (
@@ -246,7 +266,7 @@ export default function Codigos() {
                       {regras(c) && <span className="block text-xs text-gray-500">{regras(c)}</span>}
                     </td>
                     <td className="px-4 py-3">{[c.nota, c.criadoPor?.nome].filter(Boolean).join(' · ')}</td>
-                    <td className="px-4 py-3 text-right">{admin && <button onClick={() => ligar(c)} className="text-park-700 hover:underline">{c.ativo ? t.k_cod_desligar : t.k_cod_ligar}</button>}</td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">{admin && <><button type="button" onClick={() => editar(c)} className="text-park-700 hover:underline mr-3">{t.editar}</button><button type="button" onClick={() => ligar(c)} className="text-park-700 hover:underline">{c.ativo ? t.k_cod_desligar : t.k_cod_ligar}</button></>}</td>
                   </tr>
                 )
               })}

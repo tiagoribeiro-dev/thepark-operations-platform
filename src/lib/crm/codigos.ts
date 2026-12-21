@@ -48,3 +48,25 @@ export function comDesconto(corpo: string, desconto: string) {
     : `${corpo}\n\n${desconto}`
   return r.replace(/\n{3,}/g, '\n\n')
 }
+
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** As regras de um código vindas do formulário (criar e editar). null se não forem válidas. Valor em % ou em cêntimos. */
+export function lerRegras(b: any, categorias: string[]) {
+  const emPercentagem = b?.emPercentagem !== false
+  const valor = Number(b?.valor)
+  const maxDesconto = Math.round(Number(b?.maxDescontoCentimos) || 0)
+  const horaDe = HORA.test(b?.horaDe) ? b.horaDe : '', horaAte = HORA.test(b?.horaAte) ? b.horaAte : ''
+  if (!(valor > 0 && valor <= (emPercentagem ? 100 : 10_000_000)) || maxDesconto < 0 || (horaDe && horaAte && horaDe >= horaAte)) return null
+  return {
+    emPercentagem, valor: emPercentagem ? valor : Math.round(valor),
+    categorias: (Array.isArray(b.categorias) ? b.categorias : []).filter((c: any) => categorias.includes(c)),
+    ate: /^\d{4}-\d{2}-\d{2}$/.test(b.ate) ? b.ate : '',
+    nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 200) : '',
+    dias: Array.from(new Set((Array.isArray(b.dias) ? b.dias : []).map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6))).sort() as number[],
+    horaDe, horaAte,
+    maxDescontoCentimos: maxDesconto || undefined,
+    pinGerente: b.pinGerente === true,
+    onde: ['office', 'site'].includes(b.onde) ? b.onde : 'ambos',
+  }
+}

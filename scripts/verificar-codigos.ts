@@ -17,3 +17,14 @@ assert.strictEqual(codigoNaoServe({ horaAte: '12:00' }, v), null)
 assert.strictEqual(codigoNaoServe({ horaAte: '12:00' }, { ...v, hora: '12:00' }), 'hora') // antes das 12h
 assert.strictEqual(codigoNaoServe({ horaDe: '14:00' }, v), 'hora')
 console.log('ok')
+
+// Regras lidas do formulário (criar e editar usam as mesmas)
+import { lerRegras } from '../src/lib/crm/codigos'
+const cats = ['experiencia', 'bar']
+assert.deepStrictEqual(lerRegras({ valor: 10, categorias: ['bar', 'xx'], ate: '2027-01-31', dias: [6, 0, 6, 9], horaDe: '10:00', horaAte: '14:00', onde: 'site', nota: ' x ' }, cats),
+  { emPercentagem: true, valor: 10, categorias: ['bar'], ate: '2027-01-31', nota: 'x', dias: [0, 6], horaDe: '10:00', horaAte: '14:00', maxDescontoCentimos: undefined, pinGerente: false, onde: 'site' })
+assert.strictEqual(lerRegras({ valor: 150 }, cats), null) // mais de 100%
+assert.strictEqual(lerRegras({ valor: 550, emPercentagem: false }, cats)?.valor, 550) // 5,50 € em cêntimos
+assert.strictEqual(lerRegras({ valor: 10, horaDe: '14:00', horaAte: '10:00' }, cats), null)
+assert.strictEqual(lerRegras({ valor: 0 }, cats), null)
+console.log('lerRegras ok')

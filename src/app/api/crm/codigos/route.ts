@@ -6,7 +6,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { nossasCategorias } from '@/lib/crm/produtos'
-import { usosDosCodigos, aoCalhas } from '@/lib/crm/codigos'
+import { usosDosCodigos, aoCalhas, lerRegras } from '@/lib/crm/codigos'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,8 +27,6 @@ export async function GET() {
   }
 }
 
-const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
-
 // POST { codigo, emPercentagem, valor, categorias, ate, nota, limite, dias, horaDe, horaAte, maxDesconto, pinGerente, onde, quantos } -> novo código (só admin).
 // quantos > 1: cria esse número de códigos de uso único, CODIGO-XXXXXX (o código escrito é o começo de todos).
 export async function POST(req: Request) {
@@ -37,29 +35,14 @@ export async function POST(req: Request) {
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)
   const codigo = limpar(b?.codigo)
-  const emPercentagem = b?.emPercentagem !== false
-  const valor = Number(b?.valor)
   const quantos = Math.floor(Number(b?.quantos) || 1)
   const limite = Math.floor(Number(b?.limite) || 0)
-  const maxDesconto = Math.round(Number(b?.maxDescontoCentimos) || 0)
-  const horaDe = HORA.test(b?.horaDe) ? b.horaDe : '', horaAte = HORA.test(b?.horaAte) ? b.horaAte : ''
-  if (!/^[A-Z0-9_-]{3,30}$/.test(codigo) || !(valor > 0 && valor <= (emPercentagem ? 100 : 10_000_000))) return NextResponse.json({ error: 'invalido' }, { status: 400 })
-  if (quantos < 1 || quantos > 500 || (quantos > 1 && codigo.length > 20) || limite < 0 || maxDesconto < 0 || (horaDe && horaAte && horaDe >= horaAte)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+  if (!/^[A-Z0-9_-]{3,30}$/.test(codigo) || quantos < 1 || quantos > 500 || (quantos > 1 && codigo.length > 20) || limite < 0) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   try {
     await ligarBD()
-    const categorias: string[] = [...CATEGORIAS_PRODUTO, ...(await nossasCategorias())]
-    const regras = {
-      emPercentagem, valor: emPercentagem ? valor : Math.round(valor),
-      categorias: (Array.isArray(b.categorias) ? b.categorias : []).filter((c: any) => categorias.includes(c)),
-      ate: /^\d{4}-\d{2}-\d{2}$/.test(b.ate) ? b.ate : '',
-      nota: typeof b.nota === 'string' ? b.nota.trim().slice(0, 200) : '',
-      dias: Array.from(new Set((Array.isArray(b.dias) ? b.dias : []).map(Number).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6))).sort(),
-      horaDe, horaAte,
-      maxDescontoCentimos: maxDesconto || undefined,
-      pinGerente: b.pinGerente === true,
-      onde: ['office', 'site'].includes(b.onde) ? b.onde : 'ambos',
-      criadoPor: quem(sessao),
-    }
+    const lidas = lerRegras(b, [...CATEGORIAS_PRODUTO, ...(await nossasCategorias())])
+    if (!lidas) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+    const regras = { ...lidas, criadoPor: quem(sessao) }
     if (quantos === 1) {
       await CodigoPromo.create({ codigo, ...regras, limite: limite || undefined })
       return NextResponse.json({ ok: true, codigos: [codigo] }, { status: 201 })
@@ -90,5 +73,26 @@ export async function PATCH(req: Request) {
   if (!lote && !mongoose.Types.ObjectId.isValid(b?.id)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   await ligarBD()
   await CodigoPromo.updateMany(lote ? { lote } : { _id: b.id }, { $set: { ativo: b.ativo === true } })
+  return NextResponse.json({ ok: true })
+}
+
+// PUT { id | lote, ...regras, limite } -> muda as regras de um código ou de um lote (só admin). O código em si não muda: pode já estar usado.
+export async function PUT(req: Request) {
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  if (erro) return erro
+  if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
+  const b = await req.json().catch(() => null)
+  const lote = limpar(b?.lote)
+  const limite = Math.floor(Number(b?.limite) || 0)
+  if ((!lote && !mongoose.Types.ObjectId.isValid(b?.id)) || limite < 0) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+  await ligarBD()
+  const regras = lerRegras(b, [...CATEGORIAS_PRODUTO, ...(await nossasCategorias())])
+  if (!regras) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+  // Os de um lote são de uso único: o limite fica 1. O que ficar vazio sai do código (senão o undefined não apagava nada).
+  const tudo: Record<string, unknown> = lote ? regras : { ...regras, limite: limite || undefined }
+  const $set = Object.fromEntries(Object.entries(tudo).filter(([, v]) => v !== undefined))
+  const $unset = Object.fromEntries(Object.keys(tudo).filter(k => tudo[k] === undefined).map(k => [k, 1]))
+  const r = await CodigoPromo.updateMany(lote ? { lote } : { _id: b.id }, { $set, ...(Object.keys($unset).length ? { $unset } : {}) })
+  if (!r.matchedCount) return NextResponse.json({ error: 'nao_existe' }, { status: 404 })
   return NextResponse.json({ ok: true })
 }
