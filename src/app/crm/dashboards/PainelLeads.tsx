@@ -64,7 +64,7 @@ export default function PainelLeads({ d, periodo }: { d: DadosLeads; periodo: st
         <Cartao titulo={t.l_nao_fecharam} nota={t.l_nao_fecharam_nota.replace('{n}', num(r.recebidas - r.ganhas)).replace('{t}', num(r.recebidas)).replace('{p}', pct(r.recebidas ? 1 - (r.conversao ?? 0) : null))}>
           <Barras percentagem vazio={t.l_nenhuma} dados={d.naoFechadas.map(x => {
             const [tipo, k] = x.chave.split(':')
-            return { nome: tipo === 'lost' ? t.l_perdida.replace('{m}', tl.motivos[k] ?? t.l_sem_motivo) : t.l_aberta.replace('{f}', tl.fases[k] ?? k), valor: x.n }
+            return { nome: tipo === 'semMotivo' ? t.l_perdida_fase.replace('{f}', tl.fases[k] ?? k) : tipo === 'lost' ? t.l_perdida.replace('{m}', tl.motivos[k] ?? t.l_sem_motivo) : t.l_aberta.replace('{f}', tl.fases[k] ?? k), valor: x.n }
           })} />
         </Cartao>
         {listaLeads(t.l_escritos, d.motivosEscritos.map(l => ({ ...l, extra: l.texto })), t.c_motivo)}

@@ -32,8 +32,8 @@ assert.equal(l.meses[11].recebidas, 4)
 assert.equal(estatisticasLeads([], [], '2026-12-01', '2026-12-07', agora).resumo.conversao, null)
 // Porque não fecharam: as que não foram ganhas, perdidas por motivo e abertas por fase; e o que escreveram ao perdê-las
 assert.deepStrictEqual(l.naoFechadas.map(x => [x.chave, x.n]), [['open:new', 2], ['lost:price', 1]])
-const nf = estatisticasLeads([lead({ fase: 'lost', motivoPerda: 'other', motivoPerdaTexto: 'Foram a outro sítio' }), lead({ fase: 'lost' }), lead({ fase: 'lost' })], [], '2026-12-01', '2026-12-07', agora)
-assert.deepStrictEqual(nf.naoFechadas.map(x => [x.chave, x.n]), [['lost:', 2], ['lost:other', 1]])
+const nf = estatisticasLeads([lead({ fase: 'lost', motivoPerda: 'other', motivoPerdaTexto: 'Foram a outro sítio' }), lead({ fase: 'lost' }), lead({ fase: 'lost' }), lead({ fase: 'lost', faseAnterior: 'venue_visit' })], [], '2026-12-01', '2026-12-07', agora)
+assert.deepStrictEqual(nf.naoFechadas.map(x => [x.chave, x.n]), [['lost:', 2], ['lost:other', 1], ['semMotivo:offer_sent', 1]])
 assert.deepStrictEqual(nf.motivosEscritos.map(x => x.texto), ['Foram a outro sítio'])
 
 const reserva = (x: Partial<Reserva>): Reserva => ({ estado: 'booked', tipo: 'experience', data: '2026-12-07', hora: '15:00', pessoas: 4, linhas: [], pagamentos: [], ...x })
