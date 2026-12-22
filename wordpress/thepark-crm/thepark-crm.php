@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.19.0
+ * Version: 1.20.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -635,10 +635,32 @@ add_action('woocommerce_email_footer', function ($email = null) {
         remove_action('woocommerce_email_footer', [$email, 'mobile_messaging'], 9);
     }
 }, 1);
+/** Todos os emails do site levam o logótipo em cima e os contactos em baixo (o rodapé dos emails do WooCommerce). Só junta o que faltar. */
+function thepark_crm_com_marca($html, $logo)
+{
+    if (strpos($html, $logo) === false) {
+        $cima = '<p style="text-align:center;margin:0;padding:24px 0 16px"><img src="' . esc_url($logo) . '" alt="The Park VR Porto" width="120" style="border:0;width:120px;height:auto"></p>';
+        $inicio = preg_match('/<body\b[^>]*>/i', $html, $m, PREG_OFFSET_CAPTURE) ? $m[0][1] + strlen($m[0][0]) : 0;
+        $html = substr_replace($html, $cima, $inicio, 0);
+    }
+    if (!preg_match('/Rua D\. Jo(ã|&atilde;)o I/', $html)) {
+        $baixo = '<p style="text-align:center;margin:0;padding:16px 24px 24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#666">'
+            . wp_kses_post(get_option('woocommerce_email_footer_text')) . '</p>';
+        $fim = strripos($html, '</body>');
+        $html = substr_replace($html, $baixo, $fim === false ? strlen($html) : $fim, 0);
+    }
+    return $html;
+}
 add_action('phpmailer_init', function ($mail) {
     $logo = (string) get_option('woocommerce_email_header_image');
     $pasta = wp_get_upload_dir();
-    if ($logo === '' || strpos($logo, $pasta['baseurl'] . '/') !== 0 || strpos($mail->Body, $logo) === false) {
+    if ($logo === '' || strpos($logo, $pasta['baseurl'] . '/') !== 0) {
+        return;
+    }
+    if ($mail->ContentType === 'text/html') {
+        $mail->Body = thepark_crm_com_marca($mail->Body, $logo);
+    }
+    if (strpos($mail->Body, $logo) === false) {
         return;
     }
     $ficheiro = $pasta['basedir'] . substr($logo, strlen($pasta['baseurl']));
@@ -647,6 +669,57 @@ add_action('phpmailer_init', function ($mail) {
         $mail->Body = str_replace($logo, 'cid:thepark-logo', $mail->Body);
     }
 });
+
+// Newsletter (FluentCRM): as páginas e os emails para gerir e cancelar a subscrição vinham em inglês ou em português do Brasil.
+// O email de confirmação e a página "Subscrição confirmada" mudam-se nas definições do FluentCRM (Double Opt-in).
+add_filter('gettext_fluent-crm', function ($traducao, $texto) {
+    static $pt = [
+        'Email Confirmation' => 'Confirmação por email',
+        'Sorry, your confirmation URL is not valid' => 'Este link já não é válido. Faz de novo a subscrição no nosso site, por favor.',
+        'Request Unsubscribe' => 'Cancelar subscrição',
+        'Get Unsubscribe Link' => 'Cancelar subscrição',
+        'We could not identify you. Enter your email address and we will email you an unsubscribe link.' => 'Escreve o teu email e enviamos-te um link para cancelares a subscrição.',
+        'Request Subscription Management Link' => 'Gerir a tua subscrição',
+        'Get a link to manage your subscription' => 'Gerir a tua subscrição',
+        'We could not identify you. Enter your email address and we will email you a link to manage your subscription.' => 'Escreve o teu email e enviamos-te um link para gerires a tua subscrição.',
+        'Your Email Address' => 'O teu email',
+        'Email me the link' => 'Enviar o link',
+        'Please provide a valid email address' => 'Escreve um email válido, por favor.',
+        'If this email exists in our system, we\'ve sent a confirmation link to your inbox.' => 'Se este email estiver na nossa lista, vais receber já um link.',
+        'Unsubscribe' => 'Cancelar subscrição',
+        'We\'re sorry to see you go.' => 'Temos pena que não queiras receber mais as nossas novidades.',
+        'Why are you unsubscribing?' => 'Porque queres cancelar?',
+        'I no longer want to receive these emails' => 'Já não quero receber estes emails',
+        'I never signed up for this email list' => 'Nunca me inscrevi nesta lista',
+        'The emails are inappropriate' => 'Os emails não são apropriados',
+        'The emails are spam' => 'Os emails são spam',
+        'Other (please specify below)' => 'Outro motivo (escreve em baixo)',
+        'Please specify' => 'Qual?',
+        'You have been unsubscribed from our email list.' => 'A tua subscrição foi cancelada. Não te enviamos mais novidades.',
+        'We could not find your subscription. Please use the unsubscribe link in your most recent email from us.' => 'Não encontrámos a tua subscrição. Usa o link para cancelar que está no último email que te enviámos.',
+        'Update your preferences' => 'Gerir a tua subscrição',
+        'First name' => 'Nome',
+        'Last name' => 'Apelido',
+        'Mailing List Groups' => 'Listas',
+        'Update Profile' => 'Guardar',
+        'or %1$sUnsubscribe%2$s' => 'ou %1$scancelar a subscrição%2$s',
+        'Sorry, no contact was found' => 'Não encontrámos o teu contacto.',
+        'This email address is already used by another account. Please use a different email address' => 'Este email já está a ser usado. Escreve outro, por favor.',
+        'A confirmation email has been sent to %s. Please confirm your new email address to resubscribe' => 'Enviámos um email para %s. Carrega no botão desse email para confirmares o novo endereço.',
+        'A confirmation email has been sent to %s. Please confirm your email address to resubscribe' => 'Enviámos um email para %s. Carrega no botão desse email para voltares a subscrever.',
+        'Your information has been updated' => 'Os teus dados foram guardados.',
+        'Confirm your unsubscribe request' => 'The Park VR Porto: confirma o cancelamento da subscrição',
+        'Your email preferences URL' => 'The Park VR Porto: gerir a tua subscrição',
+        'Hello %s,' => 'Olá!',
+        'We received a request to unsubscribe from our emails, and we\'re sorry to see you go.' => 'Recebemos o teu pedido para deixares de receber os nossos emails.',
+        'To ensure that we fulfill your request, we\'re sending this confirmation email with an unsubscribe link. Please click the link below to confirm your request and unsubscribe from our mailing list:' => 'Para confirmares, carrega neste link:',
+        'If you did not make this request, it was probably submitted by someone else by mistake. You can ignore this email, and no changes will be made to your subscription preferences.' => 'Se não fizeste este pedido, ignora este email. Fica tudo como está.',
+        'We received a request for your email subscription preferences.' => 'Recebemos o teu pedido para gerires a tua subscrição.',
+        'To ensure that we fulfill your request, we\'re sending this confirmation email with an email management link. Please click the link below to manage your email subscription preferences:' => 'Carrega neste link para veres e mudares as tuas preferências:',
+        'View Your Email Preferences' => 'Gerir a subscrição',
+    ];
+    return $pt[$texto] ?? $traducao;
+}, 10, 2);
 
 function thepark_crm_lista_cartoes($codigo)
 {
