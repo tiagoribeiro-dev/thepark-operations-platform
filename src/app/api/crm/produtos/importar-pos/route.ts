@@ -18,7 +18,7 @@ const LIGAR: Record<string, string> = {
   'the-break-in': 'VMAS8-24061049', 'mask-of-the-pharaoh': 'VDON7-24061097', 'dont-scream': 'VNAN6-24061024', roboclash: 'VNAN90-25092850',
   'nanoclash-focus': 'VMIS5-24061068', 'mission-planet-x': 'VMIS4-24061084', 'abyss-vault': 'VROB124-26050850', 'carnival-showdown': 'VPLA77-2501216',
   'play-again': 'VPLA46-24061855', 'aniversarios-semana': 'VAFT115-26010819', 'aniversarios-fim-de-semana': 'VWEE116-26010890',
-  'menu-cake': 'VMEN113-26010743', 'menu-no-cake': 'VMEN114-26010798', 'menu-own': 'VTAX65-24103128', bebidas: 'V1H-10-24061093', 'bar-aberto': 'V1H-9-24061024',
+  'menu-cake': 'VMEN113-26010743', 'menu-no-cake': 'VMEN114-26010798', bebidas: 'V1H-10-24061093', 'bar-aberto': 'V1H-9-24061024',
   'coffee-break': 'VMEN118-26021351', sandochas: 'VMEN119-2602133', 'sandochas-vegan': 'VMEN120-26021313', volante: 'VMEN121-26021329', 'volante-vegan': 'VMEN122-26021374',
   'sala-reuniao': 'VSAL43-24061836', 'sala-formacao': 'VSAL42-24061877', 'visitas-estudo': 'VVIR125-26051379',
 }

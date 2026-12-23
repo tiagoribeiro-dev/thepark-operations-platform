@@ -6,6 +6,7 @@ import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
 import { useSession } from 'next-auth/react'
 import { responsaveisDe, textoDivisao } from '@/lib/crm/responsaveis'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
+import { eGrupo, faltaAoGrupo, MENUS_FESTA, MIN_GRUPO, TB_SOB_CONSULTA } from '@/lib/crm/grupos'
 import { hhmm, horasLivres, minutos, preReservaNoCaminho, verHora, type Ocupacao } from '@/lib/crm/campos'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { HORAS } from '@/app/components/SeletorHora'
@@ -16,10 +17,8 @@ import {
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const CATEGORIA_POR_TIPO: Record<string, string> = { kids_party: 'party', teambuilding: 'teambuilding', school: 'school', room_rental: 'room', experience: 'experience' }
 const FESTA = { semana: 'aniversarios-semana', fds: 'aniversarios-fim-de-semana' }
-const MENUS = ['menu-cake', 'menu-no-cake', 'menu-own']
 const PACKS = ['bebidas', 'bar-aberto']
 const CATERING = ['coffee-break', 'sandochas', 'sandochas-vegan', 'volante', 'volante-vegan']
-const MIN_FESTA = 10
 const ORIGENS = ['walk_in', 'phone', 'whatsapp', 'email', 'other'] as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const ICONES = [SparklesIcon, UserIcon, BanknotesIcon]
@@ -137,11 +136,12 @@ function NovaReserva() {
     if (outro && certo) trocar(outro.produto._id, certo)
   }, [codigoFesta, itens, produtos, trocar])
   const visivel = useCallback((p: Produto) => p.categoria !== 'party' || !Object.values(FESTA).includes(p.codigo ?? '') || p.codigo === codigoFesta, [codigoFesta])
-  const comFesta = itens.some(x => x.produto.categoria === 'party')
+  const grupo = eGrupo(itens)
   useEffect(() => {
-    if (comFesta && pessoas < MIN_FESTA) mudarPessoas(MIN_FESTA)
+    if (grupo && pessoas < MIN_GRUPO) mudarPessoas(MIN_GRUPO)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [comFesta])
+  }, [grupo])
+  const faltaGrupo = faltaAoGrupo(itens, pessoas)
 
   // Procura no CRM enquanto se escreve o nome, email ou telemóvel
   const procura = [email, telefone, nome].map(s => s.trim()).find(s => s.length >= 3) ?? ''
@@ -213,7 +213,7 @@ function NovaReserva() {
   // Cada passo só deixa avançar quando está completo
   const falta = (p: number) =>
     p === 0
-      ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : comFesta && pessoas < MIN_FESTA ? t.k_min_festa : !data || !hora ? t.data_hora : motivoBloqueio ? motivoBloqueio : ''
+      ? !itens.some(x => ATIVIDADES.includes(x.produto.categoria)) ? t.n_escolha : faltaGrupo ? t.k_falta_grupo[faltaGrupo] : !data || !hora ? t.data_hora : motivoBloqueio ? motivoBloqueio : ''
       : p === 1 ? (clienteOk ? '' : emailMau ? t.w_email_mau : t.w_falta_cliente)
       : paga ? pag.falta : ''
   // Vai para o passo p se os anteriores estiverem completos (a seguir ao último: acabar)
@@ -241,10 +241,12 @@ function NovaReserva() {
     <div className="space-y-5">
       {c === 'party' && (
         <p className="text-sm text-gray-600">
-          {fimDeSemana(data) ? t.k_preco_fds : t.k_preco_semana}{feriado(data) ? ` · ${t.k_feriado.replace('{n}', feriado(data))}` : ''} · {t.k_min_festa}
+          {fimDeSemana(data) ? t.k_preco_fds : t.k_preco_semana}{feriado(data) ? ` · ${t.k_feriado.replace('{n}', feriado(data))}` : ''} · {t.k_regras_festa}
         </p>
       )}
-      {c === 'party' && bloco(t.k_menus, porCodigo(MENUS))}
+      {c === 'teambuilding' && <p className="text-sm text-gray-600">{t.k_regras_tb}</p>}
+      {c === 'teambuilding' && pessoas >= TB_SOB_CONSULTA && <p className="rounded-xl bg-amber-50 text-amber-900 px-3 py-2 text-sm font-medium">{t.k_tb_consulta}</p>}
+      {c === 'party' && bloco(t.k_menus, porCodigo(MENUS_FESTA))}
       {c === 'teambuilding' && bloco(t.k_bebidas, porCodigo(PACKS))}
       {c === 'teambuilding' && bloco(t.k_catering, porCodigo(CATERING))}
       <div className="border-t border-gray-100 pt-4 space-y-4">

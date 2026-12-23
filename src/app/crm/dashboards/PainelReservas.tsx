@@ -7,7 +7,6 @@ import { useTextosEnquiry } from '../leads/textos'
 import { useTextosBooking, euros } from '@/app/bookings/textos'
 import { nomeMes } from './PainelLeads'
 
-const PARTES = ['experiencia', 'comBolo', 'semBolo', 'proprio', 'outros']
 const HORAS = ['10', '11', '12', '13', '14', '15', '16', '17', '18', '19', '20']
 
 export default function PainelReservas({ d, periodo }: { d: DadosReservas; periodo: string }) {
@@ -25,6 +24,8 @@ export default function PainelReservas({ d, periodo }: { d: DadosReservas; perio
       <Tabela excel={`${titulo} ${periodo}`} cabecas={['', t.r_n, t.r_pessoas, t.r_c_valor]} linhas={lista.map(g => [nome(g.chave), g.n, g.pessoas, euros(g.valor)])} />
     </Cartao>
   )
+  // O lanche próprio acabou a 23/12/2026: só aparece se o período ainda tiver festas com ele
+  const PARTES = ['experiencia', 'comBolo', 'semBolo', 'proprio', 'outros'].filter(p => p !== 'proprio' || d.festas.some(f => f.partes[p].qtd > 0))
   const festas = d.festas.map(f => [
     f.fds ? t.r_fds : t.r_uteis, f.n, f.pessoas,
     ...PARTES.map(p => <span key={p}>{num(f.partes[p].qtd)}<span className="block text-xs text-gray-500">{euros(f.partes[p].valor)}</span></span>),

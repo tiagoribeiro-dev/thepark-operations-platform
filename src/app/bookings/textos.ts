@@ -4,7 +4,13 @@ import { TIPOS_DOC } from '@/lib/crm/documentos'
 
 const pt = {
   // Nova reserva, venda e pagamentos (reunião de 7/12)
-  k_min_festa: 'As festas são para 10 pessoas ou mais.',
+  k_falta_grupo: {
+    pessoas: 'Festas e team buildings são para 12 pessoas ou mais. Com menos, marca uma experiência normal.',
+    menus: 'A festa precisa de um menu por pessoa (com ou sem bolo).',
+  },
+  k_regras_festa: 'Mínimo de 12 pessoas, com um menu por pessoa. A partir de 19 pessoas: menos 10% na experiência, os menus ficam ao mesmo preço.',
+  k_regras_tb: 'Mínimo de 12 pessoas. A partir de 19 pessoas: menos 10% por pessoa.',
+  k_tb_consulta: 'Team building de 30 pessoas ou mais: o preço é sob consulta. Fala com o Zé antes de fechar.',
   k_menus: 'Menu da festa',
   k_bebidas: 'Packs de bebidas',
   k_catering: 'Catering',
@@ -261,7 +267,13 @@ const pt = {
 
 const en: typeof pt = {
   ...pt,
-  k_min_festa: 'Parties are for 10 people or more.',
+  k_falta_grupo: {
+    pessoas: 'Parties and team buildings are for 12 people or more. With fewer, book a normal experience.',
+    menus: 'The party needs one menu per person (with or without cake).',
+  },
+  k_regras_festa: 'Minimum of 12 people, with one menu per person. From 19 people: 10% off the experience, menus stay the same price.',
+  k_regras_tb: 'Minimum of 12 people. From 19 people: 10% off per person.',
+  k_tb_consulta: 'Team building for 30 people or more: price on request. Talk to Zé before closing.',
   k_menus: 'Party menu',
   k_bebidas: 'Drinks packs',
   k_catering: 'Catering',

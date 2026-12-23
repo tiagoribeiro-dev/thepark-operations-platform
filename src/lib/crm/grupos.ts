@@ -1,0 +1,16 @@
+// Regras das festas de aniversário e dos team buildings (23/12/2026), partilhadas entre a nova reserva e a pré-reserva.
+export const MIN_GRUPO = 12
+export const TB_SOB_CONSULTA = 30 // team building a partir daqui: preço sob consulta
+export const MENUS_FESTA = ['menu-cake', 'menu-no-cake']
+
+type Item = { produto: { categoria: string; codigo?: string }; quantidade: number }
+export const eGrupo = (itens: Item[]) => itens.some(x => ['party', 'teambuilding'].includes(x.produto.categoria))
+
+/** O que falta para ser festa ou team building ('' = nada). Com menos pessoas marca-se uma experiência normal. */
+export function faltaAoGrupo(itens: Item[], pessoas: number): '' | 'pessoas' | 'menus' {
+  if (!eGrupo(itens)) return ''
+  if (pessoas < MIN_GRUPO) return 'pessoas'
+  // Um menu por pessoa (com ou sem bolo, podem misturar-se)
+  const menus = itens.filter(x => MENUS_FESTA.includes(x.produto.codigo ?? '')).reduce((s, x) => s + x.quantidade, 0)
+  return itens.some(x => x.produto.categoria === 'party') && menus < pessoas ? 'menus' : ''
+}

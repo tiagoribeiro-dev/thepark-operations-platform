@@ -3,8 +3,9 @@ import { useEffect, useState } from 'react'
 import { LockClosedIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { useCarrinho, EscolherProdutos, ResumoCarrinho, ATIVIDADES, BALCAO } from '@/app/bookings/Loja'
-import { euros } from '@/app/bookings/textos'
+import { euros, useTextosBooking } from '@/app/bookings/textos'
 import { hhmm, minutos } from '@/lib/crm/campos'
+import { faltaAoGrupo } from '@/lib/crm/grupos'
 import { totais } from '@/lib/crm/precos'
 import { useTextosEnquiry, hoje, FASES_FECHADAS } from '../textos'
 
@@ -157,6 +158,7 @@ const TODAS = [...ATIVIDADES, ...BALCAO]
 /** Escolher os produtos da pré-reserva, como em Juntar produtos de uma reserva. Começa com os que já estavam. */
 function EscolherParaPreReserva({ pessoas, inicial, aoFechar, aoUsar }: { pessoas: number; inicial: Linha[]; aoFechar: () => void; aoUsar: (l: Linha[]) => void }) {
   const t = useTextosEnquiry()
+  const tb = useTextosBooking()
   const carrinho = useCarrinho(pessoas)
   const { itens, total, paraGravar, preco } = carrinho
   useEffect(() => {
@@ -169,6 +171,7 @@ function EscolherParaPreReserva({ pessoas, inicial, aoFechar, aoUsar }: { pessoa
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+  const falta = faltaAoGrupo(itens, pessoas)
   const usar = () => aoUsar(itens.map((x, i) => ({ produtoId: x.produto._id, nome: x.produto.nome, quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: paraGravar[i].descontoCentimos })))
 
   return (
@@ -182,7 +185,8 @@ function EscolherParaPreReserva({ pessoas, inicial, aoFechar, aoUsar }: { pessoa
           <div className="flex-1 min-h-0 overflow-y-auto p-5"><EscolherProdutos carrinho={carrinho} permitidas={TODAS} /></div>
           <aside className="lg:w-96 max-h-[45%] lg:max-h-none overflow-y-auto bg-white border-t lg:border-t-0 lg:border-l border-gray-200 p-5 space-y-4">
             <ResumoCarrinho carrinho={carrinho} semComissao />
-            <button type="button" onClick={usar} className="w-full py-3.5 font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700">
+            {falta && <p role="alert" className="text-sm text-red-700">{tb.k_falta_grupo[falta]}</p>}
+            <button type="button" onClick={usar} disabled={!!falta} className="w-full py-3.5 font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700 disabled:opacity-40">
               {t.pre_usar}{total > 0 ? ` · ${euros(total)}` : ''}
             </button>
           </aside>

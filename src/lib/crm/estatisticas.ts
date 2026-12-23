@@ -175,7 +175,7 @@ function resumoReservas(lista: Reserva[]) {
   }
 }
 
-/** Que parte de uma festa é esta linha: experiência, um dos 3 menus, ou outra coisa */
+/** Que parte de uma festa é esta linha: experiência, um dos menus (o lanche próprio acabou a 23/12/2026, só há nas antigas), ou outra coisa */
 function parteDaFesta(nome: string, p?: Produto) {
   if (p?.codigo === 'menu-no-cake' || /sem bolo/i.test(nome)) return 'semBolo'
   if (p?.codigo === 'menu-cake' || /com bolo/i.test(nome)) return 'comBolo'

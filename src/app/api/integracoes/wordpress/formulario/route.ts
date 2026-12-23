@@ -99,7 +99,7 @@ export async function POST(req: Request) {
     participantes: txt(c.participantes, 20),
     message: txt(c.message, 5000),
   }
-  // Team building com mais de 40 pessoas: vem dos Contactos, com o nº de pessoas, a empresa e a data escritos na mensagem
+  // Team building de 30 pessoas ou mais: vem dos Contactos, com o nº de pessoas, a empresa e a data escritos na mensagem
   for (const [campo, rotulo] of [['participantes', 'Número de pessoas'], ['organizacao', 'Empresa'], ['data_pretendida', 'Data pretendida']]) {
     campos[campo] ||= campos.message.match(new RegExp(`^${rotulo}:[ \\t]*(.+)$`, 'm'))?.[1].trim().slice(0, 200) ?? ''
   }

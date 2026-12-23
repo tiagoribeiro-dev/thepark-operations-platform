@@ -1,6 +1,8 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
 import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
+import { CATALOGO_SITE, ofertaPeloNome, produtoDaOferta } from '../src/lib/crm/catalogoSite'
+import { faltaAoGrupo } from '../src/lib/crm/grupos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
 import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, pontuacoes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
@@ -127,3 +129,13 @@ assert.equal(feriado('2026-06-04'), 'Corpo de Deus')
 assert.equal(feriado('2026-12-07'), '')
 assert(fimDeSemana('2026-12-08') && fimDeSemana('2026-12-12') && fimDeSemana('2026-12-13') && !fimDeSemana('2026-12-11'))
 console.log('ok')
+
+// Festas e team buildings (23/12/2026): mínimo de 12, um menu por pessoa e 10% a partir de 19, só na experiência
+const doSite = (codigo: string) => CATALOGO_SITE.find(p => p.codigo === codigo)!
+assert.deepStrictEqual(['aniversarios-semana', 'aniversarios-fim-de-semana', 'team-building', 'menu-cake', 'menu-no-cake'].map(c => [12, 18, 19, 29].map(n => precoUnitario(doSite(c), n))),
+  [[1600, 1600, 1440, 1440], [2000, 2000, 1800, 1800], [2250, 2250, 2025, 2025], [650, 650, 650, 650], [450, 450, 450, 450]])
+const festa = (...menus: [string, number][]) => [{ produto: { categoria: 'party', codigo: 'aniversarios-semana' }, quantidade: 15 }, ...menus.map(([codigo, quantidade]) => ({ produto: { categoria: 'food', codigo }, quantidade }))]
+const equipa = [{ produto: { categoria: 'teambuilding', codigo: 'team-building' }, quantidade: 12 }]
+assert.deepStrictEqual([faltaAoGrupo(festa(['menu-cake', 15]), 15), faltaAoGrupo(festa(['menu-cake', 10], ['menu-no-cake', 5]), 15), faltaAoGrupo(festa(['menu-cake', 14]), 15), faltaAoGrupo(festa(), 12), faltaAoGrupo(festa(['menu-cake', 11]), 11)], ['', '', 'menus', 'menus', 'pessoas'])
+assert.deepStrictEqual([faltaAoGrupo(equipa, 12), faltaAoGrupo(equipa, 11), faltaAoGrupo([{ produto: { categoria: 'experience' }, quantidade: 4 }], 4)], ['', 'pessoas', ''])
+assert.deepStrictEqual(['Team Building — 12 a 29 participantes', 'Team Building — 10 a 25 participantes', 'Team Building — 26 a 40 participantes'].map(n => produtoDaOferta(ofertaPeloNome(n), '2027-01-10')), Array(3).fill('team-building'))
