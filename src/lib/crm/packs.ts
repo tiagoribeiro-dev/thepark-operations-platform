@@ -13,14 +13,14 @@ export async function packsDaReserva(b: { linhas: { produto?: unknown; quantidad
   const ids = b.linhas.map(l => l.produto).filter(Boolean)
   if (!ids.length) return {}
   const ps = await Produto.find({ _id: { $in: ids }, codigo: { $in: PRODUTOS_PACK } }).select('codigo duracaoMinutos').lean<any[]>()
-  const doPack = (codigo: string) => ps.filter(p => p.codigo.startsWith(codigo))
-  const quantos = (codigo: string) =>
-    b.linhas.filter(l => doPack(codigo).some(p => String(p._id) === String(l.produto))).reduce((s, l) => s + l.quantidade, 0)
+  const doPack = (codigo: string, fim = '') => ps.filter(p => p.codigo.startsWith(codigo) && p.codigo.endsWith(fim))
+  const quantos = (codigo: string, fim = '') =>
+    b.linhas.filter(l => doPack(codigo, fim).some(p => String(p._id) === String(l.produto))).reduce((s, l) => s + l.quantidade, 0)
   const out: Packs = {}
   const bar = quantos('bar-aberto')
-  if (bar) out.barAberto = { pessoas: bar, espumante: quantos('bar-aberto-espumante'), minutos: doPack('bar-aberto')[0]?.duracaoMinutos || BAR_ABERTO_MIN }
+  if (bar) out.barAberto = { pessoas: bar, espumante: quantos('bar-aberto', '-espumante'), minutos: Math.max(...doPack('bar-aberto').map(p => p.duracaoMinutos || BAR_ABERTO_MIN)) }
   const bebidas = quantos('bebidas')
-  if (bebidas) out.bebidas = { maximo: bebidas * BEBIDAS_POR_PESSOA, espumante: quantos('bebidas-espumante') }
+  if (bebidas) out.bebidas = { maximo: bebidas * BEBIDAS_POR_PESSOA, espumante: quantos('bebidas', '-espumante') }
   return out
 }
 

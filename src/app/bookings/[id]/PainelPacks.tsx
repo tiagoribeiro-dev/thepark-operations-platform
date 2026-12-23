@@ -19,7 +19,6 @@ const relogio = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000))
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
-const DURACOES = [30, 60, 90, 120, 150, 180]
 const soBebidas = (p: Produto) => !PRODUTOS_PACK.includes(p.codigo ?? '')
 const botao = 'w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold disabled:opacity-40'
 
@@ -27,7 +26,6 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const t = useTextosBooking()
   const [aRegistar, setARegistar] = useState<Pack | null>(null)
   const [aviso, setAviso] = useState('')
-  const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 60)
   const [aEnviar, setAEnviar] = useState(false)
   const [aPerguntar, setAPerguntar] = useState<'parar' | 'reset' | null>(null) // a perguntar se tem a certeza
   const [agora, setAgora] = useState(() => Date.now())
@@ -49,7 +47,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
     setAEnviar(false)
   }
   const comecar = () => {
-    if (confirm(t.bar_confirmar.replace('{f}', hora(Date.now() + duracao * 60_000)))) enviar({ comecar: true, minutos: duracao })
+    if (confirm(t.bar_confirmar.replace('{f}', hora(Date.now() + bar!.minutos * 60_000)))) enviar({ comecar: true })
   }
   const anular = async (x: Bebida) => {
     if (!confirm(`${t.pk_anular_confirmar.replace('{q}', String(x.quantidade)).replace('{nome}', x.nome)}${x.stock === 'saiu' ? ` ${t.pk_volta_stock}` : ''}`)) return
@@ -92,17 +90,9 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
             {comEspumante(bar.espumante, bar.pessoas)}
             <p className="font-semibold text-gray-900">{t.bar_registadas.replace('{n}', String(soma(doPack('bar-aberto'))))}</p>
             {!ini ? (
-              <div className="flex items-end gap-2">
-                <label className="block">
-                  <span className="block text-xs font-medium text-gray-600 mb-1">{t.bar_duracao}</span>
-                  <select value={duracao} onChange={e => setDuracao(Number(e.target.value))} className="rounded-2xl border border-gray-300 bg-white px-3 py-4 text-lg">
-                    {(DURACOES.includes(bar.minutos) ? DURACOES : [...DURACOES, bar.minutos].sort((a, b) => a - b)).map(m => <option key={m} value={m}>{tempo(m)}</option>)}
-                  </select>
-                </label>
-                <button type="button" onClick={comecar} disabled={aEnviar} className={`${botao} flex-1 py-4 text-lg bg-amber-400 text-gray-900 hover:bg-amber-300`}>
-                  {aEnviar ? t.p_a_guardar : t.bar_comecar}
-                </button>
-              </div>
+              <button type="button" onClick={comecar} disabled={aEnviar} className={`${botao} py-4 text-lg bg-amber-400 text-gray-900 hover:bg-amber-300`}>
+                {aEnviar ? t.p_a_guardar : `${t.bar_comecar} · ${tempo(bar.minutos)}`}
+              </button>
             ) : restante > 0 ? (
               <div className={`rounded-xl px-4 py-3 ${pausa ? 'bg-amber-50 text-amber-900' : 'bg-emerald-50 text-emerald-800'}`}>
                 <p className="text-4xl font-bold tabular-nums">{relogio(restante)}</p>

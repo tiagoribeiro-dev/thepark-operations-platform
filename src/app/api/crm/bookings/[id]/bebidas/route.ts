@@ -15,7 +15,7 @@ type Ctx = { params: { id: string } }
 const NOME = { 'bar-aberto': 'Bar aberto', bebidas: 'Pack de bebidas' } as const
 const falha = (error: string, status: number) => NextResponse.json({ error }, { status })
 
-// POST { comecar: true, minutos? } -> começa o bar aberto agora, com a duração escolhida (sem ela, a do produto)
+// POST { comecar: true } -> começa o bar aberto agora, com o tempo que se vendeu na reserva (1 ou 2 horas)
 // POST { pausar: true } / { retomar: true } -> pára e continua a contagem (o tempo em pausa não conta)
 // POST { parar: true } -> acaba o bar aberto antes do tempo (não se retoma)
 // POST { reset: true } -> o tempo volta ao princípio, por começar (as bebidas registadas ficam)
@@ -35,8 +35,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
     if (c.comecar === true) {
       if (!packs.barAberto) return falha('sem_pack', 400)
-      const m = Number(c.minutos)
-      const minutos = Number.isInteger(m) && m >= 5 && m <= 720 ? m : packs.barAberto.minutos
+      const { minutos } = packs.barAberto
       const r = await Booking.updateOne({ _id: params.id, barAbertoInicio: null }, { $set: { barAbertoInicio: new Date(), barAbertoMinutos: minutos } })
       if (r.modifiedCount) await registarHistorico('booking', params.id, 'alterado', eu, [{ campo: 'bar aberto', de: null, para: `começou (${minutos} min)` }])
       return NextResponse.json({ ok: true })

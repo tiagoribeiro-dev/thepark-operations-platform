@@ -99,7 +99,7 @@ const BookingSchema = new Schema(
     pagamentos: { type: [PagamentoSchema], default: [] },
     mensagens: { type: [MensagemSchema], default: [] },
     barAbertoInicio: { type: Date }, // carregou-se em "Começar bar aberto"
-    barAbertoMinutos: { type: Number }, // duração escolhida ao começar (sem isto, a do produto)
+    barAbertoMinutos: { type: Number }, // tempo vendido, gravado ao começar (sem isto, o do produto)
     barAbertoPausa: { type: Date }, // em pausa desde esta hora
     barAbertoFim: { type: Date }, // carregou-se em STOP: acabou antes do tempo
     barAbertoPausadoMs: { type: Number }, // tempo das pausas que já acabaram (não conta para o bar aberto)

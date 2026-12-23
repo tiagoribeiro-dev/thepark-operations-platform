@@ -18,9 +18,9 @@ assert.equal(rank({ a: 50, b: 900, c: 50 }), 'b1:3 a2:0 c2:0')
 assert.equal(rank({ a: 50, b: 50 }), 'a1:0 b1:0')
 assert.equal(rank({ a: 0, b: -20 }), '')
 
-// Packs de bebidas com e sem espumante (23/12/2026): os 4 vendem-se no site e chegam ao Office com o preço certo
-assert.deepStrictEqual(PRODUTOS_PACK.map(c => CATALOGO_SITE.find(p => p.codigo === c)?.precoCentimos), [349, 499, 1230, 1499])
-assert.ok(PRODUTOS_PACK.every(c => Object.values(PRODUTOS_WOO).includes(c)))
+// Packs de bebidas com e sem espumante (23/12/2026): todos menos as 2 horas de bar aberto se vendem no site
+assert.deepStrictEqual(PRODUTOS_PACK.map(c => CATALOGO_SITE.find(p => p.codigo === c)?.precoCentimos), [349, 499, 1230, 1499, 2460, 2998])
+assert.deepStrictEqual(PRODUTOS_PACK.filter(c => !Object.values(PRODUTOS_WOO).includes(c)), ['bar-aberto-2h', 'bar-aberto-2h-espumante'])
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
 assert.deepStrictEqual([1, 19, 20, 39, 40, 90].map(n => precoUnitario(tb, n)), [2250, 2250, 2000, 2000, 1800, 1800])

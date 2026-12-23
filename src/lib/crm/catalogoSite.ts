@@ -30,6 +30,9 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'bebidas-espumante', nome: 'Pack de 2 bebidas com espumante', categoria: 'drinks', precoCentimos: 499, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'bar-aberto', nome: '1 hora de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
   { codigo: 'bar-aberto-espumante', nome: '1 hora de bar aberto com espumante', categoria: 'drinks', precoCentimos: 1499, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
+  // Só no Office, a pedido
+  { codigo: 'bar-aberto-2h', nome: '2 horas de bar aberto', categoria: 'drinks', precoCentimos: 2460, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
+  { codigo: 'bar-aberto-2h-espumante', nome: '2 horas de bar aberto com espumante', categoria: 'drinks', precoCentimos: 2998, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
   { codigo: 'coffee-break', nome: 'Coffee Break', categoria: 'food', precoCentimos: 1367, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas', nome: 'Almoço Sandochas', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas-vegan', nome: 'Sandochas Vegan', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },

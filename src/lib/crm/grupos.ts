@@ -4,7 +4,8 @@ export const DESCONTO_GRUPO = 19 // a partir daqui a experiência tem 10% (nos e
 export const TB_SOB_CONSULTA = 30 // team building a partir daqui: preço sob consulta
 export const MENUS_FESTA = ['menu-cake', 'menu-no-cake']
 // Packs de bebidas (Products), com e sem espumante: "bar-aberto…" conta o tempo, "bebidas…" conta 2 bebidas por pessoa
-export const PRODUTOS_PACK = ['bebidas', 'bebidas-espumante', 'bar-aberto', 'bar-aberto-espumante']
+// As 2 horas não estão no site: combinam-se com o Zé e escolhem-se ao fazer a reserva
+export const PRODUTOS_PACK = ['bebidas', 'bebidas-espumante', 'bar-aberto', 'bar-aberto-espumante', 'bar-aberto-2h', 'bar-aberto-2h-espumante']
 
 type Item = { produto: { categoria: string; codigo?: string }; quantidade: number }
 export const eGrupo = (itens: Item[]) => itens.some(x => ['party', 'teambuilding'].includes(x.produto.categoria))
