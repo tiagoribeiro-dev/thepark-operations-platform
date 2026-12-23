@@ -37,8 +37,15 @@ export const escapar = (s: string) =>
 export const textoParaHtml = (texto: string) =>
   `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
 
+// As contas têm nomes sem acentos ("Ines") e as estatísticas juntam as pessoas por esse nome: não se muda a conta, corrige-se só o que vai no email.
+// shortcut: só os nomes desta lista; se faltar algum, acrescenta-se aqui
+const COM_ACENTO = new Map(('Inês José Luís João André António Sérgio Mário Márcio Márcia Mónica Ângela Bárbara Fábio Flávio Flávia Gonçalo Cátia Cláudia Cláudio Débora Hélio Júlio Júlia Lídia Lúcia Natália Patrícia '
+  + 'Rogério Sónia Tânia Tomás Vânia Verónica Vitória César Letícia Cecília Simão Sebastião Estêvão Inácio Guimarães Osório Magalhães Simões Araújo Conceição Gonçalves Galvão Brandão Falcão Lourenço Mendonça Nóbrega Sá')
+  .split(' ').map(n => [n.normalize('NFD').replace(/[\u0300-\u036f]/g, ''), n]))
+export const comAcentos = (nome: string) => nome.split(' ').map(p => COM_ACENTO.get(p) ?? p).join(' ')
+
 /** O fim dos emails: a equipa e, por baixo, quem o envia (os que saem sozinhos não levam nome). */
-export const assinatura = (nome?: string, idioma = 'pt') => [idioma === 'pt' ? 'Equipa The Park' : 'The Park Team', nome].filter(Boolean).join('\n')
+export const assinatura = (nome?: string, idioma = 'pt') => [idioma === 'pt' ? 'Equipa The Park' : 'The Park Team', comAcentos(nome ?? '')].filter(Boolean).join('\n')
 
 /** Troca {{campo}} pelos dados da Enquiry. Campos desconhecidos ficam como estão. html = o texto é HTML (o que o cliente escreveu não pode virar código). */
 export function preencherTemplate(texto: string, e: DadosEnquiry, html = false): string {
@@ -53,7 +60,7 @@ export function preencherTemplate(texto: string, e: DadosEnquiry, html = false):
     pessoas: e.pessoas ? String(e.pessoas) : '',
     empresa: e.empresa ?? '',
     pacote: e.pacote ?? '',
-    responsavel: e.responsavel?.nome ?? '',
+    responsavel: comAcentos(e.responsavel?.nome ?? ''),
     remetente: assinatura(e.remetente, e.idioma || 'pt'),
     email: e.email ?? '',
     telefone: e.telefone ?? '',

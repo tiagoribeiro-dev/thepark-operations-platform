@@ -1,6 +1,6 @@
 // Verificação das contas dos campos: npx tsx scripts/verificar-campos.ts
 import assert from 'node:assert'
-import { paginaHtml, preencherTemplate } from '../src/lib/crm/templates'
+import { comAcentos, paginaHtml, preencherTemplate } from '../src/lib/crm/templates'
 import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos, preReservaNoCaminho } from '../src/lib/crm/campos'
 // Modelos de email com imagens: o que o cliente escreveu no formulário não vira código
 assert.strictEqual(preencherTemplate('<p>{{nome}} {{outro}}</p>', { nome: '<b>A&B' }, true), '<p>&lt;b&gt;A&amp;B {{outro}}</p>')
@@ -8,6 +8,9 @@ assert.strictEqual(preencherTemplate('<p>{{nome}} {{outro}}</p>', { nome: '<b>A&
 assert.strictEqual(preencherTemplate('Até breve,\n{{remetente}}', { remetente: 'Ana Silva' }), 'Até breve,\nEquipa The Park\nAna Silva')
 assert.strictEqual(preencherTemplate('<b>{{ remetente }}</b>', { remetente: 'Ana <Silva>' }, true), '<b>Equipa The Park<br>Ana &lt;Silva&gt;</b>')
 assert.deepStrictEqual([preencherTemplate('{{remetente}}', {}), preencherTemplate('{{remetente}}', { remetente: 'Ana', idioma: 'en' })], ['Equipa The Park', 'The Park Team\nAna'])
+// Nomes sem acento nas contas saem certos no email; os que já estão certos ou não estão na lista ficam iguais
+assert.deepStrictEqual(['Ines Silva', 'Inês Silva', 'Jose Guimaraes', 'Carlota', ''].map(comAcentos), ['Inês Silva', 'Inês Silva', 'José Guimarães', 'Carlota', ''])
+assert.strictEqual(preencherTemplate('{{remetente}}', { remetente: 'Ines Silva' }), 'Equipa The Park\nInês Silva')
 assert(/<style>a<\/style><\/head><body style="margin:0"><p>x<\/p><\/body>/.test(paginaHtml('<style>a</style><p>x</p>')))
 assert.deepStrictEqual(camposDoGrupo(8), { precisa: 2, campos: 2, rondas: 1 })
 assert.deepStrictEqual(camposDoGrupo(33), { precisa: 6, campos: 3, rondas: 2 })
