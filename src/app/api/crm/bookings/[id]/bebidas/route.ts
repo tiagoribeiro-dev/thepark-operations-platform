@@ -1,10 +1,11 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
-import Booking, { PACKS_BEBIDAS } from '@/models/crm/Booking'
+import Booking, { type PACKS_BEBIDAS } from '@/models/crm/Booking'
 import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
+import { PRODUTOS_PACK } from '@/lib/crm/grupos'
 import { packsDaReserva, servidas } from '@/lib/crm/packs'
 import { mexerStock } from '@/lib/crm/faturacao'
 
@@ -73,7 +74,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!itens.length || itens.length > 50 || !itens.every(bom)) return falha('invalido', 400)
 
     // Só bebidas (e não os próprios packs)
-    const produtos = await Produto.find({ _id: { $in: itens.map(i => i.produtoId) }, ativo: true, categoria: 'drinks', codigo: { $nin: PACKS_BEBIDAS } }).lean<any[]>()
+    const produtos = await Produto.find({ _id: { $in: itens.map(i => i.produtoId) }, ativo: true, categoria: 'drinks', codigo: { $nin: PRODUTOS_PACK } }).lean<any[]>()
     const novas = itens.map(i => {
       const p = produtos.find(x => String(x._id) === String(i.produtoId))
       return p && {

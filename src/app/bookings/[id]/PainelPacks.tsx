@@ -3,9 +3,10 @@ import { useEffect, useState } from 'react'
 import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon, StopIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking } from '../textos'
 import { useCarrinho, Confirmar, EscolherProdutos, postJSON, type Produto } from '../Loja'
+import { PRODUTOS_PACK } from '@/lib/crm/grupos'
+import type { Packs } from '@/lib/crm/packs'
 
 // Bar aberto (conta o tempo, com pausas) e pack de bebidas (conta as bebidas): o que se serve fica na reserva e sai do stock.
-export type Packs = { barAberto?: { pessoas: number; minutos: number }; bebidas?: { maximo: number } }
 type BarEstado = { inicio?: string; minutos?: number; pausa?: string; fim?: string; pausadoMs?: number }
 type Pack = 'bar-aberto' | 'bebidas'
 type Bebida = { _id: string; pack: Pack; nome: string; quantidade: number; data: string; stock: string; utilizador?: { nome?: string } }
@@ -19,14 +20,14 @@ const relogio = (ms: number) => {
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
 const DURACOES = [30, 60, 90, 120, 150, 180]
-const soBebidas = (p: Produto) => !['bar-aberto', 'bebidas'].includes(p.codigo ?? '')
+const soBebidas = (p: Produto) => !PRODUTOS_PACK.includes(p.codigo ?? '')
 const botao = 'w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold disabled:opacity-40'
 
 export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: { id: string; packs: Packs; barEstado: BarEstado; bebidas: Bebida[]; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const [aRegistar, setARegistar] = useState<Pack | null>(null)
   const [aviso, setAviso] = useState('')
-  const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 120)
+  const [duracao, setDuracao] = useState(packs.barAberto?.minutos ?? 60)
   const [aEnviar, setAEnviar] = useState(false)
   const [aPerguntar, setAPerguntar] = useState<'parar' | 'reset' | null>(null) // a perguntar se tem a certeza
   const [agora, setAgora] = useState(() => Date.now())
@@ -69,6 +70,12 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
   const servidasPack = soma(doPack('bebidas'))
   const faltam = pack ? pack.maximo - servidasPack : 0
 
+  const comEspumante = (n: number, de: number) => (
+    <p className={`w-fit px-3 py-1 rounded-full text-sm font-bold ${n ? 'bg-amber-100 text-amber-900' : 'bg-gray-100 text-gray-700'}`}>
+      {!n ? t.pk_sem_espumante : n < de ? t.pk_espumante_parte.replace('{n}', String(n)).replace('{p}', String(de)) : t.pk_com_espumante}
+    </p>
+  )
+
   const botaoReset = (
     <button type="button" onClick={() => setAPerguntar('reset')} disabled={aEnviar} className="shrink-0 grow sm:grow-0 flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl font-bold bg-white border-2 border-gray-300 text-gray-700 hover:bg-gray-50 disabled:opacity-40"><ArrowPathIcon className={`h-5 w-5 ${aEnviar ? 'animate-spin' : ''}`} />{t.bar_reset}</button>
   )
@@ -82,6 +89,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
               <h2 className="text-lg font-bold text-gray-900">{t.bar_titulo}</h2>
               <span className="text-sm text-gray-600">{t.bar_info.replace('{n}', String(bar.pessoas)).replace('{d}', tempo(bar.minutos))}</span>
             </div>
+            {comEspumante(bar.espumante, bar.pessoas)}
             <p className="font-semibold text-gray-900">{t.bar_registadas.replace('{n}', String(soma(doPack('bar-aberto'))))}</p>
             {!ini ? (
               <div className="flex items-end gap-2">
@@ -127,6 +135,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
               <h2 className="text-lg font-bold text-gray-900">{t.pk_titulo}</h2>
               <span className="text-sm text-gray-600">{t.pk_info.replace('{n}', String(pack.maximo)).replace('{p}', String(pack.maximo / 2))}</span>
             </div>
+            {comEspumante(pack.espumante, pack.maximo / 2)}
             <div>
               <div className="h-3 rounded-full bg-gray-100 overflow-hidden" role="progressbar" aria-valuemin={0} aria-valuemax={pack.maximo} aria-valuenow={servidasPack}>
                 <div className={`h-full ${faltam > 0 ? 'bg-park-500' : 'bg-amber-500'}`} style={{ width: `${Math.min(100, (servidasPack / pack.maximo) * 100)}%` }} />

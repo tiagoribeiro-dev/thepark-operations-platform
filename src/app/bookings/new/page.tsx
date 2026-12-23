@@ -6,7 +6,7 @@ import { useTextosBooking, euros, hojeISO, somarDias, dataPT } from '../textos'
 import { useSession } from 'next-auth/react'
 import { responsaveisDe, textoDivisao } from '@/lib/crm/responsaveis'
 import { feriado, fimDeSemana } from '@/lib/crm/feriados'
-import { eGrupo, faltaAoGrupo, MENUS_FESTA, MIN_GRUPO, TB_SOB_CONSULTA } from '@/lib/crm/grupos'
+import { eGrupo, faltaAoGrupo, MENUS_FESTA, MIN_GRUPO, PRODUTOS_PACK, TB_SOB_CONSULTA } from '@/lib/crm/grupos'
 import { hhmm, horasLivres, minutos, preReservaNoCaminho, verHora, type Ocupacao } from '@/lib/crm/campos'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { HORAS } from '@/app/components/SeletorHora'
@@ -17,7 +17,6 @@ import {
 const TIPO_POR_CATEGORIA: Record<string, string> = { party: 'kids_party', teambuilding: 'teambuilding', school: 'school', room: 'room_rental' }
 const CATEGORIA_POR_TIPO: Record<string, string> = { kids_party: 'party', teambuilding: 'teambuilding', school: 'school', room_rental: 'room', experience: 'experience' }
 const FESTA = { semana: 'aniversarios-semana', fds: 'aniversarios-fim-de-semana' }
-const PACKS = ['bebidas', 'bar-aberto']
 const CATERING = ['coffee-break', 'sandochas', 'sandochas-vegan', 'volante', 'volante-vegan']
 const ORIGENS = ['walk_in', 'phone', 'whatsapp', 'email', 'other'] as const
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -247,7 +246,7 @@ function NovaReserva() {
       {c === 'teambuilding' && <p className="text-sm text-gray-600">{t.k_regras_tb}</p>}
       {c === 'teambuilding' && pessoas >= TB_SOB_CONSULTA && <p className="rounded-xl bg-amber-50 text-amber-900 px-3 py-2 text-sm font-medium">{t.k_tb_consulta}</p>}
       {c === 'party' && bloco(t.k_menus, porCodigo(MENUS_FESTA))}
-      {c === 'teambuilding' && bloco(t.k_bebidas, porCodigo(PACKS))}
+      {c === 'teambuilding' && bloco(t.k_bebidas, porCodigo(PRODUTOS_PACK))}
       {c === 'teambuilding' && bloco(t.k_catering, porCodigo(CATERING))}
       <div className="border-t border-gray-100 pt-4 space-y-4">
         <button type="button" onClick={() => setComExtras(!comExtras)} aria-expanded={comExtras} className="flex items-center gap-2 font-semibold text-park-700 hover:text-park-900">

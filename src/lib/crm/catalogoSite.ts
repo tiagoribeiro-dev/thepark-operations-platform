@@ -26,8 +26,10 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'aniversarios-fim-de-semana', nome: 'Festa de Aniversário — fim de semana e feriados', categoria: 'party', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 105, porPessoa: true, escaloes: [{ de: DESCONTO_DE, precoCentimos: 1800 }] },
   { codigo: 'menu-cake', nome: 'Menu de aniversário com bolo', categoria: 'food', precoCentimos: 650, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'menu-no-cake', nome: 'Menu de aniversário sem bolo', categoria: 'food', precoCentimos: 450, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
-  { codigo: 'bebidas', nome: 'Pack de bebidas', categoria: 'drinks', precoCentimos: 349, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
-  { codigo: 'bar-aberto', nome: '2 horas de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 120, porPessoa: true },
+  { codigo: 'bebidas', nome: 'Pack de 2 bebidas', categoria: 'drinks', precoCentimos: 349, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'bebidas-espumante', nome: 'Pack de 2 bebidas com espumante', categoria: 'drinks', precoCentimos: 499, taxaIva: 23, duracaoMinutos: 0, porPessoa: true },
+  { codigo: 'bar-aberto', nome: '1 hora de bar aberto', categoria: 'drinks', precoCentimos: 1230, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
+  { codigo: 'bar-aberto-espumante', nome: '1 hora de bar aberto com espumante', categoria: 'drinks', precoCentimos: 1499, taxaIva: 23, duracaoMinutos: 60, porPessoa: true },
   { codigo: 'coffee-break', nome: 'Coffee Break', categoria: 'food', precoCentimos: 1367, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas', nome: 'Almoço Sandochas', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
   { codigo: 'sandochas-vegan', nome: 'Sandochas Vegan', categoria: 'food', precoCentimos: 2271, taxaIva: 13, duracaoMinutos: 0, porPessoa: true },
@@ -77,7 +79,7 @@ export function ofertaPeloNome(nome: string): string {
 export const CARTAO_PRESENTE_WOO = 1113 // não é reserva: fica como venda
 /** Produtos do WooCommerce (ID) -> código do Product */
 export const PRODUTOS_WOO: Record<number, string> = {
-  1089: 'play-again', 1106: 'bebidas', 1107: 'bar-aberto', 1108: 'coffee-break',
+  1089: 'play-again', 1106: 'bebidas', 1107: 'bar-aberto', 1267: 'bebidas-espumante', 1268: 'bar-aberto-espumante', 1108: 'coffee-break',
   1109: 'sandochas', 1110: 'sandochas-vegan', 1111: 'volante', 1112: 'volante-vegan',
   1133: 'menu-cake', 1134: 'menu-no-cake', [CARTAO_PRESENTE_WOO]: 'cartao-presente',
 }

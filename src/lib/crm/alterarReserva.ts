@@ -33,7 +33,7 @@ export function inicio(data: string, hora: string) {
 export const aTempo = (data: string, hora: string, agora = Date.now()) => inicio(data, hora).getTime() - agora >= PRAZO_HORAS * 3600_000
 export const podeAlterar = (b: any) => !['cancelled', 'no_show', 'completed'].includes(b.estado) && aTempo(b.data, b.hora)
 /** O Pack Família é para 4 pessoas: não se juntam mais */
-export const ehPack = (b: any) => (b.linhas ?? []).some((l: any) => /^Pack /.test(l.nome ?? ''))
+export const ehPack = (b: any) => (b.linhas ?? []).some((l: any) => /^Pack Fam/.test(l.nome ?? ''))
 
 export const reservasDaEncomenda = (id: number) =>
   Booking.find({ 'encomenda.id': id, origem: 'website', tipo: { $in: TIPOS_ALTERAVEIS } }).sort({ data: 1, hora: 1 }).lean<any[]>()
