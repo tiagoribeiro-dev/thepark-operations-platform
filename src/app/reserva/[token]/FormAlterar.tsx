@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { horasDoSite } from '@/lib/crm/campos'
+import { HORAS_SITE } from '@/lib/crm/campos'
 
 const ERROS: Record<string, string> = {
   cheio: 'Essa hora já não tem lugar para o grupo. Escolhe outra.',
@@ -11,7 +11,7 @@ const ERROS: Record<string, string> = {
   mudou: 'A reserva mudou entretanto. Atualiza a página e tenta de novo.',
 }
 
-type Props = { token: string; id: string; tipo: string; data: string; hora: string; pessoas: number; minData: string; maxPessoas: number }
+type Props = { token: string; id: string; data: string; hora: string; pessoas: number; minData: string; maxPessoas: number }
 
 export default function FormAlterar(p: Props) {
   const router = useRouter()
@@ -30,9 +30,8 @@ export default function FormAlterar(p: Props) {
 
   // Aproximado (hora do browser); o servidor confirma em Lisboa
   const cedo = (h: string) => new Date(`${data}T${h}:00`).getTime() - Date.now() < 48 * 3600_000
-  const horas = horasDoSite(p.tipo, pessoas)
   const aMesma = (h: string) => h === p.hora && data === p.data // a hora já marcada fica, mesmo fora dos limites de agora
-  const livre = (h: string) => (horas.includes(h) || aMesma(h)) && !cheias?.includes(h) && !cedo(h)
+  const livre = (h: string) => (HORAS_SITE.includes(h) || aMesma(h)) && !cheias?.includes(h) && !cedo(h)
   const mudou = data !== p.data || hora !== p.hora || pessoas !== p.pessoas
 
   const guardar = async (e: React.FormEvent) => {
@@ -68,7 +67,7 @@ export default function FormAlterar(p: Props) {
       <label className="block">
         <span className="block text-sm text-gray-600 mb-1">Hora</span>
         <select required value={hora} onChange={e => setHora(e.target.value)} disabled={!cheias} className={campo}>
-          {(horas.includes(hora) ? horas : [...horas, hora]).map(h => (
+          {(HORAS_SITE.includes(hora) ? HORAS_SITE : [...HORAS_SITE, hora]).map(h => (
             <option key={h} value={h} disabled={!livre(h) && !aMesma(h)}>
               {h}{cheias?.includes(h) ? ' (sem lugar)' : ''}
             </option>

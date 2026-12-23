@@ -107,8 +107,5 @@ const folga = (b: { reserva?: object }) => ((b.reserva as { fechado?: boolean } 
 export const campoLivre = (blocos: { campo: number; ini: number; ate: number; reserva?: object }[], campo: number, ini: number, durante = SESSAO_MIN) =>
   !blocos.some(b => b.campo === campo && b.ini < ini + durante + folga(b) && b.ate + folga(b) > ini)
 
-/** Horas a que uma reserva do site pode começar, para acabar até ao fecho (20:00). Os mesmos limites de tp_porto_last_start no tema do site. */
-export function horasDoSite(tipo: string, pessoas: number) {
-  const ultima = tipo === 'kids_party' ? (pessoas > 18 ? '18:00' : '18:30') : '19:15'
-  return Array.from({ length: 38 }, (_, i) => hhmm(600 + i * 15)).filter(h => h <= ultima)
-}
+/** Horas a que qualquer reserva do site pode começar: 10:00 às 19:15. O mesmo limite de tp_porto_last_start no tema do site. */
+export const HORAS_SITE = Array.from({ length: 38 }, (_, i) => hhmm(600 + i * 15))

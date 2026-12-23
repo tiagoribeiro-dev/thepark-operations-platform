@@ -1,7 +1,8 @@
 // Verificação das contas dos campos: npx tsx scripts/verificar-campos.ts
 import assert from 'node:assert'
 import { comAcentos, paginaHtml, preencherTemplate } from '../src/lib/crm/templates'
-import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos, preReservaNoCaminho, horasDoSite } from '../src/lib/crm/campos'
+import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos, preReservaNoCaminho, HORAS_SITE } from '../src/lib/crm/campos'
+import { HORAS } from '../src/app/components/SeletorHora'
 // Modelos de email com imagens: o que o cliente escreveu no formulário não vira código
 assert.strictEqual(preencherTemplate('<p>{{nome}} {{outro}}</p>', { nome: '<b>A&B' }, true), '<p>&lt;b&gt;A&amp;B {{outro}}</p>')
 // Assinatura: a equipa e, por baixo, quem envia; os automáticos não têm nome
@@ -74,6 +75,6 @@ assert.strictEqual(bate([fechado, { hora: '15:00', pessoas: 6, campos: [3] }], {
 assert.strictEqual(preReservaNoCaminho([pre, { ...fechado, hora: '10:00', campos: [1, 2, 3] }] as any, { hora: '10:00', pessoas: 2 })?.hasOwnProperty('fechado'), true) // fechado manda mais do que a pré-reserva
 const todos = { ...fechado, pessoas: 18, campos: [1, 2, 3] }
 assert.deepStrictEqual(['13:15', '13:30', '15:45', '16:00'].filter(h => horasCheias([todos], 2).includes(h)), ['13:30', '15:45'])
-// Última hora para começar uma reserva do site: 19:15; festas 18:30, ou 18:00 com mais de 18
-assert.deepStrictEqual([horasDoSite('experience', 2), horasDoSite('kids_party', 18), horasDoSite('kids_party', 19)].map(h => [h[0], h[h.length - 1], h.length]), [['10:00', '19:15', 38], ['10:00', '18:30', 35], ['10:00', '18:00', 33]])
+// Horas para começar: no site 10:00 às 19:15, no Office 8:00 às 20:00
+assert.deepStrictEqual([HORAS_SITE, HORAS].map(h => [h[0], h[h.length - 1]]), [['10:00', '19:15'], ['08:00', '20:00']])
 console.log('ok')

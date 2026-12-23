@@ -14,10 +14,10 @@ const TXT = {
 const caixaHora = 'px-2 py-1.5 border border-gray-300 rounded-lg font-semibold text-gray-900'
 const CADA_CAMPO = Array.from({ length: CAMPOS }, (_, i) => i)
 const PX = 48 // altura de uma hora no quadro
-const FECHO = 23 * 60 + 45 // não se arrasta para além das 23:45
+const FECHO = 23 * 60 + 45 // uma reserva pode acabar até às 23:45
 
-// Marca-se das 8:00 às 23:45, mas a barra de cada dia só conta o horário normal (senão um dia cheio parecia ter vagas)
-const NORMAIS = HORAS.filter(h => h >= '10:00' && h <= '20:00')
+// Marca-se das 8:00 às 20:00, mas a barra de cada dia só conta o horário normal (senão um dia cheio parecia ter vagas)
+const NORMAIS = HORAS.filter(h => h >= '10:00')
 const GRUPOS = Array.from(new Set(NORMAIS.map(h => h.slice(0, 2))))
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
@@ -128,7 +128,7 @@ export default function Disponibilidade({ data, aoData, hora = '', duracao = 0, 
     ))
   }
   const mover = (e: Ponteiro, c: number) => seguir(e, p => {
-    const ini = Math.max(minutos(HORAS[0]), Math.min(FECHO - (fim - inicio), inicio + quarto(p.andou)))
+    const ini = Math.max(minutos(HORAS[0]), Math.min(FECHO - (fim - inicio), minutos(HORAS[HORAS.length - 1]), inicio + quarto(p.andou)))
     const aoLado = escolhidos.map(x => x + p.campo - c)
     const novos = aoLado.every(x => CADA_CAMPO.includes(x)) ? aoLado : escolhidos
     if (!passou(data, hhmm(ini)) && livres(novos, ini, fim - inicio)) marcar(ini, duracao, novos)

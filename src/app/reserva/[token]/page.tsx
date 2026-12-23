@@ -57,7 +57,7 @@ export default async function AlterarReserva({ params, searchParams }: { params:
                   <FormAlterar
                     key={`${b.data}${b.hora}${b.pessoas}`}
                     token={params.token} id={String(b._id)} data={b.data} hora={b.hora} pessoas={b.pessoas}
-                    tipo={b.tipo} minData={minData} maxPessoas={ehPack(b) ? b.pessoas : Math.max(MAX_PESSOAS, b.pessoas)}
+                    minData={minData} maxPessoas={ehPack(b) ? b.pessoas : Math.max(MAX_PESSOAS, b.pessoas)}
                   />
                 ) : (
                   <p className="text-center text-gray-600">Já faltam menos de {PRAZO_HORAS} horas, por isso não dá para mudar aqui. Fala connosco pelo telefone {CONTACTOS.telefone}.</p>

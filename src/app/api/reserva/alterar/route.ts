@@ -4,7 +4,7 @@ import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { editarBooking } from '@/lib/crm/editarBooking'
 import { aTempo, CLIENTE_SITE, ehPack, encomendaDoToken, horasCheiasSem, MAX_PESSOAS, podeAlterar, TIPOS_ALTERAVEIS } from '@/lib/crm/alterarReserva'
-import { horasDoSite } from '@/lib/crm/campos'
+import { HORAS_SITE } from '@/lib/crm/campos'
 
 export const dynamic = 'force-dynamic'
 
@@ -29,7 +29,7 @@ export async function POST(req: Request) {
     if (!aTempo(data, hora)) return NextResponse.json({ error: 'prazo_novo' }, { status: 409 })
     const mudaLugar = data !== b.data || hora !== b.hora
     if (!mudaLugar && pessoas === b.pessoas) return NextResponse.json({ error: 'igual' }, { status: 400 })
-    if (mudaLugar && !horasDoSite(b.tipo, pessoas).includes(hora)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+    if (mudaLugar && !HORAS_SITE.includes(hora)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
     if ((await horasCheiasSem(data, pessoas, String(b._id))).includes(hora)) return NextResponse.json({ error: 'cheio' }, { status: 409 })
 
     // Noutro dia ou hora os campos escolhidos pela equipa já não valem
