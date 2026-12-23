@@ -29,7 +29,7 @@ Depois de confirmar, entramos em contacto consigo para tratar do resto. Se não 
 Se tiver alguma dúvida, responda a este email.
 
 Até breve,
-The Park VR Porto`,
+{{remetente}}`,
   },
   en: {
     nome: 'Pre-booking (sent when a slot is held)',
@@ -51,7 +51,7 @@ Once you confirm, we will get in touch to arrange the rest. If we do not hear fr
 If you have any questions, just reply to this email.
 
 See you soon,
-The Park VR Porto`,
+{{remetente}}`,
   },
 }
 
@@ -94,7 +94,7 @@ export function montarPreReserva(modelo: { assunto: string; corpo: string }, lea
 /** Manda ao cliente o email da pré-reserva. origem = endereço do nosso site. */
 export async function enviarPreReserva(lead: any, autor: { id: string; nome: string }, origem: string) {
   const modelo = await modeloPreReserva(idiomaDe(lead))
-  const email = montarPreReserva(modelo, lead, `${origem}/pre-reserva/${lead.bloqueio.token}`)
+  const email = montarPreReserva(modelo, { ...lead, remetente: autor.nome }, `${origem}/pre-reserva/${lead.bloqueio.token}`)
   await enviarEmailDaLead(lead, autor, { ...email, para: lead.email, templateId: String(modelo._id) })
 }
 

@@ -13,7 +13,7 @@ const VAZIO: Template = { nome: '', assunto: '', corpo: '', idioma: 'pt', ativo:
 // Dados de exemplo para a pré-visualização
 const EXEMPLO = {
   nome: 'Ana', apelido: 'Silva', numero: 'ENQ-000123', dataPretendida: '2026-12-22', horaPretendida: '10:00',
-  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { hora: '10:00', minutos: 120, dias: 3, ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' },
+  pessoas: 15, empresa: 'Empresa Exemplo', pacote: 'Festa VR', email: 'ana@exemplo.pt', telefone: '912 345 678', dataNascimento: '1990-05-14', voucher: 'PARK10', giftcard: 'GC-123', bloqueio: { hora: '10:00', minutos: 120, dias: 3, ate: '2026-12-20T18:00:00' }, responsavel: { nome: 'The Park VR Porto' }, remetente: 'Maria Silva',
 }
 
 // Emails que saem sozinhos: a explicação, o botão e (no carrinho) a lista do que o cliente escolheu
@@ -285,7 +285,7 @@ export default function EmailTemplates() {
               <p className="px-3 py-1.5 text-xs text-gray-500 border-b border-gray-200 bg-gray-50">{t.previa}</p>
               <div className="p-3 text-sm">
                 <p className="font-semibold text-gray-900">{preencherTemplate(atual.assunto, EXEMPLO)}</p>
-                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}').replace(/\{\{\s*desconto\s*\}\}/g, uso?.desconto ?? '{{desconto}}')}</p>
+                <p className="mt-2 whitespace-pre-wrap text-gray-800">{preencherTemplate(atual.corpo, { ...EXEMPLO, idioma: atual.idioma, ...(atual.uso === 'carrinho' && { remetente: '' }) }).replace(/\{\{\s*botao\s*\}\}/g, uso?.botao ?? '').replace(/\{\{\s*reserva\s*\}\}/g, uso?.reserva ?? '{{reserva}}').replace(/\{\{\s*desconto\s*\}\}/g, uso?.desconto ?? '{{desconto}}')}</p>
               </div>
             </div>}
 

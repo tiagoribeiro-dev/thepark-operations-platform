@@ -4,6 +4,10 @@ import { paginaHtml, preencherTemplate } from '../src/lib/crm/templates'
 import { arrumar, campoLivre, cabe, camposDoGrupo, horasCheias, verHora, horasLivres, camposOcupados, lerCampos, preReservaNoCaminho } from '../src/lib/crm/campos'
 // Modelos de email com imagens: o que o cliente escreveu no formulário não vira código
 assert.strictEqual(preencherTemplate('<p>{{nome}} {{outro}}</p>', { nome: '<b>A&B' }, true), '<p>&lt;b&gt;A&amp;B {{outro}}</p>')
+// Assinatura: a equipa e, por baixo, quem envia; os automáticos não têm nome
+assert.strictEqual(preencherTemplate('Até breve,\n{{remetente}}', { remetente: 'Ana Silva' }), 'Até breve,\nEquipa The Park\nAna Silva')
+assert.strictEqual(preencherTemplate('<b>{{ remetente }}</b>', { remetente: 'Ana <Silva>' }, true), '<b>Equipa The Park<br>Ana &lt;Silva&gt;</b>')
+assert.deepStrictEqual([preencherTemplate('{{remetente}}', {}), preencherTemplate('{{remetente}}', { remetente: 'Ana', idioma: 'en' })], ['Equipa The Park', 'The Park Team\nAna'])
 assert(/<style>a<\/style><\/head><body style="margin:0"><p>x<\/p><\/body>/.test(paginaHtml('<style>a</style><p>x</p>')))
 assert.deepStrictEqual(camposDoGrupo(8), { precisa: 2, campos: 2, rondas: 1 })
 assert.deepStrictEqual(camposDoGrupo(33), { precisa: 6, campos: 3, rondas: 2 })

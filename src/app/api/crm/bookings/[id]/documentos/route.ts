@@ -74,7 +74,7 @@ export async function POST(req: Request, { params }: Ctx) {
     if (!pdf.ok || !pdf.headers.get('content-type')?.includes('pdf')) return falha('O Cloudware não devolveu o PDF.', 502)
     const idioma = b.cliente ? ((await Cliente.findById(b.cliente).select('idioma').lean<any>())?.idioma ?? 'pt') : 'pt'
     const doProprio = para.length === 1 && para[0].toLowerCase() === b.emailCliente
-    const { ficheiro, ...m } = emailDocumento({ numero: d.numero, teste: d.modo !== 'normal', nome: doProprio ? b.nomeCliente : '', data: b.data, venda: b.tipo === 'sale', idioma })
+    const { ficheiro, ...m } = emailDocumento({ numero: d.numero, teste: d.modo !== 'normal', nome: doProprio ? b.nomeCliente : '', data: b.data, venda: b.tipo === 'sale', idioma, quemEnvia: quem(sessao).nome })
     await enviarEmail({ para: para.join(', '), ...m, anexos: [{ filename: ficheiro, content: Buffer.from(await pdf.arrayBuffer()), contentType: 'application/pdf' }] })
     // Já foi: uma falha no histórico não pode dizer que não foi (enviavam outra vez)
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'documento enviado', de: null, para: `${d.numero} → ${para.join(', ')}` }]).catch(e => console.error('Documento enviado, mas sem histórico:', e))

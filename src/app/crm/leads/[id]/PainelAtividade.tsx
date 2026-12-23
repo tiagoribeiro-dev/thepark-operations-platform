@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
 import { ArrowPathIcon, ArrowRightIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, ChevronRightIcon, ClipboardDocumentListIcon, EnvelopeIcon, PaperClipIcon, PencilSquareIcon, PhoneIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { preencherTemplate, MAX_ANEXOS } from '@/lib/crm/templates'
+import { assinatura, preencherTemplate, MAX_ANEXOS } from '@/lib/crm/templates'
 import { assuntoBase, destinatarios, emConversas, enderecosDe, pessoasNaResposta, semCitacao, textoReencaminhado } from '@/lib/crm/conversas'
 import EmailHtml from '../../EmailHtml'
 import { useTextosEnquiry, dataPT, hoje } from '../textos'
@@ -108,12 +108,16 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
     fetch('/api/crm/email-templates?ativos=1').then(r => (r.ok ? r.json() : [])).then(setTemplates).catch(() => {})
   }, [])
 
+  // Equipa The Park e o nome da conta aberta: já vem escrito no fim, e a pessoa vê o que vai
+  const quemEnvia = session?.user?.name ?? ''
+  const fim = `\n\n${assinatura(quemEnvia, lead.idioma || 'pt')}`
+
   const abrir = (novo: Abrir) => {
     setErro('')
     if (aberto === novo && !(novo === 'email' && (compor.respondeA || compor.reencaminha))) return setAberto(null)
     setAberto(novo)
     setAnexos([])
-    if (novo === 'email') setCompor({ ...VAZIO, para: lead.email ?? '' })
+    if (novo === 'email') setCompor({ ...VAZIO, para: lead.email ?? '', corpo: fim })
     else setForm({ assunto: novo === 'call' ? t.chamada : '', descricao: '', dataLimite: novo === 'task' ? hoje() : '', responsavelId: String(session?.user?.id ?? ''), resultado: 'answered' })
   }
 
@@ -122,14 +126,14 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
     setAberto('email')
     setAnexos([])
     setOriginais([])
-    setCompor({ ...VAZIO, ...destinatarios(e, nosso, todos), assunto: `Re: ${assuntoBase(e.assunto)}`, respondeA: e._id })
+    setCompor({ ...VAZIO, ...destinatarios(e, nosso, todos), assunto: `Re: ${assuntoBase(e.assunto)}`, corpo: fim, respondeA: e._id })
   }
   // Como no Outlook: o email por baixo e os anexos dele (vêm da caixa de correio; cada um pode sair)
   const reencaminhar = async (e: Email) => {
     setErro('')
     setAberto('email')
     setAnexos([])
-    setCompor({ ...VAZIO, assunto: `Fwd: ${assuntoBase(e.assunto)}`, corpo: textoReencaminhado(e), reencaminha: e._id })
+    setCompor({ ...VAZIO, assunto: `Fwd: ${assuntoBase(e.assunto)}`, corpo: fim + textoReencaminhado(e), reencaminha: e._id })
     if (!e.anexos?.length) return setOriginais([])
     setOriginais('a_buscar')
     const r = await fetch(`/api/crm/enquiries/${id}/emails?anexos=${e._id}`).catch(() => null)
@@ -138,12 +142,19 @@ export default function PainelAtividade({ id, lead, soVer, atividades, historico
 
   const escolherTemplate = (tid: string) => {
     const tp = templates.find(x => x._id === tid)
-    setCompor(c => (tp ? { ...c, templateId: tid, assunto: c.respondeA || c.reencaminha ? c.assunto : preencherTemplate(tp.assunto, lead), corpo: preencherTemplate(tp.corpo, lead), html: preencherTemplate(tp.html ?? '', lead, true) } : { ...c, templateId: '', html: '', corpo: c.html ? '' : c.corpo }))
+    if (!tp) return setCompor(c => ({ ...c, templateId: '', html: '', corpo: c.html ? fim : c.corpo }))
+    const dados = { ...lead, idioma: tp.idioma, remetente: quemEnvia }
+    // Um modelo sem {{remetente}} leva a assinatura no fim
+    const assinado = (texto: string, extra: string) => (!texto || /\{\{\s*remetente\s*\}\}/.test(texto) ? texto : texto + extra)
+    setCompor(c => ({
+      ...c, templateId: tid, assunto: c.respondeA || c.reencaminha ? c.assunto : preencherTemplate(tp.assunto, dados),
+      corpo: preencherTemplate(assinado(tp.corpo, '\n\n{{remetente}}'), dados), html: preencherTemplate(assinado(tp.html ?? '', '<p>{{remetente}}</p>'), dados, true),
+    }))
   }
 
   const enviarEmail = async (ev: FormEvent) => {
     ev.preventDefault()
-    if (!compor.para.trim() || !compor.assunto.trim() || !compor.corpo.trim()) return setErro(te.invalido)
+    if (!compor.para.trim() || !compor.assunto.trim() || !compor.corpo.trim() || compor.corpo.trim() === fim.trim()) return setErro(te.invalido)
     setAGuardar(true)
     setErro('')
     const corpo = new FormData()

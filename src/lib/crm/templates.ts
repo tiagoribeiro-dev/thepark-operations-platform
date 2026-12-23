@@ -19,7 +19,7 @@ export const CAMPOS_TEMPLATE: { campo: string; descricao: string }[] = [
   { campo: 'dias', descricao: 'Quantos dias as horas ficam bloqueadas / How long the hold lasts' },
   { campo: 'prazo', descricao: 'Até quando as horas estão bloqueadas / Hold ends (dd/mm hh:mm)' },
   { campo: 'responsavel', descricao: 'Quem trata da lead / Owner' },
-  { campo: 'remetente', descricao: 'Quem envia: The Park VR Porto / Sender' },
+  { campo: 'remetente', descricao: 'Assinatura: Equipa The Park e o nome de quem envia / Sign-off with the sender’s name' },
 ]
 
 type DadosEnquiry = {
@@ -27,6 +27,7 @@ type DadosEnquiry = {
   pessoas?: number; empresa?: string; pacote?: string; responsavel?: { nome?: string }; email?: string; telefone?: string
   dataNascimento?: string; voucher?: string; giftcard?: string; idioma?: string
   bloqueio?: { ate?: string | Date; dias?: number; hora?: string; minutos?: number }
+  remetente?: string // nome da conta que envia
 }
 
 export const escapar = (s: string) =>
@@ -35,6 +36,9 @@ export const escapar = (s: string) =>
 /** Texto simples -> HTML (mantém parágrafos e quebras de linha). */
 export const textoParaHtml = (texto: string) =>
   `<div style="font-family:Arial,sans-serif;font-size:14px;line-height:1.5">${escapar(texto).replace(/\r?\n/g, '<br>')}</div>`
+
+/** O fim dos emails: a equipa e, por baixo, quem o envia (os que saem sozinhos não levam nome). */
+export const assinatura = (nome?: string, idioma = 'pt') => [idioma === 'pt' ? 'Equipa The Park' : 'The Park Team', nome].filter(Boolean).join('\n')
 
 /** Troca {{campo}} pelos dados da Enquiry. Campos desconhecidos ficam como estão. html = o texto é HTML (o que o cliente escreveu não pode virar código). */
 export function preencherTemplate(texto: string, e: DadosEnquiry, html = false): string {
@@ -50,7 +54,7 @@ export function preencherTemplate(texto: string, e: DadosEnquiry, html = false):
     empresa: e.empresa ?? '',
     pacote: e.pacote ?? '',
     responsavel: e.responsavel?.nome ?? '',
-    remetente: 'The Park VR Porto',
+    remetente: assinatura(e.remetente, e.idioma || 'pt'),
     email: e.email ?? '',
     telefone: e.telefone ?? '',
     aniversario: e.dataNascimento ? e.dataNascimento.split('-').slice(1).reverse().join('/') : '',
@@ -60,7 +64,7 @@ export function preencherTemplate(texto: string, e: DadosEnquiry, html = false):
     dias: dias ? `${dias} ${dias === 1 ? dia : plural}` : '',
     prazo: ate ? new Date(ate).toLocaleString('pt-PT', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Lisbon' }) : '',
   }
-  return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (todo, campo) => (campo in valores ? (html ? escapar(valores[campo]) : valores[campo]) : todo))
+  return texto.replace(/\{\{\s*(\w+)\s*\}\}/g, (todo, campo) => (campo in valores ? (html ? escapar(valores[campo]).replace(/\n/g, '<br>') : valores[campo]) : todo))
 }
 
 /** Onde estão as imagens dos emails: só as deste endereço vão dentro do email (ver imagensDentro) */

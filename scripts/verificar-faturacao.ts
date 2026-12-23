@@ -65,6 +65,7 @@ assert(numeroDoc(' ft01cp2026/345 ') === 'FT 01CP2026/345' && eFatura('fr 1/2') 
 const doc = { numero: 'NC 01CP2026/79', teste: false, nome: 'Maria Silva', data: '2027-01-21', venda: false, idioma: 'pt' }
 assert(emailDocumento(doc).assunto === 'Nota de crédito NC 01CP2026/79 | The Park VR Porto' && /^Olá Maria,[\s\S]+21\/01\/2027/.test(emailDocumento(doc).texto) && emailDocumento(doc).ficheiro === 'NC-01CP2026-79.pdf')
 assert(/^TESTE - Credit note/.test(emailDocumento({ ...doc, teste: true, nome: '', idioma: 'en' }).assunto) && /^Hi,/.test(emailDocumento({ ...doc, nome: '', idioma: 'en' }).texto))
+assert(emailDocumento({ ...doc, quemEnvia: 'Ana Silva' }).texto.endsWith('Com os melhores cumprimentos,\nEquipa The Park\nAna Silva'))
 // Código de desconto do site: a fatura mostra o preço inicial, o desconto e, no fim, o código
 assert.deepStrictEqual(precoDaLinha(2, 90, 4500), { precoCentimos: 2250, descontoCentimos: 4410 })
 assert.deepStrictEqual([precoDaLinha(2, 4500, 4500), precoDaLinha(2, 4500, 0), precoDaLinha(3, 0, 6750)], [{ precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 6750 }])

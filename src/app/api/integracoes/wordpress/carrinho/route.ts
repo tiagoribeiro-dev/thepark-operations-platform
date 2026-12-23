@@ -47,7 +47,7 @@ Se teve algum problema no pagamento ou tem dúvidas, responda a este email ou li
 Se mudou de ideias, não precisa de fazer nada: não voltamos a enviar este email.
 
 Até breve,
-The Park VR Porto`,
+{{remetente}}`,
 }
 
 const ESTADOS: Record<string, string> = {

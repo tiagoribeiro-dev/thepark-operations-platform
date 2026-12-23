@@ -15,4 +15,5 @@ assert(porPagar.includes('Total: 135,00 €\nFalta pagar: 135,00 €') && !porPa
 assert(emailConfirmacao({ ...paga, pagamentos: [{ valorCentimos: 3500 }] }).texto.includes('Total: 135,00 €\nJá pago: 35,00 €\nFalta pagar: 100,00 €'))
 assert(emailConfirmacao({ ...paga, pagamentos: [{ valorCentimos: 13500 }] }).texto.includes('Total: 135,00 €\nEstá tudo pago.'))
 assert(emailConfirmacao(paga, 'en').texto.startsWith('Hi TESTE,'))
+assert(emailConfirmacao(paga, 'pt', 'Ana Silva').texto.endsWith('Até breve,\nEquipa The Park\nAna Silva'))
 console.log(emailConfirmacao({ ...paga, pagamentos: [{ valorCentimos: 3500 }] }).texto, '\nok')

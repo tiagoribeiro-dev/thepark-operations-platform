@@ -3,6 +3,7 @@ import Cliente from '@/models/crm/Cliente'
 import { enviarEmail } from './email'
 import { registarHistorico } from './historico'
 import { totais } from './precos'
+import { assinatura } from './templates'
 
 const TEXTOS = {
   pt: {
@@ -16,7 +17,7 @@ const TEXTOS = {
 }
 const euros = (c: number) => `${(c / 100).toFixed(2).replace('.', ',')} €`
 
-export function emailConfirmacao(b: any, idioma = 'pt') {
+export function emailConfirmacao(b: any, idioma = 'pt', quemEnvia = '') {
   const t = idioma === 'pt' ? TEXTOS.pt : TEXTOS.en
   const dia = b.data.split('-').reverse().join('/')
   const { bruto, pago, emFalta } = totais(b)
@@ -28,7 +29,7 @@ export function emailConfirmacao(b: any, idioma = 'pt') {
   if (b.linhas.length) partes.push(`${t.reservado}\n${b.linhas.map((l: any) => `- ${l.quantidade}x ${l.nome}`).join('\n')}`)
   // Sem nada a pagar (Free Try Out) não se fala em dinheiro
   if (bruto > 0) partes.push([`${t.total}: ${euros(bruto)}`, ...(emFalta > 0 ? [...(pago > 0 ? [`${t.pago}: ${euros(pago)}`] : []), `${t.falta}: ${euros(emFalta)}`] : [t.tudo])].join('\n'))
-  partes.push(`${t.fim}\nThe Park VR Porto`)
+  partes.push(`${t.fim}\n${assinatura(quemEnvia, idioma)}`)
   return { assunto: `${t.assunto}: ${dia}, ${b.hora}`, texto: partes.join('\n\n') }
 }
 
@@ -39,7 +40,7 @@ export async function confirmarReserva(b: any, autor: { id: string; nome: string
   let para = b.emailCliente
   try {
     const cliente = await Cliente.findById(b.cliente).select('idioma').lean<any>()
-    await enviarEmail({ para, ...emailConfirmacao(b, cliente?.idioma || 'pt') })
+    await enviarEmail({ para, ...emailConfirmacao(b, cliente?.idioma || 'pt', autor.nome) })
   } catch (e: any) {
     console.error(`Confirmação da ${b.numero} não foi:`, e?.message ?? e)
     para = `Não foi enviado (${para})`
