@@ -333,6 +333,10 @@ export default function Products() {
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-left text-xs uppercase text-gray-500">
               <tr>
+                <td colSpan={7} />
+                <th colSpan={COMISSOES.length} scope="colgroup" className="px-2 pt-3 pb-1 text-center text-sm normal-case bg-park-50 text-park-800 border-b border-park-200">{t.k_comissoes}</th>
+              </tr>
+              <tr>
                 <th className="px-4 py-2">{t.p_nome}</th>
                 <th className="px-4 py-2">{t.p_categoria}</th>
                 <th className="px-4 py-2 text-right">{t.p_preco}</th>
