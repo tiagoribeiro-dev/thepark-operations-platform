@@ -34,7 +34,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!booking) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [historico, reserva, tarefasAbertas] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
-      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime').lean() : null,
+      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime marketingSource marketingNotes').lean() : null,
       Atividade.countDocuments({ entidade: 'booking', entidadeId: params.id, tipo: 'task', concluida: false }), // ex. nota baixa no inquérito
     ])
     const resto = porFaturar(booking)
@@ -47,6 +47,7 @@ export async function GET(_req: Request, { params }: Ctx) {
       historico,
       tarefasAbertas,
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
+      checkin: reserva && { id: String((reserva as any)._id), fonte: (reserva as any).marketingSource ?? '', notas: (reserva as any).marketingNotes ?? '' },
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
       listaCheckins: ((reserva as any)?.clients ?? []).map((c: any) => ({

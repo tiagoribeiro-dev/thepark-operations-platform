@@ -1,6 +1,5 @@
 'use client'
 import React, { useState, useEffect } from 'react';
-import QRCode from "react-qr-code";
 import Link from 'next/link';
 import { 
   QrCodeIcon, 
@@ -17,6 +16,7 @@ import { Reservation as IReservation, EventType } from '@/types/reservation';
 import { useLanguage } from '@/context/LanguageContext';
 import { translations } from '@/lib/translations';
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
+import ModalCheckin from '@/app/components/ModalCheckin'
 
 interface CheckInReservation {
   _id: string; 
@@ -45,11 +45,8 @@ interface CheckInReservation {
 
 export default function CheckInDashboard() {
   const [reservations, setReservations] = useState<CheckInReservation[]>([]);
-  const [selectedRes, setSelectedRes] = useState<CheckInReservation | null>(null);
-  const [marketingSource, setMarketingSource] = useState("");
-  const [notes, setNotes] = useState(""); // NOVO STATE
-  const [showQR, setShowQR] = useState(false);
-  const [siteUrl, setSiteUrl] = useState("");
+  const [selectedId, setSelectedId] = useState(""); // reserva com a janela do check-in aberta
+  const selectedRes = reservations.find(r => r._id === selectedId);
   const [loading, setLoading] = useState(true);
   const [openRes, setOpenRes] = useState(""); // reserva aberta para ver as pessoas do grupo
 
@@ -60,12 +57,6 @@ export default function CheckInDashboard() {
   const [selectedDate, setSelectedDate] = useState(() => {
     return new Date().toISOString().split('T')[0]; 
   });
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      setSiteUrl(window.location.origin);
-    }
-  }, []);
 
   useEffect(() => {
     fetchReservationsByDate(selectedDate);
@@ -90,53 +81,6 @@ export default function CheckInDashboard() {
     const current = new Date(selectedDate);
     current.setDate(current.getDate() + days);
     setSelectedDate(current.toISOString().split('T')[0]);
-  };
-
-  const handleSourceSubmit = async () => {
-    if (!selectedRes || !marketingSource) return;
-
-    try {
-       const res = await fetch('/api/checkin/save-source', {
-         method: 'POST',
-         headers: { 'Content-Type': 'application/json' },
-         body: JSON.stringify({ 
-           id: selectedRes._id, 
-           source: marketingSource,
-           notes: notes // Envia as notas também
-         })
-       });
-       
-       if (res.ok) {
-           selectedRes.marketingSource = marketingSource;
-           selectedRes.marketingNotes = notes; // Atualiza localmente
-           setShowQR(true);
-       } else {
-           alert(t.checkin_staff_err_save);
-       }
-    } catch (err) {
-      alert(t.checkin_staff_err_conn);
-    }
-  };
-
-  const openModal = (res: CheckInReservation) => {
-    setSelectedRes(res);
-    // Se já tiver marketing preenchido, mostra logo o QR Code
-    if (res.marketingSource) {
-      setMarketingSource(res.marketingSource);
-      setNotes(res.marketingNotes || "");
-      setShowQR(true);
-    } else {
-      setMarketingSource("");
-      setNotes("");
-      setShowQR(false);
-    }
-  };
-
-  const closeModal = () => {
-    setShowQR(false);
-    setSelectedRes(null);
-    setMarketingSource("");
-    setNotes("");
   };
 
   // HELPER FUNCTIONS
@@ -275,7 +219,7 @@ export default function CheckInDashboard() {
                 
                 {/* BOTÃO ÚNICO - AMARELO COMO OS DO SITE */}
                 <button 
-                onClick={() => openModal(res)}
+                onClick={() => setSelectedId(res._id)}
                 className="bg-park-amarelo hover:brightness-95 text-park-navy px-6 py-4 rounded-xl font-extrabold flex items-center gap-3 shadow-lg transform active:scale-95 transition-all min-w-[140px] justify-center"
                 >
                     <QrCodeIcon className="w-6 h-6" />
@@ -301,129 +245,18 @@ export default function CheckInDashboard() {
         )}
       </div>
 
-      {/* MODAL */}
       {selectedRes && (
-        <div 
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4 z-50 animate-in fade-in"
-          onClick={closeModal}
-        >
-          <div 
-            className="bg-white rounded-2xl p-8 max-w-lg w-full shadow-2xl relative max-h-[90vh] overflow-y-auto"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button onClick={closeModal} className="absolute top-4 right-4 text-gray-400 hover:text-gray-600">✕</button>
-
-            <div className="mb-6 border-b border-gray-100 pb-4">
-              <h2 className="text-2xl font-bold text-gray-900">{getDisplayName(selectedRes.customerName)}</h2>
-              <p className="text-sm text-gray-500 mt-1 flex items-center gap-2">
-                <span className="bg-gray-100 px-2 py-0.5 rounded text-xs font-medium">{selectedDate}</span> 
-                às {getDisplayTime(selectedRes)}
-              </p>
-            </div>
-
-            {!showQR ? (
-              <div className="space-y-6">
-                <div>
-                  <label className="block text-sm font-bold text-gray-700 mb-2">
-                    {t.checkin_staff_where}
-                  </label>
-                  
-                  {/* INPUT DE TEXTO LIVRE */}
-                  {/* SELETOR DE ORIGEM */}
-                  <select 
-                    value={marketingSource}
-                    onChange={(e) => setMarketingSource(e.target.value)}
-                    className="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-park-500 bg-gray-50 text-gray-900 mb-4"
-                  >
-                    <option value="" disabled>{t.checkin_staff_select_opt}</option>
-                    <option value="Google">Google</option>
-                    <option value="Facebook">Facebook</option>
-                    <option value="Instagram">Instagram</option>
-                    <option value="Linkedin">Linkedin</option>
-                    <option value="Tik Tok">Tik Tok</option>
-                    <option value="Chat Gpt">Chat Gpt</option>
-                    <option value="Evento">{t.checkin_staff_event}</option>
-                    <option value="Festa de Aniversário">{t.checkin_birthday_party}</option>
-                    <option value="Já visitei o The Park">{t.checkin_staff_visited_before}</option>
-                    <option value="Amigos ou Família">{t.checkin_staff_friends_family}</option>
-                    <option value="Vizinhos">{t.checkin_staff_neighbors}</option>
-                    <option value="Walk - The Park">Walk - The Park</option>
-                    <option value="Odisseias">Odisseias</option>
-                    <option value="Tripadvisor">Tripadvisor</option>
-                    <option value="Outro">{t.checkin_staff_other}</option>
-                  </select>
-
-                  {/* SELECIONOU 'OUTRO' OU QUER DAR NOTAS */}
-                  {marketingSource === 'Outro' && (
-                    <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-                      <label className="block text-sm font-bold text-gray-700 mb-2">
-                         {t.checkin_staff_other_details}
-                      </label>
-                      <textarea
-                        value={notes} 
-                        onChange={(e) => setNotes(e.target.value)}
-                        placeholder={t.checkin_staff_other_ex}
-                        className="w-full p-4 border border-gray-300 rounded-xl outline-none focus:ring-2 focus:ring-park-500 bg-white text-gray-900 placeholder:text-gray-400 min-h-[100px]"
-                        autoFocus
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <button 
-                  onClick={handleSourceSubmit}
-                  disabled={!marketingSource.trim()}
-                  className="w-full py-4 bg-park-600 text-white rounded-xl font-bold hover:bg-park-700 disabled:opacity-50 transition-all shadow-lg shadow-park-200"
-                >
-                  {t.checkin_staff_confirm_qr}
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-8">
-                <div className="flex flex-col items-center text-center space-y-4">
-                    <div className="bg-white p-4 rounded-xl border-2 border-dashed border-gray-300">
-                        <QRCode 
-                            value={`${siteUrl}/checkin/cliente/${selectedRes._id}`} 
-                            size={200}
-                        />
-                    </div>
-                    <div>
-                        <p className="font-bold text-lg text-gray-900">{t.checkin_staff_show_client}</p>
-                        <p className="text-sm text-gray-500">{t.checkin_staff_insurance}</p>
-                    </div>
-                </div>
-
-                {/* 🔥 LISTA DE INSCRITOS DENTRO DO MODAL */}
-                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
-                    <h3 className="font-bold text-gray-800 mb-3 flex justify-between items-center">
-                        {t.checkin_staff_enrolled} 
-                        <span className="bg-park-100 text-park-800 text-xs px-2 py-1 rounded-full">{selectedRes.clients?.length || 0} / {getTotalPeople(selectedRes)}</span>
-                    </h3>
-                    
-                    {!selectedRes.clients || selectedRes.clients.length === 0 ? (
-                        <p className="text-sm text-gray-400 text-center py-2">{t.checkin_staff_no_enrolled}</p>
-                    ) : (
-                        <div className="space-y-2 max-h-40 overflow-y-auto pr-1">
-                            {selectedRes.clients.map((client, idx) => (
-                                <div key={idx} className="flex justify-between items-center text-sm bg-white p-2 rounded border border-gray-200 shadow-sm">
-                                    <span className="font-medium text-gray-700">{client.firstName} {client.lastName}</span>
-                                    <CheckBadgeIcon className="w-5 h-5 text-park-600" />
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-
-                <button 
-                  onClick={closeModal}
-                  className="w-full py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-bold"
-                >
-                  {t.checkin_staff_done}
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
+        <ModalCheckin
+          id={selectedRes._id}
+          nome={getDisplayName(selectedRes.customerName)}
+          quando={`${selectedDate.split('-').reverse().join('/')} · ${getDisplayTime(selectedRes)}`}
+          pessoas={getTotalPeople(selectedRes)}
+          inscritos={(selectedRes.clients ?? []).map(c => `${c.firstName} ${c.lastName}`)}
+          fonte={selectedRes.marketingSource}
+          notas={selectedRes.marketingNotes}
+          aoGuardar={(marketingSource, marketingNotes) => setReservations(l => l.map(r => (r._id === selectedId ? { ...r, marketingSource, marketingNotes } : r)))}
+          aoFechar={() => setSelectedId("")}
+        />
       )}
     </div>
   );

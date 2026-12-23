@@ -4,10 +4,10 @@ import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 
-// POST /api/checkin/save-source -> o staff regista de onde veio o cliente (Check-in Diário).
+// POST /api/checkin/save-source -> o staff regista de onde veio o cliente (Check-in Diário e página da reserva).
 // Só para quem tem sessão: o middleware deixa /api/checkin aberto por causa do registo dos clientes.
 export async function POST(req: Request) {
-  const { erro } = await exigirQuadrado('checkin')
+  const { erro } = await exigirQuadrado(['checkin', 'bookings'])
   if (erro) return erro
 
   const body = await req.json().catch(() => null)

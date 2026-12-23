@@ -5,7 +5,7 @@ import { useParams, useRouter } from 'next/navigation'
 import {
   TrashIcon, PencilSquareIcon, UserGroupIcon, BanknotesIcon, ExclamationCircleIcon, CheckCircleIcon, CheckBadgeIcon,
   CakeIcon, BriefcaseIcon, AcademicCapIcon, SparklesIcon, BuildingOffice2Icon, TicketIcon,
-  ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, MinusIcon, PlusIcon,
+  ChatBubbleLeftEllipsisIcon, StarIcon, ShoppingBagIcon, MinusIcon, PlusIcon, QrCodeIcon,
 } from '@heroicons/react/24/outline'
 import { StarIcon as StarSolido } from '@heroicons/react/24/solid'
 import { useSession } from 'next-auth/react'
@@ -13,6 +13,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, podeVer } from '@/lib/permissoes'
 import { Confirmar, EscolherImpressora, METODOS, Partes, postJSON, emitirFatura, impressoraEscolhida, valorDasPartes, type Parte } from '../Loja'
 import { imprimirJa } from '@/app/components/Impressora'
+import ModalCheckin from '@/app/components/ModalCheckin'
 import JuntarProdutos from './JuntarProdutos'
 import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
@@ -77,6 +78,8 @@ export default function PaginaBooking() {
   const [tarefasAbertas, setTarefasAbertas] = useState(0)
   const [packs, setPacks] = useState<Packs>({})
   const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
+  const [checkin, setCheckin] = useState<{ id: string; fonte: string; notas: string } | null>(null)
+  const [aFazerCheckin, setAFazerCheckin] = useState(false)
   const [estadoPagina, setEstadoPagina] = useState<'a_carregar' | 'ok' | 'nao_encontrada'>('a_carregar')
   const [aEditar, setAEditar] = useState(false)
   const [erro, setErro] = useState('')
@@ -94,6 +97,7 @@ export default function PaginaBooking() {
     setTarefasAbertas(j.tarefasAbertas ?? 0)
     setPacks(j.packs ?? {})
     setListaCheckins(j.listaCheckins ?? [])
+    setCheckin(j.checkin)
     setEstadoPagina('ok')
   }, [id])
   useEffect(() => { carregar() }, [carregar])
@@ -190,6 +194,12 @@ export default function PaginaBooking() {
                 >
                   {Object.entries(t.estados).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
                 </select>
+                {checkin && !['cancelled', 'no_show'].includes(b.estado) && (
+                  <button onClick={() => setAFazerCheckin(true)} className="flex items-center gap-2 px-5 py-2.5 font-bold rounded-full bg-park-amarelo text-park-navy shadow hover:brightness-95">
+                    <QrCodeIcon className="h-5 w-5" />
+                    Check-in
+                  </button>
+                )}
                 <Ocorrencias reserva={{ id: b._id, numero: b.numero, nome: b.nomeCliente }} />
                 <button onClick={() => setAEditar(true)} className="flex items-center gap-1 px-3 py-1.5 text-sm rounded-full border border-gray-200 hover:bg-gray-50">
                   <PencilSquareIcon className="h-4 w-4" />
@@ -209,6 +219,14 @@ export default function PaginaBooking() {
             <Destaque rotulo={t.checkins} valor={`${checkins} / ${b.pessoas || 0}`} icone={CheckBadgeIcon} />
           </dl>
           {mudanca && <AvisoPessoas m={{ ...mudanca, emFalta: tot.emFalta }} aoFechar={() => setMudanca(null)} />}
+          {checkin && aFazerCheckin && (
+            <ModalCheckin
+              id={checkin.id} nome={b.nomeCliente} quando={`${dataPT(b.data)} · ${b.hora}`} pessoas={b.pessoas || 0}
+              inscritos={listaCheckins.map(c => c.nome || '—')} fonte={checkin.fonte} notas={checkin.notas}
+              aoGuardar={(fonte, notas) => setCheckin({ ...checkin, fonte, notas })}
+              aoFechar={() => { setAFazerCheckin(false); carregar() }}
+            />
+          )}
           {semEspaco && <Confirmar texto={semEspaco.texto} aoNao={() => setSemEspaco(null)} aoSim={() => { setSemEspaco(null); semEspaco.sim() }} />}
         </div>
       </div>
