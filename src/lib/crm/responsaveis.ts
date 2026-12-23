@@ -10,10 +10,10 @@ export const nomesResponsaveis = (l: ComResponsaveis) => responsaveisDe(l).map(r
 export const leadsDe = (valor: string, campo: 'id' | 'nome' = 'id') => ({ $or: [{ [`responsavel.${campo}`]: valor }, { [`outrosResponsaveis.${campo}`]: valor }] })
 
 type LeadAcesso = ComResponsaveis & { tipoCliente?: string; tipoEvento?: string; pessoas?: number; enviada?: { todos?: boolean; em?: unknown } | null }
-/** Toda a equipa do CRM vê todas as leads. As B2B com mais de 25 pessoas que não são School Trip só se veem:
+/** Toda a equipa do CRM vê todas as leads. As B2B com mais de 30 pessoas que não são School Trip só se veem:
  *  mexem os gestores e quem as recebeu de um gestor (a ela ou a todos). */
 export const soParaVer = (l: LeadAcesso, role: unknown, eu?: string) =>
-  !eGestor(role) && l.tipoCliente === 'B2B' && l.tipoEvento !== 'school' && (l.pessoas ?? 0) > 25 &&
+  !eGestor(role) && l.tipoCliente === 'B2B' && l.tipoEvento !== 'school' && (l.pessoas ?? 0) > 30 &&
   !l.enviada?.todos && !(l.enviada?.em && responsaveisDe(l).some(r => r.id === eu))
 
 /** Por quem se divide a comissão do que se vende numa reserva de uma lead (ver vendasPagas): 30% de quem criou a lead,

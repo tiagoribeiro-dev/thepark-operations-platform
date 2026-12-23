@@ -32,9 +32,9 @@ assert(jaEnviada(dasDuas, [bia, ana]) && !jaEnviada(dasDuas, [ana]) && !jaEnviad
 assert.equal(nomeNoHistorico(dasDuas), 'Ana, Bia')
 for (const d of [[rui], 'todos', 'ninguem'] as Destino[]) assert.equal(mudancaDeEnvio(dasDuas, d, equipa, chefe).unset.outrosResponsaveis, 1) // a outra pessoa deixa de a ter
 assert.deepStrictEqual(mudancaDeEnvio(dasDuas, [rui], equipa, chefe).set.porVer, ['g', 'r'])
-// Só para ver: B2B com mais de 25 pessoas que não é School Trip. Os gestores mexem sempre, e quem a recebeu de um gestor também.
+// Só para ver: B2B com mais de 30 pessoas que não é School Trip. Os gestores mexem sempre, e quem a recebeu de um gestor também.
 const b2b = (pessoas: number, extra = {}) => ({ tipoCliente: 'B2B', tipoEvento: 'teambuilding', pessoas, ...extra })
-assert(soParaVer(b2b(26), 'host', 'a') && !soParaVer(b2b(25), 'host', 'a') && !soParaVer(b2b(0), 'host', 'a'))
+assert(soParaVer(b2b(31), 'host', 'a') && !soParaVer(b2b(30), 'host', 'a') && !soParaVer(b2b(0), 'host', 'a'))
 assert(!soParaVer(b2b(40, { tipoEvento: 'school' }), 'host', 'a') && !soParaVer({ tipoCliente: 'B2C', tipoEvento: 'kids_party', pessoas: 40 }, 'host', 'a'))
 assert(!soParaVer(b2b(40), 'admin', 'a') && !soParaVer(b2b(40), 'manager', 'a') && soParaVer(b2b(40), 'marketing', 'a'))
 assert(!soParaVer(b2b(40, { responsavel: ana, enviada: { em: new Date() } }), 'host', 'a')) // um gestor enviou-lha
