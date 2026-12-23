@@ -1,9 +1,9 @@
 // Verifica as contas do Marketing: npx tsx scripts/verificar-marketing.ts
 import assert from 'node:assert/strict'
-import { dadosMarketing, linhasDoOffice, type LinhaMarketing } from '../src/lib/crm/marketing'
+import { comValorDaReserva, dadosMarketing, linhasDoOffice, type LinhaMarketing } from '../src/lib/crm/marketing'
 
 const linha = (dia: string, campanha: string, canal: LinhaMarketing['canal'], gasto: number, cliques: number, retorno: number): LinhaMarketing =>
-  ({ dia, campanha, canal, gasto, cliques, retorno, impressoes: cliques * 50, interacoes: cliques * 2, leads: 0, reservas: retorno ? 1 : 0 })
+  ({ dia, campanha, canal, gasto, cliques, retorno, impressoes: cliques * 50, interacoes: cliques * 2, leads: 0, reservas: retorno ? 1 : 0, semValor: 0 })
 const linhas = [
   linha('2026-11-25', 'A', 'meta', 500, 10, 0),
   linha('2026-12-01', 'A', 'meta', 1000, 40, 6000),
@@ -47,6 +47,26 @@ assert.deepEqual(real.map(l => [l.dia, l.canal, l.campanha, l.leads, l.reservas,
 ])
 const r2 = dadosMarketing(real, { de: '2026-12-01', ate: '2026-12-31', canal: 'chatgpt', hoje: '2026-12-21' }).resumo
 assert.deepEqual([r2.leads, r2.reservas, r2.retorno, r2.porEuro], [1, 1, 8000, null])
+
+// Leads do Salesforce: contam na campanha que usava o formulário, e o preço vem da reserva que a mesma pessoa fez a seguir
+const preco = [{ quantidade: 1, precoCentimos: 5000, taxaIva: 23 }]
+const mistura = (campanha: string) => dadosMarketing([linha('2026-12-01', 'A', 'meta', 1000, 10, 3000), { ...linha('2026-12-01', campanha, 'meta', 0, 0, 0), leads: 4 }], { de: '2026-12-01', ate: '2026-12-31', canal: '', hoje: '2026-12-09' })
+assert.deepEqual([mistura('A').campanhas[0].porLead, mistura('A').campanhas[0].porEuro, mistura('A').semNome], [250, 3, false])
+assert.deepEqual([mistura('').campanhas[0].porLead, mistura('').campanhas[0].porEuro, mistura('').resumo.porLead, mistura('').semNome], [null, null, 250, true], 'com pedidos sem campanha só o total é certo')
+const antigas = comValorDaReserva([
+  { createdAt: '2026-11-20T10:00:00Z', origem: 'meta', fase: 'invoiced', cliente: 'c1', proveniencia: { campanha: 'Meta Ads - Aniversarios' } },
+  { createdAt: '2026-11-20T10:00:00Z', origem: 'meta', fase: 'booked', cliente: 'c2', proveniencia: { campanha: 'ig' } },
+  { createdAt: '2026-11-20T10:00:00Z', origem: 'meta', fase: 'lost', cliente: 'c1', proveniencia: { campanha: 'Meta Ads - Natal Empresas' } },
+], [
+  { cliente: 'c1', createdAt: '2026-11-25T10:00:00Z', linhas: preco },
+  { cliente: 'c1', createdAt: '2026-10-01T10:00:00Z', linhas: [{ ...preco[0], precoCentimos: 900 }] }, // antes do pedido: não veio dele
+  { cliente: 'c2', createdAt: '2026-10-01T10:00:00Z', linhas: preco },
+])
+assert.deepEqual(linhasDoOffice(antigas, []).map(l => [l.campanha, l.leads, l.reservas, l.retorno, l.semValor]), [
+  ['', 1, 1, 0, 1],
+  ['Forms Facebook | Team Building | Portugal', 1, 0, 0, 0],
+  ['Leads | Aniversários | Portugal', 1, 1, 5000, 0],
+])
 console.log('Marketing: tudo certo')
 // De onde veio, pelo endereço de entrada
 import { origemDoEndereco } from '../src/lib/crm/enquiries'

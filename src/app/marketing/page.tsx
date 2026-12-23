@@ -31,8 +31,11 @@ export default function MarketingPage() {
     fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(setLinhas).catch(() => setErro(true))
   }, [])
   const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() })
-  // Enquanto nenhuma conta de anúncios estiver ligada, não há gasto nem cliques: mostra-se só o que é verdadeiro
-  const custos = !!linhas?.some(l => l.gasto || l.impressoes || l.cliques)
+  // Só há gasto e cliques dos sítios com a conta de anúncios ligada: nos outros mostra-se só o que é verdadeiro
+  const comCustos = (linhas ?? []).filter(l => l.gasto || l.impressoes || l.cliques)
+  const porLigar = CANAIS.filter(c => !comCustos.some(l => l.canal === c))
+  const custos = comCustos.some(l => !canal || l.canal === canal)
+  const ultimoDia = comCustos.reduce((u, l) => (l.dia > u ? l.dia : u), '')
 
   return (
     <div className="min-h-screen bg-gray-100 font-sans">
@@ -47,21 +50,21 @@ export default function MarketingPage() {
             <p className="text-xs text-white/80">{t.subtitulo}</p>
           </div>
           <span className="mr-auto" />
-          <Link href="/marketing/campanhas" className="rounded-md border border-white/60 px-2.5 py-1 text-sm font-semibold whitespace-nowrap hover:bg-white/10">{t.cp_titulo}</Link>
+          <Link href="/marketing/campanhas" className="min-w-0 truncate rounded-md border border-white/60 px-2.5 py-1 text-sm font-semibold hover:bg-white/10">{t.cp_titulo}</Link>
           <BotaoSair className="border border-white/60 hover:bg-white/10" />
           <LanguageSwitcher />
         </div>
       </header>
 
       <main className="p-3 sm:p-4 max-w-[1920px] mx-auto space-y-4">
-        {!custos && (
+        {linhas && porLigar.length > 0 && (
           <div className="rounded-lg border border-park-100 bg-park-50 text-gray-800 p-4 flex gap-3">
             <InformationCircleIcon className="h-6 w-6 shrink-0 text-park-600" />
             <div className="text-sm">
-              <p>{t.aviso}</p>
+              <p>{ultimoDia ? t.aviso_parte.replace('{d}', ultimoDia.split('-').reverse().join('/')) : t.aviso}</p>
               <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                 <li className="font-semibold">{t.por_ligar}</li>
-                {CANAIS.map(c => <li key={c} className="rounded-full bg-white border border-park-100 px-2 py-0.5">{t.canais[c]}</li>)}
+                {porLigar.map(c => <li key={c} className="rounded-full bg-white border border-park-100 px-2 py-0.5">{t.canais[c]}</li>)}
               </ul>
             </div>
           </div>
@@ -108,10 +111,11 @@ function Painel({ d }: { d: DadosMarketing }) {
           <p className="text-sm text-white/90">{t.por_euro_antes}</p>
           <p className="text-5xl font-extrabold tracking-tight mt-1">{r.porEuro === null ? '—' : euros(Math.round(r.porEuro * 100))}</p>
           <p className="text-sm text-white/90 mt-1">{t.por_euro_depois}</p>
+          {r.semValor > 0 && <p className="text-xs text-white/90 mt-1">{t.sem_valor.replace('{n}', num(r.semValor))}</p>}
           {porRender.length > 1 && (
             <dl className="mt-auto pt-4 grid sm:grid-cols-2 xl:grid-cols-1 gap-2 text-sm">
               {([[t.melhor, porRender[0], ArrowTrendingUpIcon], [t.pior, porRender[porRender.length - 1], ArrowTrendingDownIcon]] as const).map(([rotulo, c, Icone]) => (
-                <div key={rotulo} className="rounded-md bg-white/10 px-3 py-2">
+                <div key={rotulo} className="min-w-0 rounded-md bg-white/10 px-3 py-2">
                   <dt className="flex items-center gap-1.5 text-xs text-white/90"><Icone className="h-4 w-4" />{rotulo}</dt>
                   <dd className="flex justify-between gap-3 font-semibold"><span className="truncate" title={c.nome}>{c.nome}</span><span className="whitespace-nowrap">{euros(Math.round(c.porEuro! * 100))}</span></dd>
                 </div>
@@ -149,17 +153,17 @@ function Painel({ d }: { d: DadosMarketing }) {
         </ol>
       </Cartao>
 
-      <Cartao titulo={t.campanhas}>
+      <Cartao titulo={t.campanhas} nota={d.semNome ? t.sem_nome_nota : undefined}>
         <Tabela
-          cabecas={[t.c_campanha, t.s_gasto, t.c_viram, t.interacoes, t.cliques, t.por_clique, t.reservas, t.s_retorno, t.c_por_euro]}
+          cabecas={[t.c_campanha, t.s_gasto, t.c_viram, t.interacoes, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, t.s_retorno, t.c_por_euro]}
           linhas={d.campanhas.map(c => [
             <div key={c.id} className="min-w-[11rem]">
-              <p className="font-medium">{c.nome}</p>
+              <p className="font-medium">{c.nome || t.sem_campanha}</p>
               <p className="text-xs text-gray-500">{t.canais[c.canal]} <span className={`inline-block rounded-full px-1.5 py-0.5 whitespace-nowrap ${c.ativa ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{c.ativa ? t.ativa : t.parada}</span></p>
             </div>,
-            euros(c.gasto), num(c.impressoes), num(c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
+            euros(c.gasto), num(c.impressoes), num(c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.leads), dinheiro(c.porLead), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
           ])}
-          total={[t.total, euros(r.gasto), num(r.impressoes), num(r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
+          total={[t.total, euros(r.gasto), num(r.impressoes), num(r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.leads), dinheiro(r.porLead), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
         />
       </Cartao>
 

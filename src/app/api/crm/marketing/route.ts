@@ -3,21 +3,30 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import Enquiry from '@/models/crm/Enquiry'
 import Booking from '@/models/crm/Booking'
-import { CANAIS, linhasDoOffice } from '@/lib/crm/marketing'
+import GastoAnuncio from '@/models/crm/GastoAnuncio'
+import { CANAIS, comValorDaReserva, ganha, linhasDoOffice } from '@/lib/crm/marketing'
 
 export const dynamic = 'force-dynamic'
 
-// GET: as linhas da página Marketing (uma por dia, sítio e campanha), com os pedidos e as reservas do Office.
+// GET: as linhas da página Marketing: os pedidos e as reservas do Office, e o gasto e os cliques das contas dos anúncios.
 export async function GET() {
   const { erro } = await exigirQuadrado('marketing')
   if (erro) return erro
   try {
     await ligarBD()
-    const [leads, reservas] = await Promise.all([
-      Enquiry.find({ origem: { $in: CANAIS } }).select('createdAt origem fase proveniencia.campanha linhas').lean(),
-      Booking.find({ 'proveniencia.canal': { $in: CANAIS } }).select('createdAt estado proveniencia linhas descontoCentimos').lean(),
+    const [leads, reservas, gastos] = await Promise.all([
+      Enquiry.find({ origem: { $in: CANAIS } }).select('createdAt origem fase cliente proveniencia.campanha linhas').lean<any[]>(),
+      Booking.find({ 'proveniencia.canal': { $in: CANAIS } }).select('createdAt estado proveniencia linhas descontoCentimos').lean<any[]>(),
+      GastoAnuncio.find().select('-_id').lean<any[]>(),
     ])
-    return NextResponse.json(linhasDoOffice(leads as any[], reservas as any[]))
+    const semPreco = leads.filter(l => ganha(l) && !l.linhas?.length && l.cliente).map(l => l.cliente)
+    const seguintes = semPreco.length
+      ? await Booking.find({ cliente: { $in: semPreco }, estado: { $ne: 'cancelled' } }).select('cliente createdAt linhas descontoCentimos').lean<any[]>()
+      : []
+    return NextResponse.json([
+      ...linhasDoOffice(comValorDaReserva(leads, seguintes), reservas),
+      ...gastos.map(g => ({ ...g, leads: 0, reservas: 0, retorno: 0, semValor: 0 })),
+    ])
   } catch (e) {
     console.error('Erro no Marketing:', e)
     return NextResponse.json({ error: 'Erro' }, { status: 500 })
