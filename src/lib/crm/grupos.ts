@@ -1,5 +1,6 @@
 // Regras das festas de aniversário e dos team buildings (23/12/2026), partilhadas entre a nova reserva e a pré-reserva.
 export const MIN_GRUPO = 12
+export const DESCONTO_GRUPO = 19 // a partir daqui a experiência tem 10% (nos escalões dos Products) e não se junta a códigos
 export const TB_SOB_CONSULTA = 30 // team building a partir daqui: preço sob consulta
 export const MENUS_FESTA = ['menu-cake', 'menu-no-cake']
 

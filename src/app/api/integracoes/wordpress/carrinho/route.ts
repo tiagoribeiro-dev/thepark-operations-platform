@@ -4,6 +4,7 @@ import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
 import Cliente from '@/models/crm/Cliente'
 import CodigoPromo from '@/models/crm/CodigoPromo'
 import { opcoesCodigos, aoCalhas, comDesconto } from '@/lib/crm/codigos'
+import { DESCONTO_GRUPO } from '@/lib/crm/grupos'
 import { ligarBD } from '@/lib/ligarBD'
 import { validarEnquiry, tituloEnquiry, ligarCliente } from '@/lib/crm/enquiries'
 import { proximoNumero } from '@/lib/crm/numeracao'
@@ -163,7 +164,9 @@ export async function POST(req: Request) {
           { $setOnInsert: MODELO },
           { upsert: true, new: true, setDefaultsOnInsert: true },
         ).lean<any>()
-        const desconto = await descontoDoLembrete(d.email, txt(e.novidades, 5) === '1', lead.numero)
+        // Um grupo que já tem os 10% não recebe código: os descontos não se acumulam e o site recusava-o
+        const grupo = ['kids_party', 'teambuilding'].includes(tipoEvento) && pessoas >= DESCONTO_GRUPO
+        const desconto = grupo ? '' : await descontoDoLembrete(d.email, txt(e.novidades, 5) === '1', lead.numero)
         const corpo = comDesconto(modelo.corpo, desconto).replace(/\{\{\s*reserva\s*\}\}/g, lista)
         const m = montarPreReserva({ ...modelo, corpo }, lead.toObject(), CHECKOUT, BOTAO)
         await enviarEmailDaLead(lead, SITE, { ...m, para: d.email, templateId: String(modelo._id) })

@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.20.0
+ * Version: 1.21.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -910,6 +910,10 @@ function thepark_crm_codigo_na_linha($c, $produto, $linha)
     if (!is_object($produto) || $produto->get_type() === 'pw-gift-card') {
         return false;
     }
+    // Os descontos não se acumulam: festas e team buildings a partir de 19 pessoas já têm 10% (e os menus vêm com a festa)
+    if (is_array($linha) && in_array($linha['tp_offer'] ?? '', ['aniversarios', 'team-building-12-29'], true) && (int) ($linha['quantity'] ?? 0) >= 19) {
+        return false;
+    }
     if (!isset($c['ofertas']) || !is_array($c['ofertas'])) {
         return true; // sem categorias escolhidas: em tudo
     }
@@ -1047,7 +1051,7 @@ add_filter('woocommerce_coupon_is_valid', function ($valido, $cupao) {
         throw new Exception(esc_html((string) $c['motivo']));
     }
     if ($c && !thepark_crm_codigo_tem_linhas($c)) {
-        throw new Exception('Este código não vale para o que está no carrinho.');
+        throw new Exception('Este código não vale para o que está no carrinho. Os descontos não são acumuláveis.');
     }
     return $valido;
 }, 10, 2);

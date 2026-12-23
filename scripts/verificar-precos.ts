@@ -1,8 +1,9 @@
 // Verificação de preços, descontos, IVA e feriados: npx tsx scripts/verificar-precos.ts
 import assert from 'node:assert'
+import { readFileSync } from 'node:fs'
 import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { CATALOGO_SITE, ofertaPeloNome, produtoDaOferta } from '../src/lib/crm/catalogoSite'
-import { faltaAoGrupo } from '../src/lib/crm/grupos'
+import { DESCONTO_GRUPO, faltaAoGrupo } from '../src/lib/crm/grupos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
 import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, pontuacoes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
@@ -139,3 +140,6 @@ const equipa = [{ produto: { categoria: 'teambuilding', codigo: 'team-building' 
 assert.deepStrictEqual([faltaAoGrupo(festa(['menu-cake', 15]), 15), faltaAoGrupo(festa(['menu-cake', 10], ['menu-no-cake', 5]), 15), faltaAoGrupo(festa(['menu-cake', 14]), 15), faltaAoGrupo(festa(), 12), faltaAoGrupo(festa(['menu-cake', 11]), 11)], ['', '', 'menus', 'menus', 'pessoas'])
 assert.deepStrictEqual([faltaAoGrupo(equipa, 12), faltaAoGrupo(equipa, 11), faltaAoGrupo([{ produto: { categoria: 'experience' }, quantidade: 4 }], 4)], ['', 'pessoas', ''])
 assert.deepStrictEqual(['Team Building — 12 a 29 participantes', 'Team Building — 10 a 25 participantes', 'Team Building — 26 a 40 participantes'].map(n => produtoDaOferta(ofertaPeloNome(n), '2027-01-10')), Array(3).fill('team-building'))
+
+// Os 10% de grupo começam no mesmo número no Office e no plugin do site: a partir daí os códigos não se juntam
+assert(readFileSync('wordpress/thepark-crm/thepark-crm.php', 'utf8').includes(`(int) ($linha['quantity'] ?? 0) >= ${DESCONTO_GRUPO})`))

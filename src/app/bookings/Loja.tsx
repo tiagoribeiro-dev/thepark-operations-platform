@@ -6,7 +6,7 @@ import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { categoriaDaLinha, ganho, type Bases, type Percentagens } from '@/lib/crm/comissoes'
 import { PAISES } from '@/lib/crm/paises'
-import { precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
+import { estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
 export type Produto = {
@@ -68,8 +68,10 @@ export function useCarrinho(pessoasInicial = 1) {
     setEmPercentagem(c ? c.emPercentagem : true)
     setDesconto(!c ? '' : c.emPercentagem ? String(c.valor).replace('.', ',') : (c.valor / 100).toFixed(2).replace('.', ','))
   }
+  // Os descontos não se acumulam: um grupo que já tem os 10% não leva código, nem o leva um produto em promoção
+  const precoDeGrupo = itens.some(x => precoSemDesconto(x.produto, x.quantidade) < x.produto.precoCentimos)
   // O código pode só valer para algumas categorias; nas outras nem se escolhe
-  const podeDesconto = (p: Produto) => !codigo?.categorias.length || codigo.categorias.includes(p.categoria)
+  const podeDesconto = (p: Produto) => !codigo || (!precoDeGrupo && !(p.desconto && estadoDesconto(p.desconto) === 'ativo') && (!codigo.categorias.length || codigo.categorias.includes(p.categoria)))
   const temDesconto = (p: Produto) => podeDesconto(p) && !fora.includes(p._id)
   const mudarDesconto = (p: Produto) => setFora(l => (l.includes(p._id) ? l.filter(x => x !== p._id) : [...l, p._id]))
 
@@ -89,7 +91,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const ganhoVenda = minha?.percentagens ? ganho(bases, minha.percentagens) : 0
 
   return {
-    produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto,
+    produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto,
     faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, encher,
   }
 }
@@ -267,7 +269,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
 /** semComissao: ninguém ganha com isto (ex. autoconsumo). dividida: por quem se divide a comissão (ver textoDivisao). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
 export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho
+  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
   const [aVer, setAVer] = useState(false)
@@ -332,9 +334,10 @@ export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', q
       )}
       <div className="border-t border-gray-100 pt-3 space-y-2 text-sm">
         {codigo ? (
-          <p className="flex items-center gap-2 rounded-lg bg-park-50 text-park-800 px-3 py-1.5 font-semibold">
+          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-park-50 text-park-800 px-3 py-1.5 font-semibold">
             <TagIcon className="h-4 w-4" /><span className="mr-auto">{codigo.codigo}</span>
             <button type="button" onClick={() => usarCodigo(null)} aria-label={t.tirar}><XMarkIcon className="h-4 w-4" /></button>
+            {precoDeGrupo && <span className="w-full font-normal text-amber-800">{t.k_codigo_grupo}</span>}
           </p>
         ) : (
           <form onSubmit={e => { e.preventDefault(); if (texto.trim()) aplicar() }} className="space-y-2">
