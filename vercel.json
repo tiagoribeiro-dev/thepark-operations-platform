@@ -1,6 +1,10 @@
 {
   "regions": ["cdg1"],
   "schedules": {
+    "leads-e-gastos-da-meta": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/integracoes/meta"
+    },
     "email-depois-da-visita": {
       "schedule": "*/15 * * * *",
       "path": "/api/inquerito/enviar"

@@ -1,0 +1,28 @@
+import { NextResponse } from 'next/server'
+import { ligarBD } from '@/lib/ligarBD'
+import { chaveCerta } from '@/lib/crm/segredo'
+import { diaLisboa } from '@/lib/crm/estatisticas'
+import { buscarGastosDaMeta, buscarLeadsDaMeta } from '@/lib/crm/meta'
+
+export const dynamic = 'force-dynamic'
+export const maxDuration = 120
+
+// POST -> vai à Meta buscar os pedidos dos formulários do Facebook (viram leads) e o gasto das campanhas (página Marketing).
+// A Vercel chama isto de 15 em 15 minutos (vercel.json, "schedules"). Sem META_TOKEN não faz nada.
+export async function POST(req: Request) {
+  if (process.env.CRON_SECRET && !chaveCerta(req.headers.get('authorization'), `Bearer ${process.env.CRON_SECRET}`)) {
+    return NextResponse.json({ error: 'sem_chave' }, { status: 401 })
+  }
+  if (!process.env.META_TOKEN) return NextResponse.json({ ligado: false })
+  try {
+    await ligarBD()
+    // Uma parte com erro não pode impedir a outra
+    const [leads, gastos] = await Promise.allSettled([buscarLeadsDaMeta(), buscarGastosDaMeta(diaLisboa(new Date()))])
+    for (const r of [leads, gastos]) if (r.status === 'rejected') console.error('Erro na ligação à Meta:', r.reason?.message ?? r.reason)
+    const n = (r: PromiseSettledResult<number>) => (r.status === 'fulfilled' ? r.value : null)
+    return NextResponse.json({ ligado: true, leads: n(leads), gastos: n(gastos) }, { status: n(leads) === null || n(gastos) === null ? 502 : 200 })
+  } catch (e) {
+    console.error('Erro na ligação à Meta:', e)
+    return NextResponse.json({ error: 'Erro' }, { status: 500 })
+  }
+}
