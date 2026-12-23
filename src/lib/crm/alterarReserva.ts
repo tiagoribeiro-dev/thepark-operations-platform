@@ -8,8 +8,6 @@ import { horasCheias } from './campos'
 export const PRAZO_HORAS = 48
 export const MAX_PESSOAS = 18 // 3 campos de 6
 export const TIPOS_ALTERAVEIS = ['experience', 'kids_party']
-// As horas que o site deixa escolher (10:00 a 20:00, a última hora a que uma reserva pode começar)
-export const HORAS_SITE = Array.from({ length: 41 }, (_, i) => `${String(10 + Math.floor(i / 4)).padStart(2, '0')}:${String((i % 4) * 15).padStart(2, '0')}`)
 export const CLIENTE_SITE = { id: '', nome: 'Cliente (no site)' }
 
 const assinatura = (id: number) => createHmac('sha256', process.env.WORDPRESS_WEBHOOK_SECRET ?? '').update(`alterar:${id}`).digest('hex').slice(0, 32)

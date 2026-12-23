@@ -3,7 +3,8 @@ import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { editarBooking } from '@/lib/crm/editarBooking'
-import { aTempo, CLIENTE_SITE, ehPack, encomendaDoToken, horasCheiasSem, HORAS_SITE, MAX_PESSOAS, podeAlterar, TIPOS_ALTERAVEIS } from '@/lib/crm/alterarReserva'
+import { aTempo, CLIENTE_SITE, ehPack, encomendaDoToken, horasCheiasSem, MAX_PESSOAS, podeAlterar, TIPOS_ALTERAVEIS } from '@/lib/crm/alterarReserva'
+import { horasDoSite } from '@/lib/crm/campos'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   if (!id || !mongoose.Types.ObjectId.isValid(String(c?.b))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   const data = String(c.data ?? '')
   const hora = String(c.hora ?? '')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !HORAS_SITE.includes(hora)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(data) || !/^\d{2}:\d{2}$/.test(hora)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   try {
     await ligarBD()
     const b: any = await Booking.findOne({ _id: c.b, 'encomenda.id': id, origem: 'website', tipo: { $in: TIPOS_ALTERAVEIS } }).lean()
@@ -28,6 +29,7 @@ export async function POST(req: Request) {
     if (!aTempo(data, hora)) return NextResponse.json({ error: 'prazo_novo' }, { status: 409 })
     const mudaLugar = data !== b.data || hora !== b.hora
     if (!mudaLugar && pessoas === b.pessoas) return NextResponse.json({ error: 'igual' }, { status: 400 })
+    if (mudaLugar && !horasDoSite(b.tipo, pessoas).includes(hora)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
     if ((await horasCheiasSem(data, pessoas, String(b._id))).includes(hora)) return NextResponse.json({ error: 'cheio' }, { status: 409 })
 
     // Noutro dia ou hora os campos escolhidos pela equipa já não valem
