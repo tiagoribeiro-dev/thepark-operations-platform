@@ -1,11 +1,13 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useState, type ComponentType, type ReactNode, type SVGProps } from 'react'
+import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { ArrowPathIcon, ArrowUpTrayIcon, BellAlertIcon, CheckCircleIcon, ClipboardDocumentListIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PhoneIcon, PlusIcon, XMarkIcon } from '@heroicons/react/24/outline'
+import { ArrowUpTrayIcon, BellAlertIcon, CheckCircleIcon, ClipboardDocumentListIcon, ClockIcon, EnvelopeIcon, LockClosedIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, normalizarRole } from '@/lib/permissoes'
 import { useTextosEnquiry, corFase, corParada, dataPT, haQuanto, hoje } from './leads/textos'
+import LeadsPorLigar from './LeadsPorLigar'
+import Painel from './Painel'
 
 type Lead = { _id: string; nome: string; empresa?: string; fase: string }
 type Resumo = {
@@ -21,13 +23,11 @@ const TXT = {
   pt: {
     titulo: 'O que precisa de atenção', abertas: 'Leads abertas', novas: 'Novas, por contactar', paradas: 'Paradas há 3 dias ou mais', contas: 'Contas', contas30: '{n} novas em 30 dias',
     p_emails: 'Respostas de clientes por ler', p_follow: 'Clientes para voltar a contactar', p_paradas: 'Leads paradas há mais tempo', p_bloq: 'Pré-reservas à espera de resposta', p_aceites: 'Pré-reservas aceites: fazer a reserva', p_tarefas: 'Tarefas por fazer',
-    p_ligar: 'Leads por ligar', ligar_nota: 'Perdidas, com a data por vir', ligar_a: 'Ligar a {n}', remover: 'Remover', remover_a: 'Remover {n} das leads por ligar', a_remover: 'A remover...', removida: '{n} saiu das leads por ligar.', anular: 'Anular', a_anular: 'A anular...', erro_ligar: 'Não foi possível. Tente outra vez.',
     nada: 'Está tudo em dia.', minhas: 'As minhas', todas: 'Todas', ate: 'até {d}', acabou: 'prazo acabou', importar: 'Importar dados', erro: 'Não foi possível carregar. Atualize a página.', ver: 'Ver todas',
   },
   en: {
     titulo: 'What needs attention', abertas: 'Open leads', novas: 'New, not contacted', paradas: 'Stalled 3 days or more', contas: 'Accounts', contas30: '{n} new in 30 days',
     p_emails: 'Unread customer replies', p_follow: 'Follow-ups to do', p_paradas: 'Longest stalled leads', p_bloq: 'Holds waiting for an answer', p_aceites: 'Accepted holds: make the booking', p_tarefas: 'Tasks to do',
-    p_ligar: 'Leads to call', ligar_nota: 'Lost, date still to come', ligar_a: 'Call {n}', remover: 'Remove', remover_a: 'Remove {n} from the leads to call', a_remover: 'Removing...', removida: '{n} is off the leads to call.', anular: 'Undo', a_anular: 'Undoing...', erro_ligar: 'That did not work. Try again.',
     nada: 'All up to date.', minhas: 'Mine', todas: 'All', ate: 'until {d}', acabou: 'hold ended', importar: 'Import data', erro: 'Could not load. Refresh the page.', ver: 'View all',
   },
 }
@@ -114,7 +114,7 @@ export default function CrmInicio() {
             ))}
           </Painel>
 
-          {gestor && <LeadsPorLigar tt={tt} t={t} />}
+          {gestor && <LeadsPorLigar />}
 
           <Painel icone={BellAlertIcon} titulo={tt.p_follow} n={r.followUps.length} vazio={tt.nada}>
             {r.followUps.map(l => (
@@ -171,78 +171,5 @@ export default function CrmInicio() {
         </div>
       )}
     </div>
-  )
-}
-
-type PorLigar = { _id: string; nome: string; telefone: string; tipoEvento?: string; data: string }
-
-/** Pedidos perdidos com a data ainda por vir: dá para ligar e para remover (a lead continua igual no CRM) */
-function LeadsPorLigar({ tt, t }: { tt: (typeof TXT)['pt']; t: ReturnType<typeof useTextosEnquiry> }) {
-  const [lista, setLista] = useState<PorLigar[] | null>(null)
-  const [aFazer, setAFazer] = useState('') // id da lead que está a sair ou a voltar
-  const [removida, setRemovida] = useState<PorLigar | null>(null)
-  const [erro, setErro] = useState(false)
-
-  const ler = () => fetch('/api/crm/ligar').then(x => (x.ok ? x.json() : Promise.reject())).then(setLista)
-  useEffect(() => { ler().catch(() => setErro(true)) }, [])
-
-  const mudar = async (l: PorLigar, remover: boolean) => {
-    setAFazer(l._id); setErro(false)
-    try {
-      const r = await fetch('/api/crm/ligar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: l._id, remover }) })
-      if (!r.ok) throw new Error()
-      setRemovida(remover ? l : null)
-      await ler()
-    } catch { setErro(true) } finally { setAFazer('') }
-  }
-
-  const daqui14 = new Date(Date.now() + 14 * 86_400_000).toISOString().slice(0, 10)
-  return (
-    <Painel icone={PhoneIcon} titulo={tt.p_ligar} n={lista?.length} vazio={lista ? tt.nada : ''} extra={<span className="text-xs font-normal text-gray-500 text-right">{tt.ligar_nota}</span>} aviso={
-      <div aria-live="polite">
-        {erro && <p className="mb-2 text-sm text-red-700">{tt.erro_ligar}</p>}
-        {removida && (
-          <p className="mb-2 flex items-center gap-3 rounded-md bg-green-50 px-3 py-2 text-sm text-green-900">
-            <span className="mr-auto">{tt.removida.replace('{n}', removida.nome)}</span>
-            <button onClick={() => mudar(removida, false)} disabled={!!aFazer} className="font-semibold underline disabled:opacity-60">{aFazer === removida._id ? tt.a_anular : tt.anular}</button>
-          </p>
-        )}
-      </div>
-    }>
-      {(lista ?? []).map(l => (
-        <div key={l._id} className="flex items-center gap-2 py-1.5">
-          <Link href={`/crm/leads/${l._id}`} className="min-w-0 flex-1 rounded-md px-2 py-1 -mx-2 hover:bg-gray-50">
-            <span className="block truncate text-sm font-medium text-gray-900">{l.nome}</span>
-            <span className="block truncate text-xs text-gray-500">
-              <span className={l.data <= daqui14 ? 'font-semibold text-red-700' : ''}>{dataPT(l.data)}</span>{l.tipoEvento ? ` · ${t.tiposEvento[l.tipoEvento]}` : ''}
-            </span>
-          </Link>
-          <a href={`tel:${l.telefone.replace(/[^\d+]/g, '').replace(/^351(?=\d{9}$)/, '+351')}`} aria-label={tt.ligar_a.replace('{n}', l.nome)} className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-md bg-park-50 px-2.5 text-sm font-semibold text-park-800 hover:bg-park-100">
-            <PhoneIcon className="h-4 w-4" aria-hidden />{l.telefone}
-          </a>
-          <button onClick={() => mudar(l, true)} disabled={!!aFazer} aria-label={tt.remover_a.replace('{n}', l.nome)} className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-md border border-gray-300 px-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-60">
-            {aFazer === l._id ? <ArrowPathIcon className="h-4 w-4 animate-spin" aria-hidden /> : <XMarkIcon className="h-4 w-4" aria-hidden />}
-            <span className="hidden sm:inline">{aFazer === l._id ? tt.a_remover : tt.remover}</span>
-          </button>
-        </div>
-      ))}
-    </Painel>
-  )
-}
-
-function Painel({ icone: Icone, titulo, n, vazio, ver, extra, aviso, children }: {
-  icone: ComponentType<SVGProps<SVGSVGElement>>; titulo: string; n?: number; aviso?: ReactNode; vazio: string; ver?: [string, string]; extra?: ReactNode; children: ReactNode[]
-}) {
-  return (
-    <section className="bg-white rounded-lg border border-gray-200 p-4">
-      <h2 className="flex items-center gap-2 font-semibold text-gray-800 mb-2">
-        <Icone className="h-5 w-5 text-park-600" />
-        <span className="mr-auto">{titulo} ({n ?? '…'})</span>
-        {extra}
-        {ver && !!n && <Link href={ver[0]} className="text-xs font-normal text-park-700 hover:underline">{ver[1]}</Link>}
-      </h2>
-      {aviso}
-      {children.length === 0 ? <p className="text-sm text-gray-400">{vazio}</p> : <div className="divide-y divide-gray-100 max-h-96 overflow-y-auto overflow-x-hidden px-2 -mx-2">{children}</div>}
-    </section>
   )
 }

@@ -14,3 +14,9 @@ export function umaPorPessoa<T extends { email?: string; telefone?: string; data
     return true
   })
 }
+
+/** Quem tem outro dia marcado para ligar vai para o fim da lista, até esse dia chegar */
+export function adiadasNoFim<T extends { dataLimite?: string }>(leads: T[], hoje: string) {
+  const espera = (l: T) => (l.dataLimite ?? '') > hoje
+  return [...leads.filter(l => !espera(l)), ...leads.filter(espera).sort((a, b) => a.dataLimite!.localeCompare(b.dataLimite!))]
+}

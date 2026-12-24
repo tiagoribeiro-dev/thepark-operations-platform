@@ -1,15 +1,17 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Enquiry, { FASES_FECHADAS } from '@/models/crm/Enquiry'
+import Atividade from '@/models/crm/Atividade'
 import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestorCrm } from '@/lib/permissoesServidor'
-import { MOTIVOS_A_LIGAR, umaPorPessoa } from '@/lib/crm/ligar'
+import { adiadasNoFim, MOTIVOS_A_LIGAR, umaPorPessoa } from '@/lib/crm/ligar'
 import { quem, registarHistorico } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
 
-// GET -> a quem telefonar: leads perdidas com a data ainda por vir (quadrado "Leads por ligar" do Início do CRM)
+// GET -> a quem telefonar: leads perdidas com a data ainda por vir (quadrado "Leads por ligar" do Início do CRM).
+// O que se responde a cada chamada grava-se nas rotas da lead (atividades e PATCH).
 export async function GET() {
   const { erro } = await exigirGestorCrm()
   if (erro) return erro
@@ -20,9 +22,9 @@ export async function GET() {
     const umAno = `${agora.getFullYear() + 1}${hoje.slice(4)}` // datas mais longe são enganos (há uma de 2040)
     const leads = await Enquiry.find({
       fase: 'lost', dataPretendida: { $gt: hoje, $lte: umAno }, motivoPerda: { $in: MOTIVOS_A_LIGAR }, telefone: { $gt: '' }, naoLigar: { $exists: false },
-    }).select('nome apelido email telefone tipoEvento dataPretendida').lean<any[]>()
+    }).select('nome apelido email telefone tipoEvento dataPretendida dataLimite motivoPerda').lean<any[]>()
     const emails = leads.map(l => l.email).filter(Boolean)
-    const [comOutra, comReserva] = await Promise.all([
+    const [comOutra, comReserva, chamadas] = await Promise.all([
       // A mesma pessoa já está a ser tratada noutra lead, já marcou, já disse que não, ou foi removida daqui
       Enquiry.distinct('email', {
         email: { $in: emails },
@@ -34,9 +36,13 @@ export async function GET() {
         ],
       }),
       Booking.distinct('emailCliente', { emailCliente: { $in: emails }, data: { $gte: hoje }, estado: { $nin: ['cancelled', 'no_show'] } }),
+      Atividade.find({ entidade: 'enquiry', tipo: 'call', entidadeId: { $in: leads.map(l => String(l._id)) } }).sort({ createdAt: 1 }).select('entidadeId resultado createdAt utilizador.nome').lean<any[]>(),
     ])
-    return NextResponse.json(umaPorPessoa(leads, [...comOutra, ...comReserva]).map(l => ({
+    const porLead = new Map<string, { n: number; resultado: string; quando: Date; quem: string }>() // a última chamada e quantas foram
+    for (const c of chamadas) porLead.set(c.entidadeId, { n: (porLead.get(c.entidadeId)?.n ?? 0) + 1, resultado: c.resultado, quando: c.createdAt, quem: c.utilizador?.nome ?? '' })
+    return NextResponse.json(adiadasNoFim(umaPorPessoa(leads, [...comOutra, ...comReserva]), hoje).map(l => ({
       _id: String(l._id), nome: [l.nome, l.apelido].filter(Boolean).join(' '), telefone: l.telefone, tipoEvento: l.tipoEvento, data: l.dataPretendida,
+      dataLimite: l.dataLimite, motivoPerda: l.motivoPerda, chamadas: porLead.get(String(l._id)),
     })))
   } catch (e) {
     console.error('Erro nas leads por ligar:', e)
