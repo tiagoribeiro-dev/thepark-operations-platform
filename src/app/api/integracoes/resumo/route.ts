@@ -25,7 +25,7 @@ export async function GET(req: Request) {
   }
 }
 
-// POST -> manda o resumo da manhã. A Vercel chama isto às 9h de Lisboa (vercel.json, "schedules"). Sem RESUMO_EMAILS não faz nada.
+// POST -> manda o resumo da manhã. A Vercel chama isto às 9h de Lisboa e outra vez a cada 15 minutos até às 10h, para o caso de falhar: só sai um por dia (vercel.json, "schedules"). Sem RESUMO_EMAILS não faz nada.
 export async function POST(req: Request) {
   if (process.env.CRON_SECRET && !chaveCerta(req.headers.get('authorization'), `Bearer ${process.env.CRON_SECRET}`)) {
     return NextResponse.json({ error: 'sem_chave' }, { status: 401 })

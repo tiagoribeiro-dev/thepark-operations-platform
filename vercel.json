@@ -10,7 +10,7 @@
       "path": "/api/inquerito/enviar"
     },
     "resumo-da-manha": {
-      "schedule": "0 9 * * *",
+      "schedule": "*/15 9 * * *",
       "timezone": "Europe/Lisbon",
       "path": "/api/integracoes/resumo"
     }
