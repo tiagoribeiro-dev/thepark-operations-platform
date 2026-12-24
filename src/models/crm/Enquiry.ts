@@ -85,6 +85,7 @@ const EnquirySchema = new Schema(
     referenciaExterna: { type: String },
 
     criadoPor: { id: String, nome: String },
+    naoLigar: { type: new Schema({ por: { id: String, nome: String }, em: Date }, { _id: false }), default: undefined }, // removida das "Leads por ligar" do Início
     apagada: { type: new Schema({ por: { id: String, nome: String }, em: Date }, { _id: false }), default: undefined }, // em "Leads apagadas"
   },
   { timestamps: true, collection: 'crm_enquiries' },

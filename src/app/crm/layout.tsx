@@ -21,7 +21,6 @@ const SEPARADORES: { href: string; titulo: Chave }[] = [
   { href: '/crm/accounts', titulo: 'crm_nav_clients' },
   { href: '/crm/empresas', titulo: 'crm_nav_companies' },
   { href: '/crm/leads', titulo: 'crm_nav_enquiries' },
-  { href: '/crm/ligar', titulo: 'crm_nav_calls' },
   { href: '/crm/checkin', titulo: 'crm_nav_checkin' },
   { href: '/crm/dashboards', titulo: 'crm_nav_dashboards' },
   { href: '/crm/reports', titulo: 'crm_nav_reports' },
