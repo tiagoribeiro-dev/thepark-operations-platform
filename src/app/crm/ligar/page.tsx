@@ -112,7 +112,7 @@ export default function ListaParaLigar() {
           <div className="min-w-[12rem] flex-1">
             <Link href={`/crm/leads/${l._id}`} className="font-semibold text-gray-900 hover:text-park-700 hover:underline">{nome(l)}</Link>
             <p className="text-sm text-gray-600">
-              {[l.empresa, t.tiposEvento[l.tipoEvento ?? ''], l.pessoas ? tt.pessoas.replace('{n}', String(l.pessoas)) : ''].filter(Boolean).join(' · ')}
+              {[/\(Legacy Account\)/i.test(l.empresa ?? '') ? '' : l.empresa, t.tiposEvento[l.tipoEvento ?? ''], l.pessoas ? tt.pessoas.replace('{n}', String(l.pessoas)) : ''].filter(Boolean).join(' · ')}
             </p>
             {l.chamadas && (
               <p className="text-xs text-gray-500">
@@ -121,7 +121,7 @@ export default function ListaParaLigar() {
             )}
             {(l.dataLimite ?? '') > hojeISO() && <p className="text-xs font-semibold text-amber-800">{tt.volta.replace('{d}', dataPT(l.dataLimite))}</p>}
           </div>
-          <a href={`tel:${l.telefone.replace(/[^\d+]/g, '')}`} aria-label={tt.ligar_a.replace('{n}', nome(l))} className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-md bg-park-50 text-park-800 font-semibold hover:bg-park-100 whitespace-nowrap">
+          <a href={`tel:${l.telefone.replace(/[^\d+]/g, '').replace(/^351(?=\d{9}$)/, '+351')}`} aria-label={tt.ligar_a.replace('{n}', nome(l))} className="inline-flex items-center gap-2 min-h-[40px] px-3 rounded-md bg-park-50 text-park-800 font-semibold hover:bg-park-100 whitespace-nowrap">
             <PhoneIcon className="h-5 w-5" aria-hidden />{l.telefone}
           </a>
           <div className="flex flex-wrap gap-2">
