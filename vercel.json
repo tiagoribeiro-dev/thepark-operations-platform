@@ -8,6 +8,11 @@
     "email-depois-da-visita": {
       "schedule": "*/15 * * * *",
       "path": "/api/inquerito/enviar"
+    },
+    "resumo-da-manha": {
+      "schedule": "0 9 * * *",
+      "timezone": "Europe/Lisbon",
+      "path": "/api/integracoes/resumo"
     }
   }
 }

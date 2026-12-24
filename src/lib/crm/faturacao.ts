@@ -74,6 +74,18 @@ export type DocReserva = DocLigado & { modo: string; ligados: DocLigado[] }
 export const procurarDocumento = async (numero: string) =>
   (await pos<Documento[]>(`documents/?mode=normal&q=${encodeURIComponent(numeroDoc(numero))}`))?.find(x => semEspacos(x.number) === semEspacos(numero))
 
+type DocDoDia = { number: string; status?: string; amount_gross: string; date: string }
+/** Faturado em cêntimos, com IVA: faturas menos notas de crédito. Os anulados, os recibos (a fatura já conta) e os orçamentos ficam de fora. */
+export function somarFaturado(docs: DocDoDia[]) {
+  const validos = docs.filter(d => d.status !== 'A')
+  const faturasDoDia = validos.filter(d => eFatura(d.number))
+  const soma = (l: DocDoDia[]) => l.reduce((s, d) => s + Math.round(Number(d.amount_gross) * 100), 0)
+  return { n: faturasDoDia.length, centimos: soma(faturasDoDia) - soma(validos.filter(d => /^NC/.test(semEspacos(d.number)))) }
+}
+/** Tudo o que se faturou no Cloudware entre os dois dias: balcão, Office e site. */
+// shortcut: lê até 1000 documentos (em dezembro foram uns 300 em 23 dias); passar a ler por páginas se um mês lá chegar
+export const documentosEntre = async (de: string, ate: string) => (await pos<DocDoDia[]>(`documents/?mode=normal&since=${de}&until=${ate}&per_page=1000`)) ?? []
+
 /** Todos os documentos da reserva no Cloudware: as faturas (do Office ou escritas à mão nos pagamentos), os juntados à mão
  *  (orçamentos, pró-formas...) e, de cada um, os que o Cloudware lhe ligou (recibos, notas de crédito...). */
 export async function documentosDaReserva(b: any): Promise<DocReserva[]> {
