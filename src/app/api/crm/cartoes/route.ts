@@ -4,41 +4,30 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { eGestor } from '@/lib/permissoes'
 import { quem } from '@/lib/crm/historico'
-import { arrumarCodigo, lerCartao, type Cartao } from '@/lib/crm/cartoes'
+import { arrumarCodigo } from '@/lib/crm/cartoes'
+import { ErroCartao, pedirCartoes } from '@/lib/crm/cartoesSite'
 
 export const dynamic = 'force-dynamic'
 
 // Um código é dinheiro: os funcionários só veem o cartão de que sabem o código e só podem descontar. O resto é para admins e managers.
-const SITE = process.env.WORDPRESS_URL || 'https://thepark.pt'
 const ACOES = ['criar', 'saldo', 'prazo', 'bloquear', 'desbloquear', 'meses']
 const falha = (error: string, status: number) => NextResponse.json({ error }, { status })
 
 async function noSite(pedido: object) {
   try {
-    const r = await fetch(`${SITE}/?rest_route=/thepark/v1/cartoes`, {
-      method: 'POST',
-      cache: 'no-store',
-      redirect: 'error',
-      signal: AbortSignal.timeout(20_000),
-      headers: { 'Content-Type': 'application/json', 'X-ThePark-Secret': process.env.WORDPRESS_WEBHOOK_SECRET ?? '' },
-      body: JSON.stringify(pedido),
-    })
-    const j = await r.json()
-    if (!r.ok) {
-      if ([400, 404, 409].includes(r.status) && typeof j?.error === 'string') return falha(j.error, r.status)
-      throw new Error(`site ${r.status} ${j?.code ?? j?.error ?? ''}`)
-    }
-    const cartoes: Cartao[] = j.cartoes.map(lerCartao)
-    // A venda que cada um tem no Office
+    const { meses, cartoes } = await pedirCartoes(pedido)
+    // A venda que cada um tem no Office: a compra no site, ou a venda daqui que criou o código
     await ligarBD()
     const refs = cartoes.flatMap(c => (c.encomenda ? [`woo-${c.encomenda.id}-presente`] : []))
-    const vendas: any[] = refs.length ? await Booking.find({ referenciaExterna: { $in: refs } }).select('numero referenciaExterna').lean() : []
+    const codigos = cartoes.filter(c => !c.encomenda).map(c => c.codigo)
+    const vendas: any[] = cartoes.length ? await Booking.find({ $or: [{ referenciaExterna: { $in: refs } }, { 'cartoes.codigo': { $in: codigos } }] }).select('numero referenciaExterna cartoes.codigo').lean() : []
     for (const c of cartoes) {
-      const v = vendas.find(x => c.encomenda && x.referenciaExterna === `woo-${c.encomenda.id}-presente`)
+      const v = vendas.find(x => (c.encomenda ? x.referenciaExterna === `woo-${c.encomenda.id}-presente` : x.cartoes?.some((y: any) => y.codigo === c.codigo)))
       if (v) c.venda = { id: String(v._id), numero: v.numero }
     }
-    return NextResponse.json({ meses: j.meses, cartoes })
+    return NextResponse.json({ meses, cartoes })
   } catch (e) {
+    if (e instanceof ErroCartao) return falha(e.motivo, e.status)
     console.error('Erro nos cartões presente:', e)
     return falha('site', 502)
   }

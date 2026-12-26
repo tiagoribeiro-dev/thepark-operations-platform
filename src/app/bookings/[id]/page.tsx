@@ -19,6 +19,7 @@ import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
 import { textoDivisao } from '@/lib/crm/responsaveis'
 import PainelPacks from './PainelPacks'
+import Codigos, { criarCodigos, type CartaoVisto } from '../Codigos'
 import type { Packs } from '@/lib/crm/packs'
 import Ocorrencias from '../Ocorrencias'
 import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBooking } from '../FormBooking'
@@ -53,6 +54,7 @@ type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
+type Presentes = { cartoes: CartaoVisto[]; porCriar: number } // cartões presente vendidos aqui: os códigos feitos e quantos faltam
 type PorFaturar = { bruto: number; emFalta: number; linhas: string[] } // o que ainda não está em nenhuma fatura
 type Participantes = { de: number; para: number; emFalta: number; sobram: number; semProdutos: boolean; campos: number }
 
@@ -77,6 +79,7 @@ export default function PaginaBooking() {
   const [checkins, setCheckins] = useState(0)
   const [tarefasAbertas, setTarefasAbertas] = useState(0)
   const [packs, setPacks] = useState<Packs>({})
+  const [presentes, setPresentes] = useState<Presentes>({ cartoes: [], porCriar: 0 })
   const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
   const [checkin, setCheckin] = useState<{ id: string; fonte: string; notas: string } | null>(null)
   const [aFazerCheckin, setAFazerCheckin] = useState(false)
@@ -96,6 +99,7 @@ export default function PaginaBooking() {
     setCheckins(j.checkins)
     setTarefasAbertas(j.tarefasAbertas ?? 0)
     setPacks(j.packs ?? {})
+    setPresentes({ cartoes: j.cartoes, porCriar: j.cartoesPorCriar })
     setListaCheckins(j.listaCheckins ?? [])
     setCheckin(j.checkin)
     setEstadoPagina('ok')
@@ -296,7 +300,7 @@ export default function PaginaBooking() {
           </div>
 
           <div className="space-y-4">
-            <PainelProdutos id={id} b={b} aoMudar={carregar} />
+            <PainelProdutos id={id} b={b} presentes={presentes} emFalta={tot.emFalta} aoMudar={carregar} />
             {!gratis && <><Secao titulo={t.sec_financeiro}>
               <dl className="text-sm divide-y divide-gray-100">
                 <Linha rotulo={t.subtotal} valor={euros(tot.subtotal)} />
@@ -368,7 +372,7 @@ export default function PaginaBooking() {
 const divisao = (b: Booking) => textoDivisao(b.criouLead, b.partilha ?? (b.criadoPor?.id ? [{ id: b.criadoPor.id, nome: b.criadoPor.nome ?? '' }] : []))
 
 function nomeCampo(t: TextosBooking, campo: string) {
-  const extra: Record<string, string> = { venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto, encomenda: t.sec_encomenda }
+  const extra: Record<string, string> = { cartao: t.categorias.gift_card, venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto, encomenda: t.sec_encomenda }
   return extra[campo] ?? ((t as any)[campo] as string) ?? campo
 }
 
@@ -470,16 +474,26 @@ function Linha({ rotulo, valor, forte, vermelho }: { rotulo: string; valor: stri
 }
 
 // Booking Products: lista + juntar produtos do catálogo
-function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: () => Promise<void> }) {
+function PainelProdutos({ id, b, presentes, emFalta, aoMudar }: { id: string; b: Booking; presentes: Presentes; emFalta: number; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const eu = useSession().data?.user
   const [aJuntar, setAJuntar] = useState(false)
+  const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
   const tirar = async (linha: string) => {
     const r = await fetch(`/api/crm/bookings/${id}/linhas?linha=${linha}`, { method: 'DELETE' })
-    if (!r.ok) setErro(r.status === 409 ? t.faturada : t.erro)
+    const j = await r.json().catch(() => null)
+    setErro(r.ok ? '' : j?.error === 'cartao' ? t.gc_tem_codigo : r.status === 409 ? t.faturada : t.erro)
     await aoMudar()
+  }
+
+  const criarCodigo = async () => {
+    setACriar(true)
+    const r = await criarCodigos(id)
+    setErro(r.erro === undefined ? '' : t.gc_erros[r.erro] ?? t.erro)
+    await aoMudar()
+    setACriar(false)
   }
 
   return (
@@ -516,6 +530,13 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
             ))}
           </tbody>
         </table>
+      )}
+      {presentes.cartoes.length > 0 && <div className="mb-3"><Codigos cartoes={presentes.cartoes} /></div>}
+      {presentes.porCriar > 0 && b.estado !== 'cancelled' && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <span>{t.gc_falta.replace('{n}', String(presentes.porCriar))}{emFalta > 0 ? `. ${t.gc_erros.por_pagar}` : ''}</span>
+          {emFalta <= 0 && <button type="button" onClick={criarCodigo} disabled={aCriar} className="px-4 py-2 font-semibold rounded-lg bg-park-600 text-white hover:bg-park-700 disabled:opacity-40">{aCriar ? t.gc_a_criar : t.gc_criar_codigo}</button>}
+        </div>
       )}
       <button type="button" onClick={() => setAJuntar(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-park-300 text-park-800 font-semibold hover:bg-park-50">
         <PlusIcon className="h-5 w-5" />{t.juntar_produtos}

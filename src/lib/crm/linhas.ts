@@ -21,6 +21,7 @@ export async function linhasDosItens(itens: any, autor: Autor, hora: unknown = '
     if (!p) return null
     const precoCentimos = precoUnitario(p, i.quantidade)
     if (!(desconto >= 0 && desconto <= precoCentimos * i.quantidade)) return null
+    if (desconto && p.categoria === 'gift_card') return null // como no site: o código vale o preço todo
     linhas.push({
       produto: p._id, nome: p.nome as string, quantidade: i.quantidade as number, precoCentimos, taxaIva: p.taxaIva as number, descontoCentimos: desconto,
       hora: typeof hora === 'string' && HORA.test(hora) ? hora : '', utilizador: autor,

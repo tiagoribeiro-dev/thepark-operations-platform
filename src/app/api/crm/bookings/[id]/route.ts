@@ -12,6 +12,8 @@ import { totais, sincronizarReserva, SEM_FATURA } from '@/lib/crm/bookings'
 import { emVoucher, faturas, porFaturar } from '@/lib/crm/faturacao'
 import { editarBooking } from '@/lib/crm/editarBooking'
 import { packsDaReserva } from '@/lib/crm/packs'
+import { cartoesPorCriar, cartoesVisiveis } from '@/lib/crm/cartoes'
+import { produtosCartao } from '@/lib/crm/cartoesSite'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 
 export const dynamic = 'force-dynamic'
@@ -21,21 +23,23 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> booking + totais + histórico + nº de check-ins feitos
 export async function GET(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
-    const booking: any = await Booking.findById(params.id)
+    const { cartoes = [], ...booking }: any = await Booking.findById(params.id)
+      .select('+cartoes')
       .populate('cliente', 'nome apelido')
       .populate('enquiry', 'numero')
       .populate('reservaDe', 'numero nomeCliente')
-      .lean()
-    if (!booking) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    const [historico, reserva, tarefasAbertas] = await Promise.all([
+      .lean() ?? {}
+    if (!booking._id) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    const [historico, reserva, tarefasAbertas, presentes] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
       booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime marketingSource marketingNotes').lean() : null,
       Atividade.countDocuments({ entidade: 'booking', entidadeId: params.id, tipo: 'task', concluida: false }), // ex. nota baixa no inquérito
+      produtosCartao(booking.linhas),
     ])
     const resto = porFaturar(booking)
     return NextResponse.json({
@@ -47,6 +51,8 @@ export async function GET(_req: Request, { params }: Ctx) {
       historico,
       tarefasAbertas,
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
+      cartoes: cartoesVisiveis(cartoes, sessao.user),
+      cartoesPorCriar: cartoesPorCriar({ ...booking, cartoes }, presentes).length,
       checkin: reserva && { id: String((reserva as any)._id), fonte: (reserva as any).marketingSource ?? '', notas: (reserva as any).marketingNotes ?? '' },
       checkins: (reserva as any)?.clients?.length ?? 0,
       // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)

@@ -4,7 +4,7 @@ import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'reac
 import { useSession } from 'next-auth/react'
 import { eGestor } from '@/lib/permissoes'
 import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
-import { arrumarCodigo, estadoCartao, ESTADOS_CARTAO, type Cartao } from '@/lib/crm/cartoes'
+import { arrumarCodigo, estadoCartao, ESTADOS_CARTAO, prazoEm, type Cartao } from '@/lib/crm/cartoes'
 import { useTextosBooking, euros, dataPT, hojeISO, paraCentimos, somarDias } from '../textos'
 import { postJSON } from '../Loja'
 import { dia, dinheiro } from '@/lib/excel'
@@ -14,12 +14,7 @@ const COR: Record<string, string> = { ativo: 'bg-green-100 text-green-800', usad
 const campo = 'px-3 py-2 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
 const botao = 'px-5 py-2 text-sm font-semibold bg-park-600 text-white rounded-lg hover:bg-park-700 disabled:opacity-40'
 const outro = 'px-4 py-2 text-sm border border-gray-200 rounded-lg hover:bg-gray-50 disabled:opacity-40'
-const emMeses = (n: number) => {
-  if (!n) return ''
-  const d = new Date(`${hojeISO()}T12:00:00`)
-  d.setMonth(d.getMonth() + n)
-  return d.toLocaleDateString('sv-SE')
-}
+const emMeses = (n: number) => prazoEm(hojeISO(), n)
 
 // Cartões presente do site: códigos, saldos e prazos. Os funcionários só procuram um código e descontam.
 export default function CartoesPresente() {

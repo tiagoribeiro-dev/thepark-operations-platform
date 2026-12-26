@@ -71,7 +71,7 @@ export function useCarrinho(pessoasInicial = 1) {
   // Os descontos não se acumulam: um grupo que já tem os 10% não leva código, nem o leva um produto em promoção
   const precoDeGrupo = itens.some(x => precoSemDesconto(x.produto, x.quantidade) < x.produto.precoCentimos)
   // O código pode só valer para algumas categorias; nas outras nem se escolhe
-  const podeDesconto = (p: Produto) => !codigo || (!precoDeGrupo && !(p.desconto && estadoDesconto(p.desconto) === 'ativo') && (!codigo.categorias.length || codigo.categorias.includes(p.categoria)))
+  const podeDesconto = (p: Produto) => p.categoria !== 'gift_card' && (!codigo || (!precoDeGrupo && !(p.desconto && estadoDesconto(p.desconto) === 'ativo') && (!codigo.categorias.length || codigo.categorias.includes(p.categoria))))
   const temDesconto = (p: Produto) => podeDesconto(p) && !fora.includes(p._id)
   const mudarDesconto = (p: Produto) => setFora(l => (l.includes(p._id) ? l.filter(x => x !== p._id) : [...l, p._id]))
 

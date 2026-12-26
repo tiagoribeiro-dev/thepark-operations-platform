@@ -62,6 +62,12 @@ const BebidaSchema = new Schema(
   { _id: true },
 )
 
+// Cartão presente vendido no Office: o código que se criou no site para uma unidade da linha
+const CartaoSchema = new Schema(
+  { linha: Schema.Types.ObjectId, nome: String, valorCentimos: Number, codigo: String, validade: String, data: Date, utilizador: { id: String, nome: String } },
+  { _id: false },
+)
+
 // Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças; linhas e pagamentos = o que está nela
 const FaturaSchema = new Schema(
   {
@@ -123,6 +129,9 @@ const BookingSchema = new Schema(
     fatura: { type: FaturaSchema, default: undefined }, // a última
     documentos: { type: [String], default: undefined }, // nºs dos feitos no Cloudware e juntados à mão (FT, OT, PF, NC...)
     faturasAntigas: { type: [FaturaSchema], default: undefined }, // as anteriores (ex. antes de se juntarem mais pessoas)
+
+    cartoes: { type: [CartaoSchema], default: undefined, select: false }, // códigos = dinheiro: só vêm quando se pedem (ver cartoesVisiveis)
+    cartoesDesde: { type: Date }, // estão a ser criados agora
 
     // Birthday Party
     festa: {

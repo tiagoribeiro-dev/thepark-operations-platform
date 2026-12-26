@@ -45,8 +45,9 @@ export async function DELETE(req: Request, { params }: Ctx) {
   }
   try {
     await ligarBD()
-    const b: any = await Booking.findOne({ _id: params.id, 'linhas._id': linhaId }).lean()
+    const b: any = await Booking.findOne({ _id: params.id, 'linhas._id': linhaId }).select('+cartoes').lean()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
+    if (b.cartoes?.some((c: any) => String(c.linha) === linhaId)) return NextResponse.json({ error: 'cartao' }, { status: 409 }) // o código já foi dado
     const l = porFaturar(b).linhas.find(x => String(x._id) === linhaId) // as que já estão numa fatura não saem
     const r = l && (await Booking.updateOne({ _id: params.id, updatedAt: b.updatedAt, ...SEM_EMISSAO }, { $pull: { linhas: { _id: linhaId } } }))
     if (!r?.matchedCount) return NextResponse.json({ error: 'faturada' }, { status: 409 })

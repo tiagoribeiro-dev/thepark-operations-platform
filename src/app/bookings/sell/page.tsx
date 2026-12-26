@@ -6,8 +6,9 @@ import { CheckCircleIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking, euros, hojeISO } from '../textos'
 import { useCarrinho, usePagamento, EscolherProdutos, ResumoCarrinho, Pagamento, DadosFatura, Confirmar, FISCAL_VAZIO, BALCAO, METODOS, caixa, postJSON, emitirFatura, type Produto } from '../Loja'
 import { categoriaDaLinha } from '@/lib/crm/comissoes'
+import Codigos, { criarCodigos, type CartaoVisto } from '../Codigos'
 
-type Feita = { titulo: string; total: number | null; nota: string; ver?: { id: string; numero: string } }
+type Feita = { titulo: string; total: number | null; nota: string; cartoes?: CartaoVisto[]; ver?: { id: string; numero: string } }
 
 // Das experiências, aqui só se vende o Play Again
 const A_VENDA = ['experience', ...BALCAO]
@@ -74,12 +75,16 @@ export default function Venda() {
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : '')
         let nota = playAgain ? t.pa_de.replace('{n}', quem.trim()) : reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
-        if (real && pag.saiJa) {
-          const f = await emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome })
+        const [f, cod] = await Promise.all([
+          real && pag.saiJa ? emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome }) : null,
+          itens.some(x => x.produto.categoria === 'gift_card') ? criarCodigos(v._id) : null,
+        ])
+        if (f) {
           const fatura = f.erro !== undefined ? t.v_fatura_falhou.replace('{e}', f.erro || t.erro) : `${f.numero}. ${f.impressora ? t.v_fatura_ok : t.fat_impressora_off}`
           nota = [nota, fatura].filter(Boolean).join(' ')
         }
-        setFeita({ titulo: t.v_feita, total: v.total, nota, ver: { id: v._id, numero: v.numero } })
+        if (cod?.erro !== undefined) nota = [nota, t.gc_falhou.replace('{e}', t.gc_erros[cod.erro] ?? t.erro)].filter(Boolean).join(' ')
+        setFeita({ titulo: t.v_feita, total: v.total, nota, cartoes: cod?.erro === undefined ? cod?.cartoes : undefined, ver: { id: v._id, numero: v.numero } })
       }
       carrinho.limpar()
       pag.limpar()
@@ -101,6 +106,7 @@ export default function Venda() {
         <h1 className="text-2xl font-bold text-gray-900">{feita.titulo}</h1>
         {feita.total !== null && <p className="text-4xl font-bold text-park-700">{euros(feita.total)}</p>}
         {feita.nota && <p className="text-sm text-gray-600">{feita.nota}</p>}
+        {!!feita.cartoes?.length && <><p className="text-sm font-semibold text-gray-700">{t.gc_dar}</p><Codigos cartoes={feita.cartoes} /></>}
         <button onClick={() => setFeita(null)} className="w-full py-4 text-lg font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700">{t.v_outra}</button>
         {feita.ver && <Link href={`/bookings/${feita.ver.id}`} className="inline-block text-sm font-medium text-park-700 hover:underline">{t.v_ver} {feita.ver.numero}</Link>}
       </div>
