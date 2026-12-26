@@ -4,6 +4,7 @@ import mongoose from 'mongoose'
 import Produto from '@/models/crm/Produto'
 import { METODOS_PAGAMENTO } from '@/models/crm/Booking'
 import { precoUnitario } from './precos'
+import { ESPUMANTE } from './grupos'
 
 type Autor = { id: string; nome: string }
 const HORA = /^\d{2}:\d{2}$/
@@ -18,7 +19,7 @@ export async function linhasDosItens(itens: any, autor: Autor, hora: unknown = '
   for (const i of itens) {
     const p = produtos.find(x => String(x._id) === String(i.produtoId))
     const desconto = Math.round(Number(i.descontoCentimos ?? 0))
-    if (!p) return null
+    if (!p || p.codigo === ESPUMANTE) return null
     const precoCentimos = precoUnitario(p, i.quantidade)
     if (!(desconto >= 0 && desconto <= precoCentimos * i.quantidade)) return null
     if (desconto && p.categoria === 'gift_card') return null // como no site: o código vale o preço todo

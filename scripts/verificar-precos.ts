@@ -3,7 +3,7 @@ import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais } from '../src/lib/crm/precos'
 import { CATALOGO_SITE, ofertaPeloNome, produtoDaOferta, PRODUTOS_WOO } from '../src/lib/crm/catalogoSite'
-import { DESCONTO_GRUPO, faltaAoGrupo, PRODUTOS_PACK } from '../src/lib/crm/grupos'
+import { DESCONTO_GRUPO, ESPUMANTE, faltaAoGrupo, naoServe, PRODUTOS_PACK } from '../src/lib/crm/grupos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
 import { anoDeComissoes, categoriaDaLinha, comComissao, escalaoDe, ganho, outroMes, percentagemDaVenda, pontuacoes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
@@ -21,6 +21,9 @@ assert.equal(rank({ a: 0, b: -20 }), '')
 // Packs de bebidas com e sem espumante (23/12/2026): todos menos as 2 horas de bar aberto se vendem no site
 assert.deepStrictEqual(PRODUTOS_PACK.map(c => CATALOGO_SITE.find(p => p.codigo === c)?.precoCentimos), [349, 499, 1230, 1499, 2460, 2998])
 assert.deepStrictEqual(PRODUTOS_PACK.filter(c => !Object.values(PRODUTOS_WOO).includes(c)), ['bar-aberto-2h', 'bar-aberto-2h-espumante'])
+// O copo de espumante só se serve em packs com espumante; os próprios packs nunca se registam como bebida
+assert.deepStrictEqual([true, false].map(com => naoServe(com).includes(ESPUMANTE)), [false, true])
+assert(PRODUTOS_PACK.every(c => naoServe(true).includes(c)))
 
 const tb = { precoCentimos: 2250, escaloes: [{ de: 40, precoCentimos: 1800 }, { de: 20, precoCentimos: 2000 }] }
 assert.deepStrictEqual([1, 19, 20, 39, 40, 90].map(n => precoUnitario(tb, n)), [2250, 2250, 2000, 2000, 1800, 1800])

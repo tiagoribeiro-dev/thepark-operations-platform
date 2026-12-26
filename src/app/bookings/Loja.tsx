@@ -6,6 +6,7 @@ import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { categoriaDaLinha, ganho, type Bases } from '@/lib/crm/comissoes'
 import { PAISES } from '@/lib/crm/paises'
+import { ESPUMANTE } from '@/lib/crm/grupos'
 import { estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
 // Escolher produtos, carrinho e pagamento: usado na Nova reserva e na Venda.
@@ -21,7 +22,7 @@ export const ATIVIDADES = ['experience', 'party', 'teambuilding', 'school', 'roo
 export const BALCAO = ['snacks', 'drinks', 'food', 'ice_cream', 'chocolates', 'gift_card', 'other']
 export const caixa = 'w-full px-4 py-3 text-base border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 
-export function useCarrinho(pessoasInicial = 1) {
+export function useCarrinho(pessoasInicial = 1, servir = false) { // servir = registar bebidas de um pack, sem vender
   const [produtos, setProdutos] = useState<Produto[] | null>(null)
   const [stock, setStock] = useState<Record<string, number>>({}) // id no Cloudware -> quantidade
   const [itens, setItens] = useState<Item[]>([])
@@ -45,7 +46,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const lerComissao = () => { fetch('/api/crm/comissao').then(r => (r.ok ? r.json() : null)).then(setMinha).catch(() => {}) }
   useEffect(() => {
     lerComissao()
-    fetch('/api/crm/produtos?ativos=1').then(r => (r.ok ? r.json() : [])).then(setProdutos)
+    fetch('/api/crm/produtos?ativos=1').then(r => (r.ok ? r.json() : [])).then((l: Produto[]) => setProdutos(servir ? l : l.filter(p => p.codigo !== ESPUMANTE)))
     lerStock()
     fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {})
   }, [])

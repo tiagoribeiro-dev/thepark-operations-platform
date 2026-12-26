@@ -1,9 +1,9 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { PlusIcon, MinusIcon, XMarkIcon, ExclamationTriangleIcon, PauseIcon, PlayIcon, StopIcon, ArrowPathIcon } from '@heroicons/react/24/outline'
 import { useTextosBooking } from '../textos'
 import { useCarrinho, Confirmar, EscolherProdutos, postJSON, type Produto } from '../Loja'
-import { PRODUTOS_PACK } from '@/lib/crm/grupos'
+import { naoServe } from '@/lib/crm/grupos'
 import type { Packs } from '@/lib/crm/packs'
 
 // Bar aberto (conta o tempo, com pausas) e pack de bebidas (conta as bebidas): o que se serve fica na reserva e sai do stock.
@@ -19,7 +19,6 @@ const relogio = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000))
   return `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
 }
-const soBebidas = (p: Produto) => !PRODUTOS_PACK.includes(p.codigo ?? '')
 const botao = 'w-full flex items-center justify-center gap-2 py-3 rounded-2xl font-semibold disabled:opacity-40'
 
 export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: { id: string; packs: Packs; barEstado: BarEstado; bebidas: Bebida[]; aoMudar: () => Promise<void> }) {
@@ -144,6 +143,7 @@ export default function PainelPacks({ id, packs, barEstado, bebidas, aoMudar }: 
         <RegistarBebidas
           id={id}
           pack={aRegistar}
+          espumante={!!(aRegistar === 'bebidas' ? pack : bar)?.espumante}
           limite={aRegistar === 'bebidas' ? faltam : undefined}
           registadas={soma(doPack(aRegistar))}
           bar={aRegistar === 'bar-aberto' && ini && restante > 0 ? { tempo: relogio(restante), pausado: !!pausa, aEnviar, mudar: () => enviar(pausa ? { retomar: true } : { pausar: true }), parar: () => setAPerguntar('parar') } : undefined}
@@ -182,9 +182,10 @@ function Lista({ t, lista, aoAnular }: { t: ReturnType<typeof useTextosBooking>;
 
 /** Escolher as bebidas servidas, como na Venda, mas sem cobrar. */
 type BarNaJanela = { tempo: string; pausado: boolean; aEnviar: boolean; mudar: () => void; parar: () => void }
-function RegistarBebidas({ id, pack, limite, registadas, bar, aoFechar, aoRegistar }: { id: string; pack: Pack; limite?: number; registadas: number; bar?: BarNaJanela; aoFechar: () => void; aoRegistar: (aviso: string) => Promise<void> }) {
+function RegistarBebidas({ id, pack, espumante, limite, registadas, bar, aoFechar, aoRegistar }: { id: string; pack: Pack; espumante: boolean; limite?: number; registadas: number; bar?: BarNaJanela; aoFechar: () => void; aoRegistar: (aviso: string) => Promise<void> }) {
   const t = useTextosBooking()
-  const carrinho = useCarrinho(1)
+  const carrinho = useCarrinho(1, true)
+  const soBebidas = useCallback((p: Produto) => !naoServe(espumante).includes(p.codigo ?? ''), [espumante])
   const { itens, mudarQtd } = carrinho
   const [aGuardar, setAGuardar] = useState(false)
   const [erro, setErro] = useState('')

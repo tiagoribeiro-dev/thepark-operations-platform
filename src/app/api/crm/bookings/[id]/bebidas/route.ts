@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { PRODUTOS_PACK } from '@/lib/crm/grupos'
+import { naoServe } from '@/lib/crm/grupos'
 import { packsDaReserva, servidas } from '@/lib/crm/packs'
 import { mexerStock } from '@/lib/crm/faturacao'
 
@@ -66,14 +66,15 @@ export async function POST(req: Request, { params }: Ctx) {
     }
 
     const pack = c.pack as (typeof PACKS_BEBIDAS)[number]
-    if (!(pack === 'bar-aberto' ? packs.barAberto : pack === 'bebidas' ? packs.bebidas : null)) return falha('sem_pack', 400)
+    const comprado = pack === 'bar-aberto' ? packs.barAberto : pack === 'bebidas' ? packs.bebidas : null
+    if (!comprado) return falha('sem_pack', 400)
     if (pack === 'bar-aberto' && !b.barAbertoInicio) return falha('nao_comecou', 409)
     const itens: any[] = Array.isArray(c.itens) ? c.itens : []
     const bom = (i: any) => mongoose.Types.ObjectId.isValid(i?.produtoId) && Number.isInteger(i.quantidade) && i.quantidade >= 1 && i.quantidade <= 100
     if (!itens.length || itens.length > 50 || !itens.every(bom)) return falha('invalido', 400)
 
-    // Só bebidas (e não os próprios packs)
-    const produtos = await Produto.find({ _id: { $in: itens.map(i => i.produtoId) }, ativo: true, categoria: 'drinks', codigo: { $nin: PRODUTOS_PACK } }).lean<any[]>()
+    // Só bebidas (e não os próprios packs); espumante só se o pack o tiver
+    const produtos = await Produto.find({ _id: { $in: itens.map(i => i.produtoId) }, ativo: true, categoria: 'drinks', codigo: { $nin: naoServe(comprado.espumante > 0) } }).lean<any[]>()
     const novas = itens.map(i => {
       const p = produtos.find(x => String(x._id) === String(i.produtoId))
       return p && {
