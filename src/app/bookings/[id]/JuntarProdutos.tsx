@@ -7,7 +7,7 @@ import { useCarrinho, EscolherProdutos, ResumoCarrinho, ATIVIDADES, BALCAO, post
 const TODAS = [...BALCAO, ...ATIVIDADES]
 
 /** Juntar produtos a uma reserva, como na Venda: toca-se nos produtos e juntam-se todos de uma vez. */
-export default function JuntarProdutos({ id, pessoas, dividida, aoFechar, aoJuntar }: { id: string; pessoas: number; dividida?: string; aoFechar: () => void; aoJuntar: () => Promise<void> }) {
+export default function JuntarProdutos({ id, pessoas, doSite, dividida, aoFechar, aoJuntar }: { id: string; pessoas: number; doSite?: boolean; dividida?: string; aoFechar: () => void; aoJuntar: () => Promise<void> }) {
   const t = useTextosBooking()
   const carrinho = useCarrinho(pessoas || 1)
   const { itens, total, paraGravar } = carrinho
@@ -36,7 +36,7 @@ export default function JuntarProdutos({ id, pessoas, dividida, aoFechar, aoJunt
         <div className="flex-1 min-h-0 flex flex-col lg:flex-row">
           <div className="flex-1 min-h-0 overflow-y-auto p-5"><EscolherProdutos carrinho={carrinho} permitidas={TODAS} /></div>
           <aside className="lg:w-96 max-h-[45%] lg:max-h-none overflow-y-auto bg-white border-t lg:border-t-0 lg:border-l border-gray-200 p-5 space-y-4">
-            <ResumoCarrinho carrinho={carrinho} dividida={dividida} />
+            <ResumoCarrinho carrinho={carrinho} doSite={doSite} dividida={dividida} />
             {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
             <button type="button" onClick={juntar} disabled={!itens.length || aGuardar} className="w-full py-3.5 font-bold rounded-2xl bg-park-600 text-white hover:bg-park-700 disabled:opacity-40">
               {aGuardar ? t.p_a_guardar : `${t.juntar_a_reserva}${total > 0 ? ` · ${euros(total)}` : ''}`}

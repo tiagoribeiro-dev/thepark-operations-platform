@@ -1,179 +1,132 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { CATEGORIAS_COMISSAO, PLANO_COMISSOES, ganho, outroMes, percentagensDoMes, type Bases, type CategoriaComissao, type Percentagens } from '@/lib/crm/comissoes'
-import { dinheiro, percentagem } from '@/lib/excel'
+import { useLanguage } from '@/context/LanguageContext'
+import { COMISSAO_BAR, PLANO_COMISSOES, escalaoDe } from '@/lib/crm/comissoes'
+import { dinheiro } from '@/lib/excel'
 import BotaoExcel from '@/app/components/BotaoExcel'
 import { useTextosBooking, euros } from '../textos'
 
-type Pessoa = { id: string; nome: string; proprias: Percentagens; anteriores: Percentagens; base: number; bases: Bases; outrosMeses: number }
+type Parte = { base: number; valor: number }
+type Pessoa = Parte & { id: string; nome: string; experiencias: Parte; bar: Parte; ano: number }
 
-const campo = 'w-16 px-2 py-1.5 text-right text-base font-semibold border rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500 placeholder:font-normal placeholder:text-gray-400'
-const escrito = (n?: number) => (n === undefined ? '' : String(n).replace('.', ','))
-const so = (v: string) => v.replace(/[^\d.,]/g, '')
-const vazio = (p: Percentagens) => !CATEGORIAS_COMISSAO.some(c => p[c] !== undefined)
-const perc = (n: number) => `${String(n).replace('.', ',')}%`
+export const perc = (n: number) => `${String(Math.round(n * 100) / 100).replace('.', ',')}%`
 
-/** O plano da casa: as percentagens de cada tipo de venda em cada escalão (o que a pessoa vendeu no mês, sem IVA). */
-export function PlanoComissoes({ linha }: { linha?: number }) {
+/** O plano do chefe: a tabela (com a coluna em que o mês vai) e as condições. */
+export function PlanoComissoes({ coluna }: { coluna?: number }) {
   const t = useTextosBooking()
+  const local = useLanguage().language === 'en' ? 'en-GB' : 'pt-PT'
+  const limite = (centimos: number) => `${Math.floor(centimos / 100).toLocaleString(local)} €`
+  const nome = (i: number) => {
+    const de = PLANO_COMISSOES[i - 1]?.ate, ate = PLANO_COMISSOES[i].ate
+    return !de ? `< ${limite(ate)}` : ate === Infinity ? `≥ ${limite(de)}` : t.k_com_de_ate.replace('{a}', limite(de)).replace('{b}', limite(ate - 100))
+  }
+  const cor = (i: number) => (i === coluna ? 'bg-park-100 text-park-800 font-bold' : 'text-gray-900')
+  const linha = (rotulo: string, valor: (i: number) => number) => (
+    <tr>
+      <th scope="row" className="pr-4 py-2 text-left font-medium text-gray-900 whitespace-nowrap">{rotulo}</th>
+      {PLANO_COMISSOES.map((e, i) => <td key={e.ate} className={`px-3 py-2 text-center ${cor(i)}`}>{perc(valor(i))}</td>)}
+    </tr>
+  )
   return (
-    <div className="overflow-x-auto">
-      <table className="text-sm tabular-nums">
-        <caption className="text-left font-semibold text-gray-900 pb-1">{t.k_com_plano}</caption>
-        <thead className="text-xs text-gray-600">
-          <tr>
-            <th className="pr-4 py-1 text-left font-medium">{t.k_com_vendas_mes}</th>
-            {CATEGORIAS_COMISSAO.map(c => <th key={c} className="px-2 py-1 text-right font-medium">{t.k_cat[c]}</th>)}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-gray-100">
-          {PLANO_COMISSOES.map((e, i) => (
-            <tr key={e.ate} className={i === linha ? 'bg-park-50 font-semibold' : ''}>
-              <td className="pr-4 py-1 text-gray-700 whitespace-nowrap">{e.ate === Infinity ? `≥ ${euros(PLANO_COMISSOES[i - 1].ate)}` : `< ${euros(e.ate)}`}</td>
-              {CATEGORIAS_COMISSAO.map(c => <td key={c} className="px-2 py-1 text-right text-gray-900">{perc(e.percentagens[c])}</td>)}
+    <div className="space-y-3">
+      <div className="overflow-x-auto">
+        <table className="text-sm tabular-nums">
+          <caption className="text-left font-semibold text-gray-900 pb-1">{t.k_com_plano}</caption>
+          <thead className="text-xs">
+            <tr>
+              <th className="pr-4 py-2 text-left font-medium text-gray-600">{t.k_com_faturacao}</th>
+              {PLANO_COMISSOES.map((e, i) => <th key={e.ate} aria-current={i === coluna || undefined} className={`px-3 py-2 text-center font-medium whitespace-nowrap ${cor(i)}`}>{nome(i)}</th>)}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody className="divide-y divide-gray-100">
+            {linha(t.k_com_xp, i => PLANO_COMISSOES[i].percentagem)}
+            {linha(t.k_cat.bar, () => COMISSAO_BAR)}
+          </tbody>
+        </table>
+      </div>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-park-700 hover:underline">{t.k_com_condicoes}</summary>
+        <ul className="mt-2 pl-5 list-disc space-y-1 text-gray-600">{t.k_com_regras.map(r => <li key={r}>{r}</li>)}</ul>
+      </details>
     </div>
   )
 }
 
-/** A equipa toda num mês: cada pessoa ganha pelo plano, e o admin pode mudar a percentagem de um tipo só a essa pessoa. Só admin. */
-export default function Equipa({ mes, nomeMes, aoMudar }: { mes: string; nomeMes: (m: string) => string; aoMudar: () => void }) {
+/** O que a equipa toda vendeu e ganhou num mês. Só admin. */
+export default function Equipa({ mes, nomeMes }: { mes: string; nomeMes: (m: string) => string }) {
   const t = useTextosBooking()
-  const [pessoas, setPessoas] = useState<Pessoa[] | null>(null)
-  const [total, setTotal] = useState(0) // o que o The Park vendeu no mês: decide a linha do plano
-  const [erro, setErro] = useState('')
-  const [copias, setCopias] = useState(0) // muda quando se copiam as do mês anterior, para os campos se encherem
-  const [aCopiar, setACopiar] = useState(false)
+  const [lida, setLida] = useState<{ total: number; pessoas: Pessoa[] } | null>(null) // total = o que o The Park faturou no mês
+  const [falhou, setFalhou] = useState(false)
 
   useEffect(() => {
     let vale = true
-    fetch(`/api/crm/comissao?mes=${mes}&equipa=1`).then(r => (r.ok ? r.json() : Promise.reject())).then(j => { if (vale) { setTotal(j.total); setPessoas(j.pessoas) } }).catch(() => vale && setErro(t.erro))
+    fetch(`/api/crm/comissao?mes=${mes}&equipa=1`).then(r => (r.ok ? r.json() : Promise.reject())).then(j => vale && setLida(j)).catch(() => vale && setFalhou(true))
     return () => { vale = false }
-  }, [mes]) // eslint-disable-line react-hooks/exhaustive-deps
-
-  const gravar = async (p: Pessoa, proprias: Percentagens) => {
-    setErro('')
-    const r = await fetch('/api/crm/comissao', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: p.id, mes, percentagens: proprias }) }).catch(() => null)
-    if (!r?.ok) return setErro(`${p.nome}: ${t.erro}`), false
-    setPessoas(l => l!.map(x => (x.id === p.id ? { ...x, proprias } : x)))
-    aoMudar()
-    return true
-  }
-
-  const porCopiar = (pessoas ?? []).filter(p => vazio(p.proprias) && !vazio(p.anteriores))
-  const copiar = async () => {
-    setACopiar(true)
-    await Promise.all(porCopiar.map(p => gravar(p, p.anteriores)))
-    setACopiar(false)
-    setCopias(n => n + 1)
-  }
+  }, [mes])
 
   const ano = mes.slice(0, 4)
-  const linhas = (pessoas ?? []).map(p => {
-    const valor = ganho(p.bases, percentagensDoMes(total, p.proprias))
-    return { p, valor, ano: p.outrosMeses + valor }
-  })
-  const soma = (f: (l: (typeof linhas)[number]) => number) => euros(linhas.reduce((s, l) => s + f(l), 0))
-  const th = 'px-3 py-2 font-medium'
+  const pessoas = lida?.pessoas ?? []
+  const soma = (f: (p: Pessoa) => number) => euros(pessoas.reduce((s, p) => s + f(p), 0))
+  const th = 'px-3 py-2 font-medium text-right'
   const num = 'px-3 py-2.5 text-right whitespace-nowrap'
+  const parte = (p: Parte) => (
+    <td className={num}>
+      <span className={`block font-semibold ${p.valor ? 'text-gray-900' : 'text-gray-400'}`}>{euros(p.valor)}</span>
+      <span className="block text-xs text-gray-500">{t.k_com_de.replace('{v}', euros(p.base))}</span>
+    </td>
+  )
 
   return (
     <section className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
       <div className="p-4 space-y-3 border-b border-gray-100">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 className="text-lg font-bold text-gray-900">{t.k_com_equipa.replace('{m}', nomeMes(mes))}</h2>
-          {pessoas && <BotaoExcel nome={`${t.k_comissoes} ${mes}`} tabela={() => [
-            [t.k_com_pessoa, ...CATEGORIAS_COMISSAO.map(c => `${t.k_cat[c]} %`), t.k_com_vendeu, t.k_com_ganha.replace('{m}', nomeMes(mes)), t.k_com_ano.replace('{a}', ano)],
-            ...linhas.map(l => {
-              const p = percentagensDoMes(total, l.p.proprias)
-              return [l.p.nome, ...CATEGORIAS_COMISSAO.map(c => percentagem(p[c])), dinheiro(l.p.base), dinheiro(l.valor), dinheiro(l.ano)]
-            }),
+          {lida && <BotaoExcel nome={`${t.k_comissoes} ${mes}`} tabela={() => [
+            [t.k_com_pessoa, ...[t.k_com_xp, t.k_cat.bar].flatMap(n => [`${n}: ${t.k_com_vendeu}`, `${n}: ${t.k_com_comissao}`]), t.k_com_vendeu, t.k_com_ganha.replace('{m}', nomeMes(mes)), t.k_com_ano.replace('{a}', ano)],
+            ...pessoas.map(p => [p.nome, ...[p.experiencias, p.bar].flatMap(x => [dinheiro(x.base), dinheiro(x.valor)]), dinheiro(p.base), dinheiro(p.valor), dinheiro(p.ano)]),
           ]} />}
         </div>
-        {pessoas && <p className="font-semibold text-gray-900">{t.k_com_park.replace('{v}', euros(total)).replace('{m}', nomeMes(mes))}</p>}
-        <PlanoComissoes linha={pessoas ? PLANO_COMISSOES.findIndex(e => total < e.ate) : undefined} />
-        <p className="text-gray-600">{t.k_com_como.replace('{m}', nomeMes(mes))}</p>
-        <p className="text-sm text-gray-500">{t.k_com_exemplo}</p>
-        {porCopiar.length > 0 && (
-          <button onClick={copiar} disabled={aCopiar} className="px-4 py-2 text-sm font-semibold bg-park-600 text-white rounded-lg hover:bg-park-700 disabled:opacity-60">
-            {aCopiar ? t.p_a_guardar : t.k_com_copiar.replace('{m}', nomeMes(outroMes(mes, -1)))}
-          </button>
-        )}
-        {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
+        {lida && <p className="font-semibold text-gray-900">{t.k_com_park.replace('{v}', euros(lida.total)).replace('{m}', nomeMes(mes))}</p>}
+        <PlanoComissoes coluna={lida ? escalaoDe(lida.total) : undefined} />
       </div>
-      {!pessoas ? !erro && <p className="p-6 text-center text-gray-400">{t.a_carregar}</p> : (
+      {!lida ? <p role={falhou ? 'alert' : 'status'} className={`p-6 text-center ${falhou ? 'text-red-700' : 'text-gray-500'}`}>{falhou ? t.k_com_falhou : t.a_carregar}</p> : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="bg-gray-50 text-xs text-gray-600">
               <tr>
-                <th className={`${th} text-left pl-4`}>{t.k_com_pessoa}</th>
-                {CATEGORIAS_COMISSAO.map(c => <th key={c} className={`${th} text-left`}>{t.k_cat[c]} %</th>)}
-                <th className={`${th} text-right`}>{t.k_com_vendeu}</th>
-                <th className={`${th} text-right`}>{t.k_com_ganha.replace('{m}', nomeMes(mes))}</th>
-                <th className={`${th} text-right pr-4`}>{t.k_com_ano.replace('{a}', ano)}</th>
+                <th className="pl-4 px-3 py-2 font-medium text-left">{t.k_com_pessoa}</th>
+                <th className={th}>{t.k_com_xp}</th>
+                <th className={th}>{t.k_cat.bar}</th>
+                <th className={th}>{t.k_com_vendeu}</th>
+                <th className={th}>{t.k_com_ganha.replace('{m}', nomeMes(mes))}</th>
+                <th className={`${th} pr-4`}>{t.k_com_ano.replace('{a}', ano)}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100 tabular-nums">
-              {linhas.map(({ p, valor, ano }) => (
-                <tr key={p.id} className="align-top">
-                  <td className="pl-4 px-3 py-3.5 font-semibold text-gray-900">{p.nome}</td>
-                  {CATEGORIAS_COMISSAO.map(c => (
-                    <td key={`${c}-${copias}`} className="px-3 py-2">
-                      <Percentagem pessoa={p} categoria={c} total={total} aoGravar={n => {
-                        const { [c]: _, ...resto } = p.proprias
-                        return gravar(p, n === undefined ? resto : { ...resto, [c]: n })
-                      }} />
-                    </td>
-                  ))}
-                  <td className={`${num} pt-3.5 text-gray-700`}>{euros(p.base)}</td>
-                  <td className={`${num} pt-3.5`}><b className={valor ? 'text-park-700' : 'text-gray-400'}>{euros(valor)}</b></td>
-                  <td className={`${num} pt-3.5 pr-4 font-semibold ${ano ? 'text-gray-900' : 'text-gray-400'}`}>{euros(ano)}</td>
+              {pessoas.map(p => (
+                <tr key={p.id}>
+                  <td className="pl-4 px-3 py-2.5 font-semibold text-gray-900">{p.nome}</td>
+                  {parte(p.experiencias)}
+                  {parte(p.bar)}
+                  <td className={`${num} text-gray-700`}>{euros(p.base)}</td>
+                  <td className={num}><b className={p.valor ? 'text-park-700' : 'text-gray-400'}>{euros(p.valor)}</b></td>
+                  <td className={`${num} pr-4 font-semibold ${p.ano ? 'text-gray-900' : 'text-gray-400'}`}>{euros(p.ano)}</td>
                 </tr>
               ))}
             </tbody>
             <tfoot className="border-t-2 border-gray-200 font-bold text-gray-900 tabular-nums">
               <tr>
-                <td className="pl-4 px-3 py-3" colSpan={CATEGORIAS_COMISSAO.length + 1}>{t.k_com_total}</td>
-                <td className={num}>{soma(l => l.p.base)}</td>
-                <td className={`${num} text-park-700`}>{soma(l => l.valor)}</td>
-                <td className={`${num} pr-4`}>{soma(l => l.ano)}</td>
+                <td className="pl-4 px-3 py-3">{t.k_com_total}</td>
+                <td className={num}>{soma(p => p.experiencias.valor)}</td>
+                <td className={num}>{soma(p => p.bar.valor)}</td>
+                <td className={num}>{soma(p => p.base)}</td>
+                <td className={`${num} text-park-700`}>{soma(p => p.valor)}</td>
+                <td className={`${num} pr-4`}>{soma(p => p.ano)}</td>
               </tr>
             </tfoot>
           </table>
         </div>
       )}
     </section>
-  )
-}
-
-/** A percentagem de uma pessoa num tipo de venda: vazio = a do plano (em cinzento); um número = só dela. Por baixo, quanto vendeu nesse tipo. Grava ao sair do campo. */
-function Percentagem({ pessoa, categoria, total, aoGravar }: { pessoa: Pessoa; categoria: CategoriaComissao; total: number; aoGravar: (n: number | undefined) => Promise<boolean> }) {
-  const t = useTextosBooking()
-  const [valor, setValor] = useState(() => escrito(pessoa.proprias[categoria]))
-  const [estado, setEstado] = useState<'' | 'a_gravar' | 'ok' | 'mal'>('')
-  const doPlano = percentagensDoMes(total)[categoria]
-
-  const gravar = async () => {
-    const n = valor.trim() === '' ? undefined : Number(valor.replace(',', '.'))
-    if (n !== undefined && !(n >= 0 && n <= 100)) return setEstado('mal')
-    if (n === pessoa.proprias[categoria]) return setEstado('')
-    setEstado('a_gravar')
-    setEstado((await aoGravar(n)) ? 'ok' : '')
-  }
-
-  return (
-    <div className="space-y-0.5">
-      <span className="flex items-center gap-1">
-        <input value={valor} onChange={e => { setValor(so(e.target.value)); setEstado('') }} onBlur={gravar} onKeyDown={e => e.key === 'Enter' && e.currentTarget.blur()} disabled={estado === 'a_gravar'} inputMode="decimal" placeholder={escrito(doPlano)}
-          aria-label={t.k_com_perc_pessoa.replace('{c}', t.k_cat[categoria]).replace('{n}', pessoa.nome).replace('{p}', escrito(doPlano))}
-          className={`${campo} ${valor ? 'border-park-500 bg-park-50' : 'border-gray-300 bg-white'} disabled:opacity-60`} />
-        <span className="text-gray-600">%</span>
-      </span>
-      <span className="block text-xs text-gray-500 whitespace-nowrap">{euros(pessoa.bases[categoria] ?? 0)}</span>
-      <span role="status" className={`block text-xs ${estado === 'mal' ? 'text-red-700' : 'text-park-700'}`}>{estado === 'a_gravar' ? t.p_a_guardar : estado === 'ok' ? t.k_guardado : estado === 'mal' ? t.k_com_mal : ''}</span>
-    </div>
   )
 }

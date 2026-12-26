@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
-import { categoriaDaLinha, ganho, type Bases, type Percentagens } from '@/lib/crm/comissoes'
+import { categoriaDaLinha, ganho, type Bases } from '@/lib/crm/comissoes'
 import { PAISES } from '@/lib/crm/paises'
 import { estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
 
@@ -31,7 +31,7 @@ export function useCarrinho(pessoasInicial = 1) {
   const [fora, setFora] = useState<string[]>([]) // produtos a que o desconto não se aplica
   const [codigo, setCodigo] = useState<Codigo | null>(null)
   const [faturacao, setFaturacao] = useState<Faturacao>(null)
-  const [minha, setMinha] = useState<{ percentagens: Percentagens } | null>(null) // as percentagens de quem está a vender, este mês
+  const [minha, setMinha] = useState<{ percentagem: number } | null>(null) // a percentagem em que o mês vai
 
   // Começar com produtos já escolhidos (ex. os da pré-reserva): espera que os produtos cheguem
   const [porEncher, encher] = useState<{ produtoId: string; quantidade: number }[] | null>(null)
@@ -85,14 +85,16 @@ export function useCarrinho(pessoasInicial = 1) {
   const conta = totais({ linhas: itens.map((x, i) => ({ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] })) })
   const paraGravar = itens.map((x, i) => ({ produtoId: x.produto._id, quantidade: x.quantidade, descontoCentimos: descontos[i] }))
   const limpar = () => { setItens([]); usarCodigo(null); setFora([]); lerStock(); lerComissao() }
-  // Quanto ganha quem vende: em cada tipo de venda, a percentagem do mês sobre o valor sem IVA
+  // Quanto ganha quem vende, sobre o valor sem IVA. As experiências podem ser a dividir (leads) ou não dar comissão (reservas do site); o bar e o Play Again são sempre de quem os vende
   const bases: Bases = {}
   itens.forEach((x, i) => { const c = categoriaDaLinha(x.produto); bases[c] = (bases[c] ?? 0) + totais({ linhas: [{ quantidade: x.quantidade, precoCentimos: preco(x), taxaIva: x.produto.taxaIva, descontoCentimos: descontos[i] }] }).liquido })
-  const ganhoVenda = minha?.percentagens ? ganho(bases, minha.percentagens) : 0
+  const ganhoVenda = minha ? ganho(bases, minha.percentagem) : 0
+  const ganhoSozinho = minha ? ganho({ bar: bases.bar, play_again: bases.play_again }, minha.percentagem) : 0
+  const temExperiencias = !!(bases.experiencias || bases.festas || bases.teambuilding)
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto,
-    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, encher,
+    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, ganhoSozinho, temExperiencias, encher,
   }
 }
 export type Carrinho = ReturnType<typeof useCarrinho>
@@ -266,10 +268,11 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
   )
 }
 
-/** semComissao: ninguém ganha com isto (ex. autoconsumo). dividida: por quem se divide a comissão (ver textoDivisao). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
-export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
+/** semComissao: ninguém ganha com isto (ex. autoconsumo). doSite: reserva feita no site, as experiências não dão comissão. dividida: por quem se divide a das experiências (ver textoDivisao). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
+export function ResumoCarrinho({ carrinho, semComissao = false, doSite = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; doSite?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda } = carrinho
+  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda, ganhoSozinho, temExperiencias } = carrinho
+  const meu = dividida || doSite ? ganhoSozinho : ganhoVenda
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
   const [aVer, setAVer] = useState(false)
@@ -405,12 +408,12 @@ export function ResumoCarrinho({ carrinho, semComissao = false, dividida = '', q
         <span className="text-sm text-gray-500">Total</span>
         <span className="text-2xl font-bold text-gray-900">{euros(conta.bruto)}</span>
       </div>
-      {dividida && !semComissao && <p className="rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">{t.k_dividida}: <b>{dividida}</b></p>}
-      {ganhoVenda > 0 && !semComissao && !dividida && (
+      {dividida && temExperiencias && !doSite && !semComissao && <p className="rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">{t.k_dividida}: <b>{dividida}</b></p>}
+      {meu > 0 && !semComissao && (
         <p className="flex items-center gap-2 rounded-xl bg-park-50 text-park-800 px-3 py-2 text-sm">
           <BanknotesIcon className="h-5 w-5" />
           <span className="mr-auto">{t.k_vai_ganhar}</span>
-          <b className="text-base">{euros(ganhoVenda)}</b>
+          <b className="text-base">{euros(meu)}</b>
         </p>
       )}
     </div>

@@ -5,7 +5,7 @@ import { descontoValido, estadoDesconto, precoSemDesconto, precoUnitario, repart
 import { CATALOGO_SITE, ofertaPeloNome, produtoDaOferta, PRODUTOS_WOO } from '../src/lib/crm/catalogoSite'
 import { DESCONTO_GRUPO, faltaAoGrupo, PRODUTOS_PACK } from '../src/lib/crm/grupos'
 import { mudarParticipantes } from '../src/lib/crm/participantes'
-import { anoDeComissoes, categoriaDaLinha, ganho, outroMes, percentagensDoMes, pontuacoes, rankingDeVendas, vendasDoParkPorMes, vendasPagas } from '../src/lib/crm/comissoes'
+import { anoDeComissoes, categoriaDaLinha, comComissao, escalaoDe, ganho, outroMes, percentagemDaVenda, pontuacoes, rankingDeVendas, vendasPagas } from '../src/lib/crm/comissoes'
 import { feriado, fimDeSemana } from '../src/lib/crm/feriados'
 
 // Ranking para os horários: 3 h a mais para o 1º, 0 para o último; sem vendas não entra
@@ -49,14 +49,14 @@ const g = totais({ linhas: [{ quantidade: 2, precoCentimos: 2250, taxaIva: 23 }]
 assert.deepStrictEqual([g.bruto, g.liquido, g.iva, g.descontoGeral], [4000, 3252, 748, 500])
 assert.equal(totais({}).bruto, 0)
 
-const ec = { festas: 2, bar: 3.5 }
-assert.deepStrictEqual([ganho({ festas: 50000, bar: 100000 }, ec), ganho({ festas: -500 }, ec), ganho({ experiencias: 1000 }, ec)], [4500, 0, 0])
+// Ao vender: 15% no bar e a percentagem do mês nas experiências
+assert.deepStrictEqual([ganho({ festas: 50000, play_again: 1000, bar: 10000, fora: 9999 }, 10), ganho({ experiencias: 50000, bar: 10000 }, 0)], [6600, 1500])
 assert.deepStrictEqual([categoriaDaLinha({ codigo: 'play-again', categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'drinks' }, 'teambuilding'), categoriaDaLinha({ categoria: 'experience' }, 'kids_party'), categoriaDaLinha({ categoria: 'school' }, 'school'), categoriaDaLinha(undefined, 'sale'), categoriaDaLinha({ categoria: 'food', comissao: 'nenhuma' }, 'kids_party'), categoriaDaLinha({ categoria: 'experience', comissao: 'bar' }, 'kids_party'), categoriaDaLinha({ categoria: 'room' }, 'room_rental')], ['play_again', 'bar', 'festas', 'experiencias', 'bar', 'fora', 'bar', 'fora'])
-// O plano: sobe aos 12 500 € e aos 25 000 €; o que o admin muda a uma pessoa ganha ao plano, mesmo 0
-assert.deepStrictEqual([percentagensDoMes(1_249_999).bar, percentagensDoMes(1_250_000).bar, percentagensDoMes(2_500_000).play_again, percentagensDoMes(0, { bar: 0 }).bar], [5, 10, 35, 0])
-// A linha do plano vem do que o The Park vendeu: 13 000 € -> 10% dos 100 € de bar
-const comPark = anoDeComissoes('2026', [{ mes: '2026-12', tipo: 'fora', base: 5000 }, { mes: '2026-12', tipo: 'bar', base: 10000 }], {}, { '2026-12': 1_300_000 })[11]
-assert.deepStrictEqual([comPark.base, comPark.escalao, comPark.valor], [15000, 1, 1000])
+// O plano do chefe (26 dez 2026): 0, 10, 15 e 20% aos 15, 20 e 25 mil euros, e cada percentagem só na parcela que passa o limite
+assert.deepStrictEqual([0, 1_499_999, 1_500_000, 1_999_999, 2_000_000, 2_500_000].map(escalaoDe), [0, 0, 1, 1, 2, 3])
+const daVenda = (antes: number, valor: number) => Math.round((valor * percentagemDaVenda(antes, valor)) / 100)
+assert.equal(daVenda(1_490_000, 30_000), 2_000) // o exemplo dele: 14 900 € + 300 € -> 100 € a 0% e 200 € a 10% = 20 €
+assert.deepStrictEqual([daVenda(0, 1_500_000), daVenda(1_500_000, 10_000), daVenda(1_400_000, 1_200_000), daVenda(9_000_000, 10_000)], [0, 1_000, 145_000, 2_000]) // o 3º passa por todos: 1000 € a 0%, 5000 a 10%, 5000 a 15% e 1000 a 20%
 
 // Comissões: cada produto é de quem o vendeu, sem IVA, e só a parte paga no mês
 const reserva = {
@@ -71,34 +71,49 @@ assert.deepStrictEqual(vendas('b', '2027-01'), [['bar', 1000]])
 assert.deepStrictEqual(vendas('b', '2026-11'), [])
 // Lead com várias pessoas: divide-se em partes iguais, e as partes somam o total ao cêntimo
 const linha = (produto: string, id: string, precoCentimos = 12300) => ({ quantidade: 1, precoCentimos, taxaIva: 23, nome: produto, produto, utilizador: { id } })
-const CATS: Record<string, any> = { tb: { categoria: 'teambuilding' }, fino: { categoria: 'drinks' }, pa: { codigo: 'play-again' } }
+const CATS: Record<string, any> = { xp: { categoria: 'experience' }, menu: { comissao: 'nenhuma' }, tb: { categoria: 'teambuilding' }, fino: { categoria: 'drinks' }, pa: { codigo: 'play-again' } }
 const repartir = (linhas: any[], partilha: string[] | undefined, pago?: number) => vendasPagas([{ _id: 2, numero: 'BKN-2', nomeCliente: 'X', tipo: 'teambuilding', responsavel: { id: 'chefe' }, criadoPor: { id: 'chefe' }, partilha: partilha?.map(id => ({ id, nome: id })), linhas, pagamentos: [{ valorCentimos: pago ?? linhas.reduce((t, l) => t + l.precoCentimos, 0), data: '2026-12-05T10:00:00Z' }] }], p => CATS[p as string])
   .map(v => [v.pessoa, v.tipo, v.base, v.dividida])
-assert.deepStrictEqual(repartir([linha('tb', 'a')], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2]]) // 100 € sem IVA: 5 € a 5% passam a 2,50 € para cada
+assert.deepStrictEqual(repartir([linha('tb', 'a')], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2]])
 assert.deepStrictEqual(repartir([linha('tb', 'chefe')], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2]]) // quem fez a reserva não é da lead
 assert.deepStrictEqual(repartir([linha('tb', 'a'), linha('tb', 'b')], ['a', 'b', 'c']).map(v => v[2]), [6667, 6666, 6667])
 assert.deepStrictEqual(repartir([linha('tb', 'a')], ['a', 'b'], -12300).map(v => v[2]), [-5000, -5000]) // devolução
 assert.deepStrictEqual(repartir([linha('tb', 'a'), linha('fino', 'host', 1230), linha('pa', 'b', 1230)], ['a', 'b']), [['a', 'teambuilding', 5000, 2], ['b', 'teambuilding', 5000, 2], ['host', 'bar', 1000, undefined], ['b', 'play_again', 1000, undefined]])
 assert.deepStrictEqual(repartir([linha('tb', 'a')], undefined), [['a', 'teambuilding', 10000, undefined]]) // uma pessoa só: como até aqui
 // Reserva de uma lead: 30% para quem a criou (se for da equipa) e 70% para quem a fechou, em partes iguais se forem várias
-const daLead = (criou: string | undefined, linhas: any[], partilha?: string[], pago?: number) => vendasPagas([{ _id: 3, numero: 'BKN-3', nomeCliente: 'Y', tipo: 'teambuilding', responsavel: { id: 'a' }, criadoPor: { id: 'a' }, criouLead: criou ? { id: criou, nome: criou } : undefined, partilha: partilha?.map(id => ({ id, nome: id })), linhas, pagamentos: [{ valorCentimos: pago ?? linhas.reduce((t, l) => t + l.precoCentimos, 0), data: '2027-01-05T10:00:00Z' }] }], p => CATS[p as string])
+const daLead = (criou: string | undefined, linhas: any[], partilha?: string[], pago?: number) => vendasPagas([{ _id: 3, numero: 'BKN-3', nomeCliente: 'Y', tipo: 'teambuilding', responsavel: { id: 'a' }, criadoPor: { id: 'a' }, criouLead: criou === undefined ? undefined : { id: criou, nome: criou }, partilha: partilha?.map(id => ({ id, nome: id })), linhas, pagamentos: [{ valorCentimos: pago ?? linhas.reduce((t, l) => t + l.precoCentimos, 0), data: '2027-01-05T10:00:00Z' }] }], p => CATS[p as string])
   .map(v => [v.pessoa, v.tipo, v.base, v.parte, v.dividida])
-assert.deepStrictEqual(daLead('c', [linha('tb', 'a')]), [['c', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 7000, 'fechou', undefined]]) // 5 € a 5%: 1,50 € e 3,50 €
+assert.deepStrictEqual(daLead('c', [linha('tb', 'a')]), [['c', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 7000, 'fechou', undefined]])
 assert.deepStrictEqual(daLead('a', [linha('tb', 'a')]), [['a', 'teambuilding', 10000, undefined, undefined]]) // criou e fechou: tudo dela
-assert.deepStrictEqual(daLead(undefined, [linha('tb', 'a')]), [['a', 'teambuilding', 10000, undefined, undefined]]) // do site ou do Salesforce: tudo de quem fecha
+assert.deepStrictEqual(daLead(undefined, [linha('tb', 'a')]), [['a', 'teambuilding', 10000, undefined, undefined]]) // de uma campanha ou do Salesforce: tudo de quem fecha
 assert.deepStrictEqual(daLead('c', [linha('tb', 'a')], ['a', 'b']), [['c', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 3500, 'fechou', 2], ['b', 'teambuilding', 3500, 'fechou', 2]])
 assert.deepStrictEqual(daLead('a', [linha('tb', 'a')], ['a', 'b']), [['a', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 3500, 'fechou', 2], ['b', 'teambuilding', 3500, 'fechou', 2]])
-assert.deepStrictEqual(daLead('c', [linha('tb', 'a'), linha('fino', 'host', 1230), linha('pa', 'a', 1230)]), [['c', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 7000, 'fechou', undefined], ['host', 'bar', 1000, undefined, undefined], ['a', 'play_again', 1000, undefined, undefined]]) // o bar de outra pessoa e o Play Again não se dividem
+assert.deepStrictEqual(daLead('c', [linha('tb', 'a'), linha('fino', 'host', 1230), linha('pa', 'a', 1230)]), [['c', 'teambuilding', 3000, 'criou', undefined], ['a', 'teambuilding', 7000, 'fechou', undefined], ['host', 'bar', 1000, undefined, undefined], ['a', 'play_again', 1000, undefined, undefined]]) // o bar e o Play Again não se dividem
+assert.deepStrictEqual(daLead('c', [linha('fino', 'a', 1230)]), [['a', 'bar', 1000, undefined, undefined]])
 assert.deepStrictEqual(daLead('c', [linha('tb', 'a')], undefined, -12300).map(v => v[2]), [-3000, -7000]) // devolução
 const partes = daLead('c', [linha('tb', 'a', 1001)], ['a', 'b', 'd']).map(v => v[2] as number)
 assert.deepStrictEqual([partes.length, partes.reduce((t, x) => t + x, 0)], [4, daLead(undefined, [linha('tb', 'a', 1001)])[0][2]]) // as partes somam o total, ao cêntimo
-// As percentagens só valem no mês em que foram postas
-const ano2026 = anoDeComissoes('2026', pagas.filter(x => x.pessoa === 'a'), { '2026-11': ec, '2026-12': { festas: 5 } }, {})
-assert.deepStrictEqual([ano2026.length, ano2026[11].base, ano2026[11].percentagens.festas, ano2026[11].percentagens.bar, ano2026[11].valor], [12, 10000, 5, 5, 500])
-// Num mês sem percentagens próprias vale o plano (5% até 12 500 €)
-assert.equal(anoDeComissoes('2027', pagas.filter(x => x.pessoa === 'a'), { '2026-12': ec }, {})[0].valor, 500)
-// O total do The Park conta todas as linhas pagas, de quem for: 200 € de festa + 20 € de bar, metade em cada mês
-assert.deepStrictEqual(vendasDoParkPorMes([reserva]), { '2026-12': 11000, '2027-01': 11000 })
+// Pedido feito pelo cliente no site: 70% para quem fecha, os outros 30% não vão para ninguém
+assert.deepStrictEqual(daLead('', [linha('tb', 'a')]), [['a', 'teambuilding', 7000, 'fechou', undefined]])
+assert.deepStrictEqual(daLead('', [linha('tb', 'a')], ['a', 'b']).map(v => [v[0], v[2]]), [['a', 3500], ['b', 3500]])
+// Reserva feita no site: as experiências não dão comissão, mesmo as que a equipa junta; o bar e o Play Again dão a quem os vende
+const noSite = vendasPagas([{ _id: 4, numero: 'BKN-4', nomeCliente: 'Z', tipo: 'teambuilding', origem: 'website', criadoPor: { id: '' }, linhas: [linha('tb', ''), linha('tb', 'a'), linha('fino', 'a', 1230), linha('pa', 'a', 1230)], pagamentos: [{ valorCentimos: 27060, data: '2027-01-05T10:00:00Z' }] }], p => CATS[p as string])
+assert.deepStrictEqual(noSite.map(v => [v.pessoa, v.tipo, v.base]), [['a', 'fora', 10000], ['a', 'bar', 1000], ['a', 'play_again', 1000]])
+
+// A comissão de cada venda conta com o que o The Park já tinha faturado nesse mês, nesse momento (hora de Lisboa)
+const venda300 = { _id: 5, numero: 'BKN-5', nomeCliente: 'W', tipo: 'experience', criadoPor: { id: 'a' }, fatura: { numero: 'FR 01CP2027/9' }, linhas: [linha('xp', 'a', 36900)], pagamentos: [{ valorCentimos: 36900, data: '2027-07-10T17:00:00Z' }] }
+const doc = (quando: string, centimos: number, numero = quando) => ({ quando, centimos, numero })
+const comFaturado = (b: any, faturado: ReturnType<typeof doc>[]) => comComissao(vendasPagas([b], p => CATS[p as string]), { '2027-07': faturado }).map(v => [v.pessoa, v.valor, Math.round(v.percentagem * 100) / 100])
+assert.deepStrictEqual(comFaturado(venda300, [doc('2027-07-02 10:00:00', 1_500_000), doc('2027-07-03 10:00:00', -10_000), doc('2027-07-10 18:00:01', 900_000)]), [['a', 2000, 6.67]]) // 17:00 UTC = 18:00 cá: a última fatura já é depois
+assert.deepStrictEqual(comFaturado(venda300, [doc('2027-07-02 10:00:00', 1_490_000), doc('2027-07-10 17:59:00', 30_000, 'FR01CP2027/9')]), [['a', 2000, 6.67]]) // a fatura da própria venda não conta duas vezes
+assert.deepStrictEqual(comFaturado(venda300, []), [['a', 0, 0]])
+assert.deepStrictEqual(comFaturado({ ...venda300, criouLead: { id: 'c' } }, [doc('2027-07-02 10:00:00', 1_490_000)]).map(v => v[1]), [600, 1400]) // 30% e 70% dos 20 €
+assert.deepStrictEqual(comFaturado({ ...venda300, linhas: [linha('fino', 'a', 36900)] }, []), [['a', 4500, 15]]) // bar: sempre 15%
+// Com um menu na mesma reserva, a passagem do limite reparte-se por tudo: 600 € a partir de 14 900 € -> 5/6 dos 300 € de experiência a 10%
+assert.deepStrictEqual(comFaturado({ ...venda300, linhas: [linha('xp', 'a', 36900), linha('menu', 'a', 36900)], pagamentos: [{ valorCentimos: 73800, data: '2027-07-10T17:00:00Z' }] }, [doc('2027-07-02 10:00:00', 1_490_000)]), [['a', 2500, 8.33], ['a', 0, 0]])
+
+const ano2027 = anoDeComissoes('2027', [{ mes: '2027-07', tipo: 'experiencias', base: 30000, valor: 2000 }, { mes: '2027-07', tipo: 'bar', base: 10000, valor: 1500 }, { mes: '2027-07', tipo: 'fora', base: 5000, valor: 0 }, { mes: '2026-07', tipo: 'bar', base: 1, valor: 1 }])
+assert.deepStrictEqual([ano2027.length, ano2027[6], ano2027[0].valor], [12, { mes: '2027-07', base: 45000, valor: 3500, experiencias: { base: 30000, valor: 2000 }, bar: { base: 10000, valor: 1500 } }, 0])
 assert.deepStrictEqual([outroMes('2026-12', 1), outroMes('2027-01', -1)], ['2027-01', '2026-12'])
 
 // Pagar com vários métodos: o que não se escreve é o resto

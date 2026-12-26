@@ -520,7 +520,7 @@ function PainelProdutos({ id, b, aoMudar }: { id: string; b: Booking; aoMudar: (
       <button type="button" onClick={() => setAJuntar(true)} className="w-full flex items-center justify-center gap-2 py-3 rounded-2xl border-2 border-dashed border-park-300 text-park-800 font-semibold hover:bg-park-50">
         <PlusIcon className="h-5 w-5" />{t.juntar_produtos}
       </button>
-      {aJuntar && <JuntarProdutos id={id} pessoas={b.pessoas} dividida={[...(b.partilha ?? []), b.criadoPor].some(p => p?.id === eu?.id) ? divisao(b) : ''} aoFechar={() => setAJuntar(false)} aoJuntar={aoMudar} />}
+      {aJuntar && <JuntarProdutos id={id} pessoas={b.pessoas} doSite={b.origem === 'website'} dividida={[...(b.partilha ?? []), b.criadoPor].some(p => p?.id === eu?.id) ? divisao(b) : ''} aoFechar={() => setAJuntar(false)} aoJuntar={aoMudar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )
