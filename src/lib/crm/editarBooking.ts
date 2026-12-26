@@ -18,6 +18,8 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
   const v = validarBooking({
     ...antes,
     ...corpo,
+    // Uma reserva feita no site não dá comissão: a origem "website" não se tira nem se põe à mão
+    origem: [antes.origem, corpo.origem].includes('website') ? antes.origem : corpo.origem ?? antes.origem,
     festa: { ...antes.festa, ...(corpo.festa ?? {}) },
     empresa: { ...antes.empresa, ...(corpo.empresa ?? {}) },
   })

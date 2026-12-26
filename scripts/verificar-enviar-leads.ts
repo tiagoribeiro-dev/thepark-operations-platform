@@ -1,7 +1,7 @@
 // Verificação do envio de leads: npx tsx --env-file=.env.local scripts/verificar-enviar-leads.ts (não escreve nada)
 import assert from 'node:assert'
 import { jaEnviada, mudancaDeEnvio, nomeNoHistorico, type Destino } from '../src/lib/crm/enviarLeads'
-import { soParaVer, textoDivisao } from '../src/lib/crm/responsaveis'
+import { criadorDaLead, soParaVer, textoDivisao } from '../src/lib/crm/responsaveis'
 const chefe = { id: 'c', nome: 'Chefe' }, ana = { id: 'a', nome: 'Ana' }
 const equipa = ['a', 'b']
 const daBia = { responsavel: { id: 'b', nome: 'Bia' }, enviada: { todos: false }, porVer: ['b', 'g'] }
@@ -48,6 +48,12 @@ assert.equal(textoDivisao(carla, [ana]), 'Carla 30% · Ana 70%')
 assert.equal(textoDivisao(carla, [ana, bia]), 'Carla 30% · Ana, Bia 70%')
 assert.equal(textoDivisao(ana, [ana]), '') // criou e fecha: é tudo dela
 assert.equal(textoDivisao(undefined, [ana]), '')
-assert.equal(textoDivisao({ id: '', nome: 'Website' }, [ana, bia]), 'Ana, Bia') // do site: só partes iguais
+assert.equal(textoDivisao(undefined, [ana, bia]), 'Ana, Bia')
+assert.equal(textoDivisao({ id: '', nome: 'Website' }, [ana]), 'Ana 70%') // pedido feito no site: 70% para quem fecha
+const SITE = { id: '', nome: 'Website' }
+assert.deepStrictEqual(criadorDaLead({ origem: 'phone', criadoPor: carla }), carla)
+assert.deepStrictEqual(criadorDaLead({ origem: 'website', criadoPor: SITE }), SITE)
+assert.deepStrictEqual(['meta', 'google_ads', 'linkedin', 'chatgpt'].map(origem => criadorDaLead({ origem, criadoPor: carla })), [undefined, undefined, undefined, undefined]) // campanhas: 100% para quem fecha
+assert.equal(criadorDaLead({ origem: 'other', criadoPor: { id: '', nome: 'Rocha' } }), undefined) // antigas do Salesforce
 console.log('ok')
 process.exit(0)

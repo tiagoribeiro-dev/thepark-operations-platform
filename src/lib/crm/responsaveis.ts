@@ -16,10 +16,19 @@ export const soParaVer = (l: LeadAcesso, role: unknown, eu?: string) =>
   !eGestor(role) && l.tipoCliente === 'B2B' && l.tipoEvento !== 'school' && (l.pessoas ?? 0) > 30 &&
   !l.enviada?.todos && !(l.enviada?.em && responsaveisDe(l).some(r => r.id === eu))
 
-/** Por quem se divide a comissão do que se vende numa reserva de uma lead (ver vendasPagas): 30% de quem criou a lead,
- *  se for da equipa, e 70% de quem a fecha (em partes iguais). '' se for tudo de quem vende. */
+const CAMPANHAS = ['meta', 'google_ads', 'linkedin', 'chatgpt']
+/** Quem fica com os 30% da comissão de uma lead (guarda-se na reserva, em criouLead). Sem ninguém = 100% para quem fecha: leads das
+ *  redes sociais e de campanhas, e as antigas do Salesforce. Com o id vazio = pedido do cliente no site: quem fecha só leva os 70%. */
+export function criadorDaLead(l: { origem?: string; criadoPor?: { id?: string; nome?: string } | null }) {
+  if (CAMPANHAS.includes(l.origem ?? '')) return undefined
+  return l.criadoPor?.id || l.origem === 'website' ? l.criadoPor ?? { id: '', nome: 'Website' } : undefined
+}
+
+/** Por quem se divide a comissão das experiências de uma reserva de uma lead (ver vendasPagas): 30% de quem criou a lead (criadorDaLead)
+ *  e 70% de quem a fecha, em partes iguais. '' se for tudo de quem vende. */
 export function textoDivisao(criou: { id?: string; nome?: string } | undefined, fecham: Pessoa[]) {
   const nomes = fecham.map(p => p.nome).join(', ')
+  if (criou && !criou.id) return `${nomes} 70%`
   if (criou?.id && !(fecham.length === 1 && fecham[0].id === criou.id)) return `${criou.nome} 30% · ${nomes} 70%`
   return fecham.length > 1 ? nomes : ''
 }

@@ -117,8 +117,8 @@ export default function FormBooking({
           </select>
         </Campo>
         <Campo rotulo={t.origem}>
-          <select value={v.origem} onChange={e => mudar('origem', e.target.value)} className={campo}>
-            {Object.entries(t.origens).map(([k, n]) => <option key={k} value={k}>{n}</option>)}
+          <select value={v.origem} onChange={e => mudar('origem', e.target.value)} disabled={inicial.origem === 'website'} className={`${campo} disabled:opacity-60`}>
+            {Object.entries(t.origens).filter(([k]) => k !== 'website' || inicial.origem === 'website').map(([k, n]) => <option key={k} value={k}>{n}</option>)}
           </select>
         </Campo>
         <Campo rotulo={t.estado}>

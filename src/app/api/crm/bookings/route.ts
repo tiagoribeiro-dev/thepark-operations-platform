@@ -11,7 +11,7 @@ import { validarBooking, totais, sincronizarReserva } from '@/lib/crm/bookings'
 import { autores } from '@/lib/crm/autores'
 import { horasBloqueadas } from '@/lib/crm/disponibilidade'
 import { ligarCliente, mudancaDeFase } from '@/lib/crm/enquiries'
-import { responsaveisDe } from '@/lib/crm/responsaveis'
+import { criadorDaLead, responsaveisDe } from '@/lib/crm/responsaveis'
 import { linhasDosItens, lerPagamentos } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
@@ -143,7 +143,7 @@ export async function POST(req: Request) {
       pagamentos: p?.pagamentos ?? [],
       responsavel: autor,
       partilha: enquiry?.outrosResponsaveis?.length ? responsaveisDe(enquiry) : undefined,
-      criouLead: enquiry?.criadoPor?.id ? enquiry.criadoPor : undefined, // as leads do site e do Salesforce não têm id
+      criouLead: enquiry ? criadorDaLead(enquiry) : undefined,
       criadoPor: autor,
     })
     const reserva = await sincronizarReserva(booking.toObject())
