@@ -16,7 +16,7 @@ export async function GET(req: Request) {
     await ligarBD()
     const ativos = new URL(req.url).searchParams.get('ativos') === '1'
     const [produtos, vezes] = await Promise.all([
-      Produto.find(ativos ? { ativo: true } : {}).sort({ categoria: 1, nome: 1 }).lean<any[]>(),
+      Produto.find(ativos ? { ativo: true } : {}).sort({ categoria: 1, nome: 1 }).collation({ locale: 'pt', numericOrdering: true }).lean<any[]>(),
       ativos
         ? Booking.aggregate<{ _id: unknown; n: number }>([
             { $match: { createdAt: { $gte: new Date(Date.now() - 90 * 86_400_000) }, estado: { $ne: 'cancelled' } } },

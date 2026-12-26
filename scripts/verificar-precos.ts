@@ -152,6 +152,9 @@ console.log('ok')
 
 // Festas e team buildings (23/12/2026): mínimo de 12, um menu por pessoa e 10% a partir de 19, só na experiência
 const doSite = (codigo: string) => CATALOGO_SITE.find(p => p.codigo === codigo)!
+// Cartões presente: os 10 preços do site
+assert.deepStrictEqual(CATALOGO_SITE.filter(p => p.categoria === 'gift_card').map(p => p.precoCentimos), [2250, 4500, 6750, 9000, 11250, 13500, 15750, 18000, 20250, 22500])
+assert.deepStrictEqual([doSite('cartao-presente').nome, doSite('cartao-presente-2').nome, doSite('cartao-presente-10').nome], ['Cartão presente — 1 participante', 'Cartão presente — 2 participantes', 'Cartão presente — 10 participantes'])
 assert.deepStrictEqual(['aniversarios-semana', 'aniversarios-fim-de-semana', 'team-building', 'menu-cake', 'menu-no-cake'].map(c => [12, 18, 19, 29].map(n => precoUnitario(doSite(c), n))),
   [[1600, 1600, 1440, 1440], [2000, 2000, 1800, 1800], [2250, 2250, 2025, 2025], [650, 650, 650, 650], [450, 450, 450, 450]])
 const festa = (...menus: [string, number][]) => [{ produto: { categoria: 'party', codigo: 'aniversarios-semana' }, quantidade: 15 }, ...menus.map(([codigo, quantidade]) => ({ produto: { categoria: 'food', codigo }, quantidade }))]

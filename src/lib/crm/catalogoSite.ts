@@ -43,7 +43,8 @@ export const CATALOGO_SITE: ItemCatalogo[] = [
   { codigo: 'sala-reuniao', nome: 'Sala de Reunião — dia', categoria: 'room', precoCentimos: 6500, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
   { codigo: 'sala-formacao', nome: 'Sala de Formação — dia', categoria: 'room', precoCentimos: 15000, taxaIva: 23, duracaoMinutos: 600, porPessoa: false },
   { codigo: 'coworking', nome: 'Coworking — hora', categoria: 'room', precoCentimos: 2000, taxaIva: 23, duracaoMinutos: 60, porPessoa: false },
-  { codigo: 'cartao-presente', nome: 'Cartão presente', categoria: 'gift_card', precoCentimos: 2250, taxaIva: 23, duracaoMinutos: 0, porPessoa: false },
+  // De 1 a 10 participantes, como no site. O de 1 fica com o código antigo: é a ele que as compras do site se ligam
+  ...Array.from({ length: 10 }, (_, i) => ({ codigo: i ? `cartao-presente-${i + 1}` : 'cartao-presente', nome: `Cartão presente — ${i + 1} participante${i ? 's' : ''}`, categoria: 'gift_card', precoCentimos: 2250 * (i + 1), taxaIva: 23, duracaoMinutos: 0, porPessoa: false })),
   { codigo: 'free-try-out', nome: 'Free try-out', categoria: 'experience', precoCentimos: 0, taxaIva: 23, duracaoMinutos: 15, porPessoa: true },
 ]
 
