@@ -16,12 +16,15 @@ export const soParaVer = (l: LeadAcesso, role: unknown, eu?: string) =>
   !eGestor(role) && l.tipoCliente === 'B2B' && l.tipoEvento !== 'school' && (l.pessoas ?? 0) > 30 &&
   !l.enviada?.todos && !(l.enviada?.em && responsaveisDe(l).some(r => r.id === eu))
 
+/** Quem assina as leads criadas pelo bot de WhatsApp */
+export const BOT_WHATSAPP = { id: '', nome: 'WhatsApp' }
+
 const CAMPANHAS = ['meta', 'google_ads', 'linkedin', 'chatgpt']
 /** Quem fica com os 30% da comissão de uma lead (guarda-se na reserva, em criouLead). Sem ninguém = 100% para quem fecha: leads das
- *  redes sociais e de campanhas, e as antigas do Salesforce. Com o id vazio = pedido do cliente no site: quem fecha só leva os 70%. */
+ *  redes sociais e de campanhas, e as antigas do Salesforce. Com o id vazio = pedido do cliente no site ou ao bot de WhatsApp: quem fecha só leva os 70%. */
 export function criadorDaLead(l: { origem?: string; criadoPor?: { id?: string; nome?: string } | null }) {
   if (CAMPANHAS.includes(l.origem ?? '')) return undefined
-  return l.criadoPor?.id || l.origem === 'website' ? l.criadoPor ?? { id: '', nome: 'Website' } : undefined
+  return l.criadoPor?.id || l.origem === 'website' || l.criadoPor?.nome === BOT_WHATSAPP.nome ? l.criadoPor ?? { id: '', nome: 'Website' } : undefined
 }
 
 /** Por quem se divide a comissão das experiências de uma reserva de uma lead (ver vendasPagas): 30% de quem criou a lead (criadorDaLead)

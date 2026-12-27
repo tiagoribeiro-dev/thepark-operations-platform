@@ -1,7 +1,7 @@
 // Verificação do envio de leads: npx tsx --env-file=.env.local scripts/verificar-enviar-leads.ts (não escreve nada)
 import assert from 'node:assert'
 import { jaEnviada, mudancaDeEnvio, nomeNoHistorico, type Destino } from '../src/lib/crm/enviarLeads'
-import { criadorDaLead, soParaVer, textoDivisao } from '../src/lib/crm/responsaveis'
+import { BOT_WHATSAPP, criadorDaLead, soParaVer, textoDivisao } from '../src/lib/crm/responsaveis'
 const chefe = { id: 'c', nome: 'Chefe' }, ana = { id: 'a', nome: 'Ana' }
 const equipa = ['a', 'b']
 const daBia = { responsavel: { id: 'b', nome: 'Bia' }, enviada: { todos: false }, porVer: ['b', 'g'] }
@@ -54,6 +54,8 @@ const SITE = { id: '', nome: 'Website' }
 assert.deepStrictEqual(criadorDaLead({ origem: 'phone', criadoPor: carla }), carla)
 assert.deepStrictEqual(criadorDaLead({ origem: 'website', criadoPor: SITE }), SITE)
 assert.deepStrictEqual(['meta', 'google_ads', 'linkedin', 'chatgpt'].map(origem => criadorDaLead({ origem, criadoPor: carla })), [undefined, undefined, undefined, undefined]) // campanhas: 100% para quem fecha
+assert.deepStrictEqual(criadorDaLead({ origem: 'whatsapp', criadoPor: carla }), carla) // escrita à mão por alguém da equipa
+assert.deepStrictEqual(criadorDaLead({ origem: 'whatsapp', criadoPor: BOT_WHATSAPP }), BOT_WHATSAPP) // pedido ao bot: 70% para quem fecha
 assert.equal(criadorDaLead({ origem: 'other', criadoPor: { id: '', nome: 'Rocha' } }), undefined) // antigas do Salesforce
 console.log('ok')
 process.exit(0)
