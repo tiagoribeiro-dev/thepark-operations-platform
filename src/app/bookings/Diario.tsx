@@ -1,6 +1,6 @@
 'use client'
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon, UserGroupIcon, CakeIcon, BriefcaseIcon,
@@ -10,9 +10,9 @@ import { useSession } from 'next-auth/react'
 import { useLanguage } from '@/context/LanguageContext'
 import { eGestor, normalizarRole, podeVer } from '@/lib/permissoes'
 import { duracao, hhmm, minutos } from '@/lib/crm/campos'
-import { outroMes } from '@/lib/crm/comissoes'
 import Caixa from './Caixa'
 import Disponibilidade from '@/app/components/Disponibilidade'
+import { intervaloSemana, segundaDaSemana } from '@/app/components/SeletorSemanas'
 import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
 
 type Linha = {
@@ -30,13 +30,7 @@ type Fora = { hora: string; nome: string; pessoas: number; minutos?: number; cam
 const inativa = (b: Linha) => b.estado === 'cancelled' || b.estado === 'no_show'
 const DATA = /^\d{4}-\d{2}-\d{2}$/
 
-/** Segunda-feira da semana desta data */
-function inicioSemana(iso: string) {
-  const d = new Date(`${iso}T12:00:00`)
-  return somarDias(iso, -((d.getDay() + 6) % 7))
-}
-
-/** Reservas de um dia. soHoje = página de entrada; senão é o calendário, com o mês para escolher o dia. */
+/** Reservas de um dia. soHoje = página de entrada; senão é o calendário, com a semana para escolher o dia. */
 export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: boolean; diaPedido?: string }) {
   const t = useTextosBooking()
   const { language } = useLanguage()
@@ -45,14 +39,10 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const eu = useSession().data?.user
   const admin = normalizarRole(eu?.role) === 'admin'
   const hoje = hojeISO()
-  const dia = !soHoje && DATA.test(diaPedido) ? diaPedido : hoje
-  const mes = dia.slice(0, 7)
-  // O mês em semanas inteiras, de segunda a domingo
-  const dias = useMemo(() => {
-    const segunda = inicioSemana(`${mes}-01`)
-    const semanas = [6, 5, 4].find(n => somarDias(segunda, (n - 1) * 7).startsWith(mes))!
-    return Array.from({ length: semanas * 7 }, (_, i) => somarDias(segunda, i))
-  }, [mes])
+  const dia = !soHoje && DATA.test(diaPedido) && Date.parse(diaPedido) ? diaPedido : hoje
+  // A semana, de segunda a domingo
+  const segunda = segundaDaSemana(dia)
+  const dias = Array.from({ length: 7 }, (_, i) => somarDias(segunda, i))
 
   const [lista, setLista] = useState<Linha[] | null>(null)
   const [agora, setAgora] = useState(() => new Date())
@@ -61,8 +51,8 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
     return () => clearInterval(i)
   }, [])
 
-  const pedido = new URLSearchParams({ de: soHoje ? dia : dias[0], ate: soHoje ? dia : dias[dias.length - 1], todas: '1' }).toString()
-  // Carrega o mês todo de uma vez; as vendas ao balcão só do dia
+  const pedido = new URLSearchParams({ de: soHoje ? dia : dias[0], ate: soHoje ? dia : dias[6], todas: '1' }).toString()
+  // Carrega a semana toda de uma vez; as vendas ao balcão só do dia
   useEffect(() => {
     let atual = true
     setLista(null)
@@ -103,11 +93,6 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
   const fora = porDia[dia] ?? []
 
   const irPara = (d: string) => router.push(d === hoje ? '/bookings/calendar' : `/bookings/calendar?dia=${d}`, { scroll: false })
-  // Ao mudar de mês fica no dia 1; no mês de hoje, fica em hoje
-  const mudarMes = (n: number) => {
-    const m = outroMes(mes, n)
-    return hoje.startsWith(m) ? hoje : `${m}-01`
-  }
 
   const vendas = (vendasDia ?? []).filter(b => !inativa(b))
   const doDia = (lista ?? []).filter(b => b.data === dia).sort((a, b) => a.hora.localeCompare(b.hora))
@@ -161,15 +146,12 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       <>
       <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-3 sm:p-5">
         <div className="flex flex-wrap items-center gap-3">
-          <button onClick={() => irPara(mudarMes(-1))} className="p-3 rounded-full border border-gray-200 hover:bg-park-50 text-gray-700" aria-label={t.k_mes_antes}>
-            <ChevronLeftIcon className="h-6 w-6" />
-          </button>
-          <button onClick={() => irPara(mudarMes(1))} className="p-3 rounded-full border border-gray-200 hover:bg-park-50 text-gray-700" aria-label={t.k_mes_depois}>
-            <ChevronRightIcon className="h-6 w-6" />
-          </button>
-          <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 first-letter:uppercase mr-auto">
-            {new Date(`${dia}T12:00:00`).toLocaleDateString(local, { month: 'long', year: 'numeric' })}
-          </h1>
+          <div className="mr-auto">
+            <h1 className="text-2xl sm:text-3xl font-bold text-gray-900 first-letter:uppercase">
+              {new Date(`${dia}T12:00:00`).toLocaleDateString(local, { month: 'long', year: 'numeric' })}
+            </h1>
+            <p className="text-gray-500">{intervaloSemana(segunda, local)}</p>
+          </div>
           {dia !== hoje && (
             <button onClick={() => irPara(hoje)} className="px-5 py-2.5 font-semibold rounded-full border border-park-200 text-park-700 hover:bg-park-50">
               {t.hoje}
@@ -183,44 +165,52 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
           />
         </div>
 
-        {/* O mês inteiro, com as reservas de cada dia */}
-        <div className="grid grid-cols-7 gap-1 sm:gap-2 mt-4">
-          {dias.slice(0, 7).map(d => (
-            <span key={d} className="text-center text-xs sm:text-sm font-semibold uppercase text-gray-500">
-              {new Date(`${d}T12:00:00`).toLocaleDateString(local, { weekday: 'short' }).replace('.', '').slice(0, 3)}
-            </span>
-          ))}
-          {dias.map(d => {
-            const reservas = (lista ?? []).filter(b => b.data === d && !inativa(b))
-            const nPre = (porDia[d] ?? []).filter(o => o.preReserva).length
-            const escolhido = d === dia
-            return (
-              <button
-                key={d}
-                onClick={() => { irPara(d); document.getElementById('dia')?.scrollIntoView({ behavior: 'smooth' }) }}
-                aria-current={escolhido ? 'date' : undefined}
-                aria-label={`${new Date(`${d}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long' })}, ${t.st_bookings}: ${reservas.length}`}
-                className={`flex flex-col min-w-0 min-h-[4rem] lg:min-h-[7.5rem] rounded-xl border p-1 sm:p-2 text-left transition ${
-                  escolhido ? 'border-park-600 ring-2 ring-park-600 bg-park-50' : d.startsWith(mes) ? 'border-gray-200 hover:border-park-400 hover:bg-park-50/50' : 'border-transparent bg-gray-50 opacity-60 hover:opacity-100'
-                }`}
-              >
-                <span className="flex flex-wrap items-center justify-between gap-1">
-                  <span className={`h-8 min-w-[2rem] flex items-center justify-center rounded-full text-lg font-bold ${escolhido ? 'bg-park-600 text-white' : d === hoje ? 'bg-park-100 text-park-800' : 'text-gray-800'}`}>{Number(d.slice(8))}</span>
-                  <span className="flex flex-wrap items-center gap-1 text-xs font-semibold">
-                    {nPre > 0 && <span title={t.k_pre} className="h-6 px-1.5 rounded-full flex items-center gap-0.5 bg-amber-100 text-amber-900"><LockClosedIcon className="h-3 w-3" />{nPre}</span>}
-                    {reservas.length > 0 && <span className="h-6 min-w-[1.5rem] px-1.5 rounded-full flex items-center justify-center bg-park-600 text-white">{reservas.length}</span>}
+        {/* A semana, com as reservas de cada dia. No telemóvel as setas ficam por cima, para os dias caberem */}
+        <div className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 mt-4">
+          <button onClick={() => irPara(somarDias(dia, -7))} className="p-3 rounded-full border border-gray-200 hover:bg-park-50 text-gray-700" aria-label={t.k_semana_antes}>
+            <ChevronLeftIcon className="h-6 w-6" />
+          </button>
+          <div className="order-last sm:order-none w-full sm:w-auto sm:flex-1 min-w-0 grid grid-cols-7 gap-1 sm:gap-2">
+            {dias.map(d => (
+              <span key={d} className="text-center text-xs sm:text-sm font-semibold uppercase text-gray-500">
+                {new Date(`${d}T12:00:00`).toLocaleDateString(local, { weekday: 'short' }).replace('.', '').slice(0, 3)}
+              </span>
+            ))}
+            {dias.map(d => {
+              const reservas = (lista ?? []).filter(b => b.data === d && !inativa(b))
+              const nPre = (porDia[d] ?? []).filter(o => o.preReserva).length
+              const escolhido = d === dia
+              return (
+                <button
+                  key={d}
+                  onClick={() => { irPara(d); document.getElementById('dia')?.scrollIntoView({ behavior: 'smooth' }) }}
+                  aria-current={escolhido ? 'date' : undefined}
+                  aria-label={`${new Date(`${d}T12:00:00`).toLocaleDateString(local, { weekday: 'long', day: 'numeric', month: 'long' })}, ${t.st_bookings}: ${reservas.length}`}
+                  className={`flex flex-col min-w-0 min-h-[4rem] lg:min-h-[7.5rem] rounded-xl border p-1 sm:p-2 text-left transition ${
+                    escolhido ? 'border-park-600 ring-2 ring-park-600 bg-park-50' : 'border-gray-200 hover:border-park-400 hover:bg-park-50/50'
+                  }`}
+                >
+                  <span className="flex flex-wrap items-center justify-between gap-1">
+                    <span className={`h-8 min-w-[2rem] flex items-center justify-center rounded-full text-lg font-bold ${escolhido ? 'bg-park-600 text-white' : d === hoje ? 'bg-park-100 text-park-800' : 'text-gray-800'}`}>{Number(d.slice(8))}</span>
+                    <span className="flex flex-wrap items-center gap-1 text-xs font-semibold">
+                      {nPre > 0 && <span title={t.k_pre} className="h-6 px-1.5 rounded-full flex items-center gap-0.5 bg-amber-100 text-amber-900"><LockClosedIcon className="h-3 w-3" />{nPre}</span>}
+                      {reservas.length > 0 && <span className="h-6 min-w-[1.5rem] px-1.5 rounded-full flex items-center justify-center bg-park-600 text-white">{reservas.length}</span>}
+                    </span>
                   </span>
-                </span>
-                <span className="hidden lg:block w-full mt-1 space-y-0.5">
-                  {reservas.slice(0, reservas.length > 3 ? 2 : 3).map(b => {
-                    const cor = COR_TIPO[b.tipo] ?? COR_TIPO.other
-                    return <span key={b._id} className={`block truncate rounded px-1.5 text-xs leading-5 ${cor.fundo} ${cor.texto}`}><b>{b.hora}</b> {b.nomeCliente}</span>
-                  })}
-                  {reservas.length > 3 && <span className="block px-1.5 text-xs text-gray-600">{t.k_mais_n.replace('{n}', String(reservas.length - 2))}</span>}
-                </span>
-              </button>
-            )
-          })}
+                  <span className="hidden lg:block w-full mt-1 space-y-0.5">
+                    {reservas.slice(0, reservas.length > 3 ? 2 : 3).map(b => {
+                      const cor = COR_TIPO[b.tipo] ?? COR_TIPO.other
+                      return <span key={b._id} className={`block truncate rounded px-1.5 text-xs leading-5 ${cor.fundo} ${cor.texto}`}><b>{b.hora}</b> {b.nomeCliente}</span>
+                    })}
+                    {reservas.length > 3 && <span className="block px-1.5 text-xs text-gray-600">{t.k_mais_n.replace('{n}', String(reservas.length - 2))}</span>}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+          <button onClick={() => irPara(somarDias(dia, 7))} className="p-3 rounded-full border border-gray-200 hover:bg-park-50 text-gray-700" aria-label={t.k_semana_depois}>
+            <ChevronRightIcon className="h-6 w-6" />
+          </button>
         </div>
       </section>
       <div id="dia" className="scroll-mt-32 flex items-center gap-1">

@@ -114,11 +114,12 @@ export const CAPITULOS: Capitulo[] = [
         titulo: 'Ver outro dia no Calendário',
         palavras: 'mês semana data futuro amanhã',
         passos: [
-          'Abra o separador **Calendário**.',
-          'Use as setas para mudar de mês, ou escreva a data à direita.',
+          'Abra o separador **Calendário**: aparece uma semana de cada vez.',
+          'Use as setas dos lados para mudar de semana, ou escreva a data em cima.',
           'Carregue num dia: as reservas dele aparecem em baixo. O número verde diz quantas são e o cadeado amarelo quantas pré-reservas há.',
+          '**Hoje**: volta ao dia de hoje. Este botão só aparece quando está a ver outro dia.',
         ],
-        imagens: [['dia-calendario', 'O calendário do mês.']],
+        imagens: [['dia-calendario', 'O calendário da semana.']],
       },
       {
         id: 'dia-lista',
