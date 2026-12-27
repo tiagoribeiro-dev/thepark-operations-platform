@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CANAIS, dadosMarketing, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
+import { CANAIS, dadosMarketing, type CampanhaMarketing, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
 import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoSair from '@/app/components/BotaoSair'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -26,11 +26,12 @@ export default function MarketingPage() {
   const { de, ate, camposPeriodo } = usePeriodo('marketing_periodo', 'd30')
   const [{ canal }, mudar] = useFiltroGuardado('marketing', { canal: '' })
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
+  const [campanhas, setCampanhas] = useState<CampanhaMarketing[]>([])
   const [erro, setErro] = useState(false)
   useEffect(() => {
-    fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(setLinhas).catch(() => setErro(true))
+    fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(j => { setCampanhas(j.campanhas); setLinhas(j.linhas) }).catch(() => setErro(true))
   }, [])
-  const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() })
+  const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() }, campanhas)
   // Só há gasto e cliques dos sítios com a conta de anúncios ligada: nos outros mostra-se só o que é verdadeiro
   const comCustos = (linhas ?? []).filter(l => l.gasto || l.impressoes || l.cliques)
   const porLigar = CANAIS.filter(c => !comCustos.some(l => l.canal === c))
@@ -159,7 +160,7 @@ function Painel({ d }: { d: DadosMarketing }) {
           linhas={d.campanhas.map(c => [
             <div key={c.id} className="min-w-[11rem]">
               <p className="font-medium">{c.nome || t.sem_campanha}</p>
-              <p className="text-xs text-gray-500">{t.canais[c.canal]} <span className={`inline-block rounded-full px-1.5 py-0.5 whitespace-nowrap ${c.ativa ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{c.ativa ? t.ativa : t.parada}</span></p>
+              <p className="text-xs text-gray-500">{t.canais[c.canal]} {c.ativa !== undefined && <span className={`inline-block rounded-full px-1.5 py-0.5 whitespace-nowrap ${c.ativa ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{c.ativa ? t.ativa : t.parada}</span>}</p>
             </div>,
             euros(c.gasto), num(c.impressoes), num(c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.leads), dinheiro(c.porLead), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
           ])}

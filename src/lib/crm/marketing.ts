@@ -10,6 +10,8 @@ const NUMEROS = ['gasto', 'impressoes', 'interacoes', 'cliques', 'leads', 'reser
 type Numeros = Record<(typeof NUMEROS)[number], number>
 /** gasto e retorno em cêntimos; retorno = valor das reservas que vieram do anúncio */
 export type LinhaMarketing = Numeros & { dia: string; campanha: string; canal: Canal }
+/** Uma campanha da conta de anúncios, mesmo que não tenha gasto nada nestas datas */
+export type CampanhaMarketing = { canal: Canal; nome: string; ativa: boolean }
 
 function somar(linhas: LinhaMarketing[]) {
   const s = Object.fromEntries(NUMEROS.map(n => [n, linhas.reduce((t, l) => t + l[n], 0)])) as Numeros
@@ -17,12 +19,17 @@ function somar(linhas: LinhaMarketing[]) {
 }
 
 /** Os números entre duas datas (nunca depois de hoje) e os do mesmo número de dias antes. */
-export function dadosMarketing(linhas: LinhaMarketing[], { de, ate, canal, hoje }: { de: string; ate: string; canal: string; hoje: string }) {
+export function dadosMarketing(linhas: LinhaMarketing[], { de, ate, canal, hoje }: { de: string; ate: string; canal: string; hoje: string }, todas: CampanhaMarketing[] = []) {
   const fim = ate < hoje ? ate : hoje
   const dias = diasEntre(de, fim)
   const doCanal = linhas.filter(l => !canal || l.canal === canal)
   const entre = (a: string, b: string) => doCanal.filter(l => l.dia >= a && l.dia <= b)
   const agora = entre(de, fim)
+  // Todas as campanhas que se conhecem, também as desativadas e as que não gastaram nada nestas datas
+  const id = (c: { canal: string }, nome: string) => `${c.canal} ${nome}`
+  const estados = new Map(todas.filter(c => !canal || c.canal === canal).map(c => [id(c, c.nome), c]))
+  const comMovimento = new Map(agrupar(agora, l => id(l, l.campanha)))
+  const nomes = new Map([...Array.from(estados.values()), ...doCanal.filter(l => l.campanha).map(l => ({ canal: l.canal, nome: l.campanha })), ...agora.map(l => ({ canal: l.canal, nome: l.campanha }))].map(c => [id(c, c.nome), c]))
   const meses = new Map(agrupar(doCanal, l => l.dia.slice(0, 7)))
   // Com pedidos sem nome de campanha, o custo e o retorno de cada campanha desse sítio sairiam errados: não se mostram
   const semNome = new Set(agora.filter(l => !l.campanha && l.leads).map(l => l.canal))
@@ -32,9 +39,9 @@ export function dadosMarketing(linhas: LinhaMarketing[], { de, ate, canal, hoje 
     resumo: somar(agora),
     antes: somar(entre(somarDias(de, -dias), somarDias(de, -1))),
     canais: agrupar(agora, l => l.canal).map(([c, g]) => ({ canal: c as Canal, ...somar(g) })).sort((a, b) => b.gasto - a.gasto),
-    campanhas: agrupar(agora, l => `${l.canal} ${l.campanha}`)
-      .map(([id, g]) => ({ id, nome: g[0].campanha, canal: g[0].canal, ativa: doCanal.some(l => l.dia >= somarDias(hoje, -1) && `${l.canal} ${l.campanha}` === id), ...somar(g), ...(semNome.has(g[0].canal) ? { porLead: null, porEuro: null } : {}) }))
-      .sort((a, b) => b.retorno - a.retorno),
+    // ativa: undefined = a conta de anúncios não está ligada, não se sabe
+    campanhas: Array.from(nomes, ([id, c]) => ({ id, nome: c.nome, canal: c.canal, ativa: estados.get(id)?.ativa, ...somar(comMovimento.get(id) ?? []), ...(semNome.has(c.canal) ? { porLead: null, porEuro: null } : {}) }))
+      .sort((a, b) => b.retorno - a.retorno || b.gasto - a.gasto || Number(b.ativa ?? 0) - Number(a.ativa ?? 0)),
     meses: dozeMeses(fim).map(mes => ({ mes, ...somar(meses.get(mes) ?? []) })),
   }
 }

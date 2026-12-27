@@ -17,7 +17,12 @@ assert.equal(d.dias, 9, 'o mês ainda a meio conta só até hoje')
 assert.deepEqual([d.resumo.gasto, d.resumo.cliques, d.resumo.interacoes, d.resumo.retorno], [3000, 60, 120, 6000])
 assert.deepEqual([d.resumo.porClique, d.resumo.porEuro, d.resumo.porReserva], [50, 2, 3000])
 assert.equal(d.antes.gasto, 500, 'compara com os 9 dias antes')
-assert.deepEqual(d.campanhas.map(c => [c.nome, c.canal, c.ativa]), [['A', 'meta', false], ['A', 'google_ads', true], ['B', 'meta', false]])
+assert.deepEqual(d.campanhas.map(c => [c.nome, c.canal, c.ativa]), [['A', 'meta', undefined], ['A', 'google_ads', undefined], ['B', 'meta', undefined]])
+// Aparecem todas, também as desativadas, as que não gastaram nestas datas e as que nunca gastaram
+const todas = [{ canal: 'meta' as const, nome: 'A', ativa: true }, { canal: 'meta' as const, nome: 'B', ativa: false }, { canal: 'meta' as const, nome: 'C', ativa: false }]
+const comTodas = (p: object) => dadosMarketing(linhas, { de: '2026-12-08', ate: '2026-12-31', canal: '', hoje: '2026-12-09', ...p }, todas)
+assert.deepEqual(comTodas({}).campanhas.map(c => [c.nome, c.canal, c.ativa, c.gasto]), [['A', 'google_ads', undefined, 2000], ['A', 'meta', true, 0], ['B', 'meta', false, 0], ['C', 'meta', false, 0]])
+assert.deepEqual([comTodas({}).resumo.gasto, comTodas({ canal: 'google_ads' }).campanhas.length], [2000, 1], 'as paradas não mudam os totais')
 assert.equal(d.campanhas[2].porClique, null, 'sem cliques não há custo por clique')
 assert.deepEqual(d.canais.map(c => [c.canal, c.gasto]), [['google_ads', 2000], ['meta', 1000]])
 assert.deepEqual([d.meses.length, d.meses[11].mes, d.meses[11].gasto, d.meses[10].gasto], [12, '2026-12', 3000, 500])

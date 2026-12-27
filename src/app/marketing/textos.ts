@@ -19,7 +19,7 @@ const pt = {
   meses_dinheiro: 'Gasto e retorno', meses_cliques: 'Cliques', doze: 'Últimos 12 meses', s_gasto: 'Gasto', s_retorno: 'Retorno',
   caminho: 'Do anúncio à reserva', caminho_nota: 'Quantas pessoas passam de um passo para o outro',
   passos: ['Viram o anúncio', 'Clicaram', 'Pediram informações', 'Reservaram'], passam: '{v} do passo anterior',
-  campanhas: 'Todas as campanhas', c_campanha: 'Campanha', c_viram: 'Viram', c_pedidos: 'Pedidos', c_por_pedido: 'Custo por pedido', c_por_euro: 'Volta por cada 1 €', total: 'Total', ativa: 'A decorrer', parada: 'Terminada',
+  campanhas: 'Todas as campanhas', c_campanha: 'Campanha', c_viram: 'Viram', c_pedidos: 'Pedidos', c_por_pedido: 'Custo por pedido', c_por_euro: 'Volta por cada 1 €', total: 'Total', ativa: 'Ativa', parada: 'Desativada',
   canal_gasto: 'Onde se gasta o dinheiro', canal_euro: 'Onde cada 1 € rende mais', canal_clique: 'Quanto custa um clique',
   // Campanhas por email
   cp_titulo: 'Campanhas por email', cp_nova: 'Nova campanha',
@@ -63,7 +63,7 @@ const en: typeof pt = {
   meses_dinheiro: 'Spend and return', meses_cliques: 'Clicks', doze: 'Last 12 months', s_gasto: 'Spend', s_retorno: 'Return',
   caminho: 'From ad to booking', caminho_nota: 'How many people move from one step to the next',
   passos: ['Saw the ad', 'Clicked', 'Asked for information', 'Booked'], passam: '{v} of the previous step',
-  campanhas: 'All campaigns', c_campanha: 'Campaign', c_viram: 'Views', c_pedidos: 'Requests', c_por_pedido: 'Cost per request', c_por_euro: 'Return per €1', total: 'Total', ativa: 'Running', parada: 'Finished',
+  campanhas: 'All campaigns', c_campanha: 'Campaign', c_viram: 'Views', c_pedidos: 'Requests', c_por_pedido: 'Cost per request', c_por_euro: 'Return per €1', total: 'Total', ativa: 'Active', parada: 'Off',
   canal_gasto: 'Where the money is spent', canal_euro: 'Where each €1 returns most', canal_clique: 'What a click costs',
   cp_titulo: 'Email campaigns', cp_nova: 'New campaign',
   cp_nota: 'Only goes to customers who agreed to receive news by email. Every email ends with an unsubscribe link.',

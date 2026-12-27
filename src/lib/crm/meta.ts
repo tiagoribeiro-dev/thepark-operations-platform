@@ -1,5 +1,6 @@
 // Meta (Facebook e Instagram): os pedidos dos formulários dos anúncios viram leads, e os números das campanhas vão para o Marketing.
 import Enquiry, { TAMBEM_APAGADAS } from '@/models/crm/Enquiry'
+import CampanhaAnuncio from '@/models/crm/CampanhaAnuncio'
 import GastoAnuncio from '@/models/crm/GastoAnuncio'
 import { ligarCliente, tituloEnquiry, validarEnquiry } from '@/lib/crm/enquiries'
 import { registarHistorico } from '@/lib/crm/historico'
@@ -135,6 +136,26 @@ export async function buscarLeadsDaMeta(): Promise<number> {
   return novas
 }
 
+/** Todas as campanhas da conta e se estão ligadas, também as desativadas. */
+export async function buscarCampanhasDaMeta(): Promise<number> {
+  const { META_TOKEN, META_CONTA_ANUNCIOS } = process.env
+  if (!META_TOKEN || !META_CONTA_ANUNCIOS) return 0
+  const campanhas = await todas(`act_${META_CONTA_ANUNCIOS}/campaigns`, { fields: 'name,effective_status', limit: '200' }, META_TOKEN)
+  await gravarCampanhas('meta', campanhas.map(c => ({ nome: String(c.name), ativa: c.effective_status === 'ACTIVE' })))
+  return campanhas.length
+}
+
+/** lista = todas as que existem na conta: as que já lá não estão ficam como desativadas */
+export async function gravarCampanhas(canal: string, lista: { nome: string; ativa: boolean }[]) {
+  if (!lista.length) return
+  const ativas = new Set(lista.filter(c => c.ativa).map(c => c.nome)) // pode haver duas com o mesmo nome
+  const nomes = Array.from(new Set(lista.map(c => c.nome)))
+  await CampanhaAnuncio.bulkWrite([
+    ...nomes.map(nome => ({ updateOne: { filter: { canal, nome }, update: { $set: { ativa: ativas.has(nome) } }, upsert: true } })),
+    { updateMany: { filter: { canal, nome: { $nin: nomes } }, update: { $set: { ativa: false } } } },
+  ])
+}
+
 /** O gasto e os cliques de cada campanha, por dia. A Meta ainda acerta os números durante 28 dias, por isso repetem-se. */
 export async function buscarGastosDaMeta(hoje: string): Promise<number> {
   const { META_TOKEN, META_CONTA_ANUNCIOS } = process.env
@@ -153,6 +174,7 @@ export async function buscarGastosDaMeta(hoje: string): Promise<number> {
   return linhas.length
 }
 
+// shortcut: conta pelo nome; uma campanha a que mudem o nome repete os últimos 30 dias com os dois nomes. Guardar o id da campanha se passarem a mudar nomes.
 export async function gravarGastos(linhas: { dia: string; canal: string; campanha: string; gasto: number; impressoes: number; cliques: number; interacoes: number }[]) {
   if (!linhas.length) return
   await GastoAnuncio.bulkWrite(linhas.map(({ dia, canal, campanha, ...numeros }) => ({
