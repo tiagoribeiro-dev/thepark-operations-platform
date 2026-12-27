@@ -186,7 +186,7 @@ const pt = {
   } as Record<string, string>,
   origens: {
     website: 'Site', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', chatgpt: 'ChatGPT', cold_lead: 'Contacto nosso (cold lead)',
-    phone: 'Telefone', email: 'Email', walk_in: 'Ao balcão', other: 'Outro',
+    phone: 'Telefone', whatsapp: 'WhatsApp', email: 'Email', walk_in: 'Ao balcão', other: 'Outro',
   } as Record<string, string>,
   motivos: {
     price: 'Preço', date_unavailable: 'Data indisponível', no_response: 'Sem resposta', competitor: 'Escolheu outro sítio',
@@ -373,7 +373,7 @@ const en: typeof pt = {
   },
   origens: {
     website: 'Website', meta: 'Meta (Facebook/Instagram)', google_ads: 'Google Ads', linkedin: 'LinkedIn', chatgpt: 'ChatGPT', cold_lead: 'Cold lead',
-    phone: 'Phone', email: 'Email', walk_in: 'Walk-in', other: 'Other',
+    phone: 'Phone', whatsapp: 'WhatsApp', email: 'Email', walk_in: 'Walk-in', other: 'Other',
   },
   motivos: {
     price: 'Price', date_unavailable: 'Date unavailable', no_response: 'No response', competitor: 'Competitor',
