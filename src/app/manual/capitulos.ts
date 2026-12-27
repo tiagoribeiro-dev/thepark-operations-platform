@@ -292,13 +292,14 @@ export const CAPITULOS: Capitulo[] = [
         palavras: 'sinal metade adiantamento 50% reservar pagar depois',
         passos: [
           'No passo do pagamento, escolha como o cliente paga.',
-          'Em **Quanto paga agora?**, escolha 10, 20, 30 ou 50%, ou escreva a percentagem, as pessoas ou o valor em euros.',
+          'Em **Quanto paga agora?**, escolha **Tudo** ou **Sinal (50%)**. O sinal é sempre metade do total.',
           'Crie a reserva. Fica marcado a vermelho o que falta pagar.',
         ],
         pontos: [
-          'O sinal tem de ter fatura **no dia em que é recebido**. O Office ainda não a faz: avise logo um gestor, que a faz no Cloudware.',
+          'O sinal tem de ter fatura **no dia em que é recebido**. O Office ainda não a faz: avise logo um gestor, que faz no Cloudware a fatura e o recibo.',
           'Depois, na reserva, junte o número dessa fatura em **Juntar documento do Cloudware**.',
-          'A fatura do resto também se faz no Cloudware.',
+          'Quando o cliente pagar o resto, registe o pagamento na reserva e avise outra vez o gestor, para o recibo.',
+          'Quem pagou sinal só pode baixar o número de pessoas até 48 horas antes. Depois disso, ou se faltar alguém no próprio dia, o valor não muda: não altere o número na reserva.',
         ],
       },
       {
