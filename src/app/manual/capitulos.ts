@@ -720,14 +720,14 @@ export const CAPITULOS: Capitulo[] = [
       {
         id: 'comissoes-divisao',
         titulo: 'Quem recebe: 30% e 70%',
-        palavras: 'dividir criou lead fechou site redes sociais facebook equipa',
+        palavras: 'dividir criou lead fechou site redes sociais facebook equipa whatsapp bot',
         tabela: [
           ['De onde veio a reserva', 'Quem recebe'],
           ['Lead criada por alguém da equipa', '30% quem criou a lead, 70% quem fez a reserva'],
           ['Criou a lead e fez a reserva', '100%'],
           ['Marcada diretamente ao balcão, por telefone, WhatsApp ou email', '100% quem fez a reserva'],
           ['Lead das redes sociais ou de campanhas', '100% quem fez a reserva'],
-          ['Pedido feito pelo cliente no site', '70% quem fez a reserva'],
+          ['Pedido feito pelo cliente no site ou ao assistente automático do WhatsApp', '70% quem fez a reserva'],
           ['Reserva feita pelo cliente no site', 'Não dá comissão'],
         ],
         pontos: ['Estas partes são da comissão, não da venda: 70% de uma comissão de 20 € são 14 €.', 'Se forem várias pessoas a fechar, os 70% dividem-se por igual.'],
