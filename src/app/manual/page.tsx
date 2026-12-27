@@ -93,7 +93,7 @@ export default function Manual() {
             <p className="text-gray-600 mt-1 mb-6">Escolha um capítulo ou escreva em cima o que procura. As pessoas e os valores das imagens são inventados.</p>
             <ol className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {capitulos.map((c, i) => (
-                <li key={c.id} className="bg-white rounded-2xl border border-gray-100 shadow-sm p-5">
+                <li key={c.id} className="bg-white rounded-2xl border-2 border-park-600 shadow-sm p-5">
                   <a href={`#${c.id}`} className="flex items-center gap-3 group">
                     <span className="h-10 w-10 shrink-0 rounded-xl bg-park-600 text-white font-bold flex items-center justify-center">{i + 1}</span>
                     <span className="text-lg font-bold text-gray-900 group-hover:text-park-700">{c.titulo}</span>
