@@ -132,7 +132,7 @@ export default function GestaoReservaPage() {
       const jogoStartTime = current
 
       result.push({
-        etapa: `${t.main_game} - Batch ${batchNumber} (${gruposPrincipais.map(g => g.name).join(', ')})`,
+        etapa: `${t.main_game} - ${t.ronda} ${batchNumber} (${gruposPrincipais.map(g => g.name).join(', ')})`,
         start: fromMinutes(jogoStartTime),
         durationMin: JOGO_DURATION, // Sempre 30 min
         groupsPlaying: gruposPrincipais.map(g => g.name),
@@ -189,7 +189,7 @@ export default function GestaoReservaPage() {
         }
 
         result.push({
-          etapa: `${t.plank} - Batch ${plankBatchCount} (${plankBatch.map(g => g.name).join(', ')})`,
+          etapa: `${t.plank} - ${t.ronda} ${plankBatchCount} (${plankBatch.map(g => g.name).join(', ')})`,
           start: fromMinutes(plankStartTime),
           durationMin: plankDuration,
           groupsPlank: plankBatch.map(g => g.name),
@@ -249,7 +249,7 @@ export default function GestaoReservaPage() {
         }
 
         result.push({
-          etapa: `${t.main_game} - Batch ${batchNumber} (${jogoBatch.map(g => g.name).join(', ')})`,
+          etapa: `${t.main_game} - ${t.ronda} ${batchNumber} (${jogoBatch.map(g => g.name).join(', ')})`,
           start: fromMinutes(jogoStartTimeRestantes),
           durationMin: JOGO_DURATION,
           groupsPlaying: jogoBatch.map(g => g.name),
@@ -309,7 +309,7 @@ export default function GestaoReservaPage() {
         }
 
         result.push({
-          etapa: `${t.plank} - Batch ${plankBatchCount} (${plankBatch.map(g => g.name).join(', ')})`,
+          etapa: `${t.plank} - ${t.ronda} ${plankBatchCount} (${plankBatch.map(g => g.name).join(', ')})`,
           start: fromMinutes(plankCurrent),
           durationMin: plankDuration,
           groupsPlank: plankBatch.map(g => g.name),
@@ -346,7 +346,7 @@ export default function GestaoReservaPage() {
         
         if (jogoBatch.length > 0) {
           result.push({
-            etapa: `${t.main_game} - Batch ${batchNumber} (${jogoBatch.map(g => g.name).join(', ')})`,
+            etapa: `${t.main_game} - ${t.ronda} ${batchNumber} (${jogoBatch.map(g => g.name).join(', ')})`,
             start: fromMinutes(current),
             durationMin: JOGO_DURATION,
             groupsPlaying: jogoBatch.map(g => g.name),

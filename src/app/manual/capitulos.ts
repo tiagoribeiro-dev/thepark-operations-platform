@@ -212,6 +212,23 @@ export const CAPITULOS: Capitulo[] = [
         pontos: ['As reservas podem começar das 8:00 às 20:00.', 'Se a hora estiver cheia, o Office avisa mas deixa marcar. Só avance se tiver a certeza de que cabem.', 'Barra por baixo de cada dia: verde tem muitas horas livres, amarelo tem poucas, cinzento não tem.'],
       },
       {
+        id: 'reserva-tempo',
+        titulo: 'Calcular quanto tempo demora',
+        precisa: 'reservas',
+        palavras: 'calculadora duração tempo cronograma plano grupos plank carnival gerir reservas hora acaba',
+        intro: 'Abra **Calcular Tempo** no portal (antes chamava-se Gerir Reservas). Diz a que horas acaba um grupo grande e por que ordem cada um faz as atividades.',
+        passos: [
+          'Escreva quantas pessoas são.',
+          'Escolha a hora de início.',
+          'Diga se vão fazer Carnival.',
+          'Carregue em **Gerar Plano**.',
+          'Veja a duração total e a hora a que acaba. Mais abaixo está o que cada grupo faz e a que horas.',
+        ],
+        imagens: [['tempo', 'Um grupo de 14 pessoas às 14:30.']],
+        pontos: ['Os grupos têm até 6 pessoas. A conta já inclui a chegada, a Plank e as trocas entre grupos.'],
+        avisos: ['É só uma conta: não cria nem muda nenhuma reserva. Para marcar, use **Nova reserva**.'],
+      },
+      {
         id: 'reserva-festa',
         titulo: 'Festas de aniversário',
         palavras: 'anos menu bolo criança fim de semana preço mínimo desconto grupo',

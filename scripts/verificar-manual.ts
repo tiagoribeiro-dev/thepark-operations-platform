@@ -37,6 +37,8 @@ const primeiro = (q: string) => procurar(CAPITULOS, q)[0]?.tema.id
 assert.equal(primeiro('fatura'), 'vender-fatura')
 assert.equal(primeiro('CANCELAR'), 'reserva-cancelar')
 assert.equal(primeiro('comissoes'), 'comissoes-ver')
+assert.equal(primeiro('calcular tempo'), 'reserva-tempo')
+assert.equal(primeiro('gerir reservas'), 'reserva-tempo') // o nome antigo do quadrado
 assert.equal(primeiro('horario'), primeiro('horário'))
 assert.equal(procurar(CAPITULOS, 'xyzxyz').length, 0)
 

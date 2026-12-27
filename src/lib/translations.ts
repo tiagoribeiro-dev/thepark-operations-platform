@@ -6,8 +6,8 @@ export const translations = {
     quick_actions: "Ações Rápidas",
     manage_schedules: "Gerir Horários",
     manage_schedules_desc: "Distribuir a equipa e os eventos",
-    manage_reservations: "Gerir Reservas",
-    manage_reservations_desc: "Visualizar e alterar eventos",
+    manage_reservations: "Calcular Tempo",
+    manage_reservations_desc: "Quanto tempo demora uma reserva",
     manage_employees: "Gerir Funcionários",
     manage_employees_desc: "Dados e gestão de equipa",
     admin_panel: "Painel de Admin",
@@ -151,7 +151,7 @@ export const translations = {
 
     // Portal dos admins: 3 secções
     sec_rh: "RH",
-    sec_rh_desc: "Horários, reservas, disponibilidade e horas",
+    sec_rh_desc: "Horários, disponibilidade, horas e tempo das reservas",
     sec_marketing: "Marketing",
     sec_marketing_desc: "Pedidos e reservas que vieram dos anúncios e do ChatGPT",
     sec_finance: "Gestão Financeira",
@@ -640,7 +640,7 @@ export const translations = {
     file_read_error: "Erro ao ler ficheiro",
 
     // Gestao Reserva
-    reservation_title: "Gestão da Reserva",
+    reservation_title: "Calcular Tempo de uma Reserva",
     reservation_subtitle: "Gera o cronograma e distribui grupos automaticamente.",
     people_count: "Número de pessoas",
     start_time_label: "Hora de início",
@@ -667,6 +667,7 @@ export const translations = {
     group: "Grupo",
     arrival_explanation: "Explicação e Chegada",
     main_game: "Experiência Principal",
+    ronda: "Ronda",
     carnival_parallel: "Carnival (Paralelo)",
     transition_plank: "Transição para Plank",
     plank: "Plank Experience",
@@ -912,8 +913,8 @@ export const translations = {
     quick_actions: "Quick Actions",
     manage_schedules: "Manage Schedules",
     manage_schedules_desc: "Staff assignment and events",
-    manage_reservations: "Manage Reservations",
-    manage_reservations_desc: "View and edit events",
+    manage_reservations: "Time Calculator",
+    manage_reservations_desc: "How long a booking takes",
     manage_employees: "Manage Employees",
     manage_employees_desc: "Team data and management",
     admin_panel: "Admin Panel",
@@ -1057,7 +1058,7 @@ export const translations = {
 
     // Admin portal: 3 sections
     sec_rh: "HR",
-    sec_rh_desc: "Schedules, reservations, availability and hours",
+    sec_rh_desc: "Schedules, availability, hours and booking times",
     sec_marketing: "Marketing",
     sec_marketing_desc: "Requests and bookings that came from ads and ChatGPT",
     sec_finance: "Financial Management",
@@ -1546,7 +1547,7 @@ export const translations = {
     file_read_error: "Error reading file",
 
     // Gestao Reserva
-    reservation_title: "Reservation Management",
+    reservation_title: "Booking Time Calculator",
     reservation_subtitle: "Generates schedule and distributes groups automatically.",
     people_count: "Number of people",
     start_time_label: "Start time",
@@ -1573,6 +1574,7 @@ export const translations = {
     group: "Group",
     arrival_explanation: "Arrival & Explanation",
     main_game: "Main Experience",
+    ronda: "Batch",
     carnival_parallel: "Carnival (Parallel)",
     transition_plank: "Transition to Plank",
     plank: "Plank Experience",
