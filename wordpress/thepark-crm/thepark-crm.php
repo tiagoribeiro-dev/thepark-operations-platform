@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.23.0
+ * Version: 1.23.1
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -693,6 +693,43 @@ add_action('phpmailer_init', function ($mail) {
         $mail->Body = str_replace($logo, 'cid:thepark-logo', $mail->Body);
     }
 });
+
+// Emails do WooCommerce: as frases que a tradução oficial ainda tem em inglês (o resto já vem em português)
+add_filter('gettext_woocommerce', function ($traducao, $texto) {
+    static $pt = [
+        // Para a equipa
+        'Order failed: #{order_number}' => 'A reserva #{order_number} falhou',
+        'Unfortunately, the payment for order #%1$s from %2$s has failed. The order was as follows:' => 'Infelizmente, o pagamento da reserva #%1$s de %2$s falhou. Os detalhes da reserva são os seguintes:',
+        'We hope they’ll be back soon! Read more about <a href="https://woocommerce.com/document/managing-orders/">troubleshooting failed payments</a>.' => 'Esperamos que volte em breve! Saiba mais sobre <a href="https://woocommerce.com/document/managing-orders/">como resolver pagamentos falhados</a>.',
+        'Order cancelled: #{order_number}' => 'A reserva #{order_number} foi cancelada',
+        'We’re getting in touch to let you know that order #%1$s from %2$s has been cancelled.' => 'Informamos que a reserva #%1$s de %2$s foi cancelada.',
+        '[{site_title}] Payment gateway "{gateway_title}" enabled' => '[{site_title}] Método de pagamento "{gateway_title}" ativado',
+        'Payment gateway "{gateway_title}" enabled' => 'Método de pagamento "{gateway_title}" ativado',
+        'Howdy %s,' => 'Olá %s,',
+        'The payment gateway "%1$s" was just enabled on this site: %2$s' => 'O método de pagamento "%1$s" acabou de ser ativado neste site: %2$s',
+        'If you did not enable this payment gateway, please log in to your site and consider disabling it here:' => 'Se não foi a equipa a ativá-lo, entre no site e desative-o aqui:',
+        'This email has been sent to %s' => 'Este email foi enviado para %s',
+        'If this was intentional, you can safely ignore and delete this email.' => 'Se foi de propósito, pode ignorar e apagar este email.',
+        // Para o cliente
+        'We’re getting in touch to let you know that your order #%1$s has been cancelled.' => 'Informamos que a sua reserva #%1$s foi cancelada.',
+        'Order refunded: {order_number}' => 'A reserva #{order_number} foi reembolsada',
+        'Partial refund: Order {order_number}' => 'A reserva #{order_number} foi reembolsada em parte',
+        'Your order from %s has been partially refunded.' => 'A sua reserva de %s foi reembolsada em parte.',
+        'If you need any help with your order, please contact us at {store_email}.' => 'Se precisar de ajuda com a sua reserva, por favor, entre em contacto connosco através do email {store_email}.',
+        'Sorry, your order on %1$s was unsuccessful. Your order details are below, with a link to try your payment again: %2$s' => 'Infelizmente, a sua reserva em %1$s não foi concluída com sucesso. Abaixo estão os detalhes da reserva e uma ligação para tentar o pagamento outra vez: %2$s',
+        'Username: <b>%s</b>' => 'Utilizador: <b>%s</b>',
+        'If you didn’t make this request, just ignore this email. If you’d like to proceed, reset your password via the link below:' => 'Se não fez este pedido, ignore este email. Para continuar, reponha a sua senha através da ligação abaixo:',
+        // Compras na loja pela app do WooCommerce
+        'Your in-store purchase #%1$s at %2$s' => 'A sua compra #%1$s em %2$s',
+        'Thank you for your in-store purchase' => 'Obrigado pela sua compra',
+        'Your %1$s order #%2$s has been refunded' => 'A sua compra #%2$s em %1$s foi reembolsada',
+        'Your %1$s order #%2$s has been partially refunded' => 'A sua compra #%2$s em %1$s foi reembolsada em parte',
+        'Auth code:' => 'Código de autorização:',
+        'Time of payment:' => 'Hora do pagamento:',
+        'Change due:' => 'Troco:',
+    ];
+    return $pt[$texto] ?? $traducao;
+}, 10, 2);
 
 // Newsletter (FluentCRM): as páginas e os emails para gerir e cancelar a subscrição vinham em inglês ou em português do Brasil.
 // O email de confirmação e a página "Subscrição confirmada" mudam-se nas definições do FluentCRM (Double Opt-in).
