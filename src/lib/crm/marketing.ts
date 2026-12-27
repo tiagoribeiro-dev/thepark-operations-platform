@@ -57,13 +57,13 @@ const doCanal = (c: unknown): c is Canal => CANAIS.includes(c as Canal)
 /** Uma lead ganha é uma reserva. */
 export const ganha = (l: { fase?: string }) => l.fase === 'booked' || l.fase === 'invoiced'
 
-// As leads do Salesforce trazem o nome do formulário (ou só "fb"/"ig"); contam na campanha que o usava (visto dia a dia na conta da Meta)
+// As leads do Salesforce trazem o nome do formulário (ou só "fb", "ig" ou "google"); contam na campanha que o usava (visto dia a dia na conta da Meta)
 const CAMPANHA_DO_FORMULARIO: Record<string, string> = {
   'Meta Ads - Natal Empresas': 'Forms Facebook | Team Building | Portugal',
   'Meta Ads - Formulario 15.06': 'Forms Facebook | Team Building | Portugal',
   'Meta Ads - Aniversarios': 'Leads | Aniversários | Portugal',
   'Meta Ads - Grupos 31.07': 'Forms Facebook | Grupos | Portugal',
-  fb: '', ig: '',
+  fb: '', ig: '', google: '',
 }
 
 /** As leads ganhas que vieram do Salesforce não têm preço: fica o da primeira reserva que a mesma pessoa fez a seguir. */
