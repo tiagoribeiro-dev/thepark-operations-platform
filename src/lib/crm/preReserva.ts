@@ -6,7 +6,7 @@ import Enquiry from '@/models/crm/Enquiry'
 import { configEmail, enviarEmail } from '@/lib/crm/email'
 import { enviarEmailDaLead } from '@/lib/crm/emailLead'
 import { registarHistorico } from '@/lib/crm/historico'
-import { assuntoComNumero, preencherTemplate, textoParaHtml } from '@/lib/crm/templates'
+import { assuntoComNumero, botaoEmail, preencherTemplate, textoParaHtml } from '@/lib/crm/templates'
 
 const MODELOS = {
   pt: {
@@ -73,21 +73,14 @@ export const CONTACTOS = {
 }
 export const BOTAO_PRE_RESERVA = { pt: 'Ver e confirmar a pré-reserva', en: 'Review and confirm' }
 
-const RODAPE_TEXTO = `--\n${CONTACTOS.nome}\n${CONTACTOS.morada}\n${CONTACTOS.email} · ${CONTACTOS.telefone}`
-const RODAPE_HTML = `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px;border-top:1px solid #e5e7eb"><tr><td style="padding-top:12px;font-family:Arial,sans-serif;font-size:12px;line-height:1.6;color:#6b7280">`
-  + `<b style="color:#374151">${CONTACTOS.nome}</b><br><a href="${CONTACTOS.mapa}" style="color:#6b7280">${CONTACTOS.morada}</a><br>`
-  + `<a href="mailto:${CONTACTOS.email}" style="color:#1c7c7a">${CONTACTOS.email}</a> · <a href="tel:${CONTACTOS.telefone.replace(/\s/g, '')}" style="color:#1c7c7a">${CONTACTOS.telefone}</a></td></tr></table>`
-
-/** Assunto, texto e HTML do email, com o botão que leva ao endereço e os nossos contactos no fim. */
+/** Assunto, texto e HTML do email, com o botão que leva ao endereço. */
 export function montarPreReserva(modelo: { assunto: string; corpo: string }, lead: any, url: string, rotulo = BOTAO_PRE_RESERVA[idiomaDe(lead)]) {
   // Sem o botão, o cliente não tinha como confirmar
   const corpo = preencherTemplate(modelo.corpo.search(BOTAO) < 0 ? `${modelo.corpo}\n\n{{botao}}` : modelo.corpo, lead)
-  // Em tabela, porque o Outlook não mostra bem botões feitos de outra maneira
-  const botao = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#1c7c7a" style="border-radius:8px;mso-padding-alt:14px 36px"><a href="${url}" style="display:inline-block;padding:14px 36px;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;font-weight:bold;text-decoration:none">${rotulo}</a></td></tr></table>`
   return {
     assunto: preencherTemplate(modelo.assunto, lead),
-    texto: `${corpo.replace(BOTAO, `${rotulo}: ${url}`)}\n\n${RODAPE_TEXTO}`,
-    html: textoParaHtml(corpo).replace(BOTAO, botao) + RODAPE_HTML,
+    texto: corpo.replace(BOTAO, `${rotulo}: ${url}`),
+    html: textoParaHtml(corpo).replace(BOTAO, botaoEmail(url, rotulo)),
   }
 }
 
@@ -128,20 +121,21 @@ export async function aceitarPreReserva(token: string, origem: string) {
     await Atividade.create({ entidade: 'enquiry', entidadeId: id, tipo: 'note', assunto: `O cliente aceitou a pré-reserva de ${quando}`, concluida: true, utilizador: autor })
     const loja = configEmail()?.utilizador
     if (!loja) return
+    const texto = [
+      `${nome} aceitou a pré-reserva.`,
+      '',
+      `Dia e hora: ${quando}`,
+      `Pessoas: ${lead.bloqueio.pessoas}`,
+      ...(lead.empresa ? [`Empresa: ${lead.empresa}`] : []),
+      ...(lead.telefone ? [`Telefone: ${lead.telefone}`] : []),
+      ...(lead.email ? [`Email: ${lead.email}`] : []),
+    ].join('\n')
+    const abrir = `${origem}/crm/leads/${id}`
     await enviarEmail({
       para: loja,
       assunto: assuntoComNumero(`Pré-reserva aceite: ${nome}, ${quando}`, lead.numero),
-      texto: [
-        `${nome} aceitou a pré-reserva.`,
-        '',
-        `Dia e hora: ${quando}`,
-        `Pessoas: ${lead.bloqueio.pessoas}`,
-        ...(lead.empresa ? [`Empresa: ${lead.empresa}`] : []),
-        ...(lead.telefone ? [`Telefone: ${lead.telefone}`] : []),
-        ...(lead.email ? [`Email: ${lead.email}`] : []),
-        '',
-        `Para fazer a reserva, abra a lead: ${origem}/crm/leads/${id}`,
-      ].join('\n'),
+      texto: `${texto}\n\nPara fazer a reserva, abra a lead: ${abrir}`,
+      html: textoParaHtml(texto) + botaoEmail(abrir, 'Abrir a lead'),
     })
   } catch (e: any) {
     console.error('Pré-reserva aceite, mas o aviso falhou:', e?.message ?? e) // na lead já está aceite

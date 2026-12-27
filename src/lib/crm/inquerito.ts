@@ -80,14 +80,14 @@ export function emailInquerito(nome: string, idioma: string, link: ((nota: numbe
     ? `${t.ola(primeiro)}\n\n${t.corpo}\n\n${notas.map(n => `${n} - ${link(n)}`).join('\n')}${codigo}\n\n${t.fim}${rodape}`
     : `${t.ola(primeiro)}\n\n${t.google}\n${GOOGLE_AVALIAR}${codigo}\n\n${t.fim.split('\n\n').pop()}${rodape}`
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')
-  const p = (s: string) => `<p style="margin:0 0 14px">${esc(s)}</p>`
+  const p = (s: string) => `<p style="margin:0 0 16px">${esc(s)}</p>`
   const botoes = link
     ? notas.map(n =>
       `<a href="${link(n)}" style="display:inline-block;width:44px;height:44px;line-height:44px;margin:0 4px;border-radius:22px;background:#0f766e;color:#fff;font-size:18px;font-weight:bold;text-align:center;text-decoration:none">${n}</a>`).join('')
     : `<a href="${GOOGLE_AVALIAR}" style="display:inline-block;padding:12px 22px;border-radius:10px;background:#0f766e;color:#fff;font-weight:bold;text-decoration:none">${t.botaoGoogle}</a>`
-  const html = `<div style="font-family:Arial,sans-serif;font-size:15px;line-height:1.5;color:#111">${p(t.ola(primeiro))}${p(link ? t.corpo : t.google)}<div style="margin:18px 0">${botoes}</div>`
+  const html = `${p(t.ola(primeiro))}${p(link ? t.corpo : t.google)}<div style="margin:18px 0">${botoes}</div>`
     + `${extra.codigo ? `<p style="margin:0 0 14px;padding:12px 14px;background:#fefce8;border-left:4px solid #f9ed32">${esc(extra.codigo)}</p>` : ''}${p(link ? t.fim : t.fim.split('\n\n').pop()!)}`
-    + `${extra.sair ? `<p style="margin-top:28px;font-size:12px;color:#777">${t.nota} <a href="${extra.sair}" style="color:#777">${t.sair}</a></p>` : ''}</div>`
+    + `${extra.sair ? `<p style="margin:28px 0 0;font-size:12px;color:#787c82">${t.nota} <a href="${extra.sair}" style="color:#787c82">${t.sair}</a></p>` : ''}`
   return { assunto: t.assunto, texto, html }
 }
 

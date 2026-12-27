@@ -64,7 +64,7 @@ export function emailDaCampanha(c: { assunto: string; texto: string; grupo?: Gru
   return {
     assunto: preencherTemplate(c.assunto, dados),
     texto: `${corpo}\n\n--\n${nota}\n${sair}: ${link}`,
-    html: `${textoParaHtml(corpo)}<p style="margin-top:28px;font-family:Arial,sans-serif;font-size:12px;color:#777">${nota} <a href="${link}" style="color:#777">${sair}</a></p>`,
+    html: `${textoParaHtml(corpo)}<p style="margin:28px 0 0;font-size:12px;color:#787c82">${nota} <a href="${link}" style="color:#787c82">${sair}</a></p>`,
     // O Gmail e o Outlook mostram um botão «cancelar subscrição» com isto
     cabecalhos: { 'List-Unsubscribe': `<${origem}/api/deixar-de-receber?t=${token}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   }

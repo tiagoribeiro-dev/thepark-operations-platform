@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.22.0
+ * Version: 1.23.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -635,22 +635,46 @@ add_action('woocommerce_email_footer', function ($email = null) {
         remove_action('woocommerce_email_footer', [$email, 'mobile_messaging'], 9);
     }
 }, 1);
-/** Todos os emails do site levam o logótipo em cima e os contactos em baixo (o rodapé dos emails do WooCommerce). Só junta o que faltar. */
+/** Os emails que não são do WooCommerce (formulários, newsletter) levam o desenho dos dele: logótipo, título grande, texto e contactos ao centro em baixo. Só junta o que faltar. */
 function thepark_crm_com_marca($html, $logo)
 {
-    if (strpos($html, $logo) === false) {
-        $cima = '<p style="text-align:center;margin:0;padding:24px 0 16px"><img src="' . esc_url($logo) . '" alt="The Park VR Porto" width="120" style="border:0;width:120px;height:auto"></p>';
-        $inicio = preg_match('/<body\b[^>]*>/i', $html, $m, PREG_OFFSET_CAPTURE) ? $m[0][1] + strlen($m[0][0]) : 0;
-        $html = substr_replace($html, $cima, $inicio, 0);
+    $letra = "font-family:'Helvetica Neue',Helvetica,Roboto,Arial,sans-serif";
+    $contactos = preg_match('/Rua D\. Jo(ã|&atilde;)o I/', $html) ? '' : wp_kses_post(get_option('woocommerce_email_footer_text'));
+    if ($contactos !== '') {
+        $contactos = '<div style="border-top:1px solid #d5d5d5;padding:32px;' . $letra . ';font-size:12px;line-height:1.7;text-align:center;color:#787c82">' . $contactos . '</div>';
     }
-    if (!preg_match('/Rua D\. Jo(ã|&atilde;)o I/', $html)) {
-        $baixo = '<p style="text-align:center;margin:0;padding:16px 24px 24px;font-family:Arial,Helvetica,sans-serif;font-size:13px;line-height:1.6;color:#666">'
-            . wp_kses_post(get_option('woocommerce_email_footer_text')) . '</p>';
-        $fim = strripos($html, '</body>');
-        $html = substr_replace($html, $baixo, $fim === false ? strlen($html) : $fim, 0);
+    $inicio = preg_match('/<body\b[^>]*>/i', $html, $m, PREG_OFFSET_CAPTURE) ? $m[0][1] + strlen($m[0][0]) : 0;
+    $fim = strripos($html, '</body>');
+    $fim = $fim === false ? strlen($html) : $fim;
+    if (strpos($html, $logo) !== false) {
+        return substr_replace($html, $contactos, $fim, 0);
     }
-    return $html;
+    $dentro = substr($html, $inicio, $fim - $inicio);
+    // O primeiro título fica grande, e as tabelas dos formulários (600px) têm de caber no telemóvel
+    $dentro = preg_replace(
+        ['/<h[12]\b[^>]*>(.*?)<\/h[12]>/is', '/(<table\b[^>]*\bwidth=")600"/i'],
+        ['<h1 style="margin:0 0 20px;' . $letra . ';font-size:32px;font-weight:700;letter-spacing:-1px;line-height:1.2;color:#1e1e1e">$1</h1>', '${1}100%"'],
+        $dentro,
+        1
+    ) ?: $dentro;
+    return substr_replace(
+        $html,
+        '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#ffffff"><tr><td align="center">'
+            . '<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center" style="width:100%;max-width:600px;text-align:left">'
+            . '<tr><td style="padding:32px 32px 0"><a href="https://thepark.pt"><img src="' . esc_url($logo) . '" alt="The Park VR Porto" width="120" style="display:block;border:0;width:120px;height:auto"></a></td></tr>'
+            . '<tr><td style="padding:20px 32px 24px;' . $letra . ';font-size:16px;line-height:1.5;color:#4b4b4b">' . $dentro . '</td></tr>'
+            . '<tr><td>' . $contactos . '</td></tr></table></td></tr></table>',
+        $inicio,
+        $fim - $inicio
+    );
 }
+// Sem a moldura cinzenta e o "Powered by" do Fluent Forms, que ficavam à volta do nosso desenho
+add_filter('fluentform/email_header', function () {
+    return '<div>';
+});
+add_filter('fluentform/email_footer', function () {
+    return '</div>';
+});
 add_action('phpmailer_init', function ($mail) {
     $logo = (string) get_option('woocommerce_email_header_image');
     $pasta = wp_get_upload_dir();

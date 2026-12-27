@@ -9,7 +9,7 @@ import { enderecos, enviarEmail } from './email'
 import { diaLisboa, diasEntre, somarDias } from './estatisticas'
 import { documentosEntre, somarFaturado } from './faturacao'
 import { totais } from './precos'
-import { escapar } from './templates'
+import { botaoEmail, escapar, ESTILO_TITULO } from './templates'
 import { SEM_TESTES } from './testes'
 
 const TIPOS: Record<string, string> = {
@@ -71,14 +71,14 @@ export function emailResumo(r: Resumo, origem: string) {
   const ha = (n: number) => (n < 1 ? 'hoje' : `há ${quantos(n, 'dia', 'dias')}`)
   const notas = (g: Grupo) => [g.provisoria ? 'por confirmar' : '', g.emFalta ? `falta pagar ${euros(g.emFalta)}` : ''].filter(Boolean).join(' · ')
 
-  const titulo = (t: string) => `<h2 style="margin:28px 0 8px;font-size:17px;line-height:1.3;color:#134e4a">${t}</h2>`
+  const titulo = (t: string) => `<h2 style="margin:28px 0 8px;font-size:20px;line-height:1.3;color:#1e1e1e">${t}</h2>`
   const nota = (t: string) => (t ? `<p style="margin:8px 0 0;font-size:14px;color:#4b5563">${t}</p>` : '')
   const tabela = (linhas: string) => `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse">${linhas}</table>`
   const celula = 'padding:9px 0;border-bottom:1px solid #e5e7eb;vertical-align:top;font-size:15px'
   const numero = (rotulo: string, valor: string, extra: string) => `<td width="50%" style="padding:14px 16px;background:#f0fdfa;border:4px solid #ffffff;vertical-align:top"><span style="font-size:13px;color:#4b5563">${rotulo}</span><br><b style="font-size:22px;color:#134e4a">${valor}</b><br><span style="font-size:13px;color:#4b5563">${extra}</span></td>`
 
   const html = [
-    `<h1 style="margin:0;font-size:24px;line-height:1.3;color:#134e4a">Bom dia!</h1><p style="margin:4px 0 0;font-size:15px;color:#4b5563">Resumo de ${dia}</p>`,
+    `<h1 style="${ESTILO_TITULO}">Bom dia!</h1><p style="margin:8px 0 0">Resumo de ${dia}</p>`,
     titulo(`Hoje: ${hojeTxt}`),
     r.grupos.length ? tabela(r.grupos.map(g => `<tr><td width="56" style="${celula}"><b>${g.hora}</b></td><td style="${celula}">${escapar(g.nome)}<br><span style="font-size:13px;color:#4b5563">${TIPOS[g.tipo] ?? ''}</span></td>`
       + `<td align="right" style="${celula}">${quantos(g.pessoas, 'pessoa', 'pessoas')}${notas(g) ? `<br><span style="font-size:13px;color:#b45309">${notas(g)}</span>` : ''}</td></tr>`).join('')) : '',
@@ -89,7 +89,7 @@ export function emailResumo(r: Resumo, origem: string) {
     titulo(r.pedidos.length ? `Pedidos à espera de resposta: ${r.pedidos.length}` : 'Não há pedidos à espera de resposta'),
     lista.length ? tabela(lista.map(p => `<tr><td style="${celula}">${escapar(p.nome)}<br><span style="font-size:13px;color:#4b5563">${TIPOS[p.tipo] ?? ''}</span></td><td align="right" style="${celula};color:${p.dias >= 3 ? '#b91c1c;font-weight:bold' : '#4b5563'}">${ha(p.dias)}</td></tr>`).join('')) : '',
     nota([maisTxt, porLer].filter(Boolean).join(' ')),
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin-top:24px"><tr><td bgcolor="#1c7c7a" style="border-radius:8px;mso-padding-alt:14px 36px"><a href="${origem}/crm" style="display:inline-block;padding:14px 36px;color:#ffffff;font-size:16px;font-weight:bold;text-decoration:none">Abrir o Office</a></td></tr></table>`,
+    `<div style="margin-top:28px">${botaoEmail(`${origem}/crm`, 'Abrir o Office')}</div>`,
   ].join('')
   const texto = [
     `Bom dia! Resumo de ${dia}`,
