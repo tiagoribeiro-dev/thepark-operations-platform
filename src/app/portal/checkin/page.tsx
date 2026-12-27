@@ -220,7 +220,7 @@ export default function CheckInDashboard() {
                 {/* BOTÃO ÚNICO - AMARELO COMO OS DO SITE */}
                 <button 
                 onClick={() => setSelectedId(res._id)}
-                className="bg-park-amarelo hover:brightness-95 text-park-navy px-6 py-4 rounded-xl font-extrabold flex items-center gap-3 shadow-lg transform active:scale-95 transition-all min-w-[140px] justify-center"
+                className="bg-park-amarelo hover:brightness-95 text-park-navy px-6 py-4 rounded-xl font-extrabold flex items-center gap-3 shadow-lg transform active:scale-95 transition-all min-w-[140px] justify-center whitespace-nowrap"
                 >
                     <QrCodeIcon className="w-6 h-6" />
                     <span>{res.marketingSource ? t.checkin_staff_view_qr : t.checkin_staff_checkin}</span>

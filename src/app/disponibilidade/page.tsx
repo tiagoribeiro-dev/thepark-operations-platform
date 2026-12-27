@@ -426,7 +426,7 @@ export default function DisponibilidadePage() {
                   <div className="flex items-center space-x-2">
                     <div className="w-3 h-3 bg-park-500 rounded-full"></div>
                     <span className="text-park-800 font-medium">
-                      {selectedDates.length} {selectedDates.length === 1 ? t.day_selected : t.days_selected}
+                      {selectedDates.length} {selectedDates.length === 1 ? t.day_selected : t.days_selected_suffix}
                     </span>
                   </div>
                   <button
@@ -535,7 +535,7 @@ export default function DisponibilidadePage() {
                 {/* Lista de dias selecionados - NOVO */}
                 {selectedDates.length > 1 && (
                   <div className="bg-park-50 p-3 rounded border border-park-200">
-                    <h4 className="font-medium text-park-800 mb-2 text-sm">{t.selected_days_list}:</h4>
+                    <h4 className="font-medium text-park-800 mb-2 text-sm">{t.selected_days_list}</h4>
                     <div className="max-h-32 overflow-y-auto">
                       {selectedDates.map(date => (
                         <div key={date} className="flex items-center justify-between py-1 text-sm">

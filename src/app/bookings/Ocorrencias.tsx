@@ -133,7 +133,7 @@ export default function Ocorrencias({ reserva }: { reserva?: Reserva }) {
       </button>
 
       {aberto && (
-        <div role="dialog" aria-label={t.oc_titulo} className="fixed inset-x-3 top-16 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[26rem] max-h-[80vh] overflow-auto rounded-xl bg-white text-gray-900 shadow-xl border border-gray-200 p-3 space-y-3 text-left">
+        <div role="dialog" aria-label={t.oc_titulo} className="fixed inset-x-3 top-16 z-50 sm:left-auto sm:w-[26rem] lg:absolute lg:right-0 lg:top-full lg:mt-2 max-h-[80vh] overflow-auto rounded-xl bg-white text-gray-900 shadow-xl border border-gray-200 p-3 space-y-3 text-left">
           <div className="flex items-center justify-between">
             <p className="font-semibold">{reserva ? `${t.oc_titulo} · ${reserva.numero}` : t.oc_titulo}</p>
             <button type="button" onClick={() => setAberto(false)} aria-label={t.oc_fechar} className="p-1 rounded text-gray-400 hover:text-gray-700"><XMarkIcon className="h-5 w-5" /></button>
