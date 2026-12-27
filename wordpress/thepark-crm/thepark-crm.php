@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.23.1
+ * Version: 1.24.0
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -502,11 +502,51 @@ add_filter('pwgc_gift_card_can_be_redeemed', function ($erro, $numero) {
 // O prazo tem de se ver antes de comprar e no email do cartão
 add_action('woocommerce_before_add_to_cart_button', function () {
     global $product;
+    if (!is_object($product) || $product->get_type() !== 'pw-gift-card') {
+        return;
+    }
     $meses = thepark_crm_cartao_meses();
-    if ($meses > 0 && is_object($product) && $product->get_type() === 'pw-gift-card') {
+    if ($meses > 0) {
         echo '<p>O cartão é válido durante ' . ($meses === 1 ? '1 mês' : $meses . ' meses') . ' a partir da compra.</p>';
     }
+    echo '<p>Podes desistir da compra no prazo de 14 dias. Devolvemos o valor que ainda não foi usado. <a href="' . esc_url(thepark_crm_link_desistir()) . '">Condições e modelo de pedido</a></p>';
 });
+
+// Desistir da compra de um cartão: a lei (DL 24/2014, artigos 4.º, 6.º e 10.º) manda avisar antes da compra e no email;
+// sem o aviso, o prazo de 14 dias passa a ter mais 12 meses. As regras são as do ponto 6 dos termos: mudar nos dois sítios.
+function thepark_crm_link_desistir()
+{
+    return get_permalink(wc_terms_and_conditions_page_id()) . '#livre-resolucao';
+}
+add_action('woocommerce_email_after_order_table', function ($order, $paraAdmin = false, $texto = false) {
+    if ($paraAdmin || !is_object($order) || !$order->is_paid()) {
+        return;
+    }
+    $cartoes = array_filter($order->get_items(), function ($item) {
+        return $item->get_meta('pw_gift_card_amount') !== '';
+    });
+    if (!$cartoes) {
+        return;
+    }
+    $data = $order->get_date_created() ? wc_format_datetime($order->get_date_created(), 'd/m/Y') : '';
+    $regra = 'Podes desistir da compra no prazo de 14 dias a contar do dia da compra, sem indicar o motivo. Antes do fim do prazo, envia uma declaração clara para porto@thepark.pt. Devolvemos o valor que ainda não foi usado, no prazo de 14 dias a contar do dia em que recebemos o pedido, pelo mesmo meio de pagamento. O cartão fica sem efeito assim que recebemos o pedido. Este direito é dos consumidores e não se aplica a compras feitas por empresas.';
+    $modelo = [
+        'Para: Artsyference, Lda., Rua D. João I, n.º 316, 4450-162 Matosinhos, porto@thepark.pt',
+        'Comunico que resolvo o meu contrato de compra do seguinte: Cartão Presente The Park VR Porto, reserva n.º ' . $order->get_order_number() . '.',
+        'Comprado em: ' . $data,
+        'Nome do consumidor:',
+        'Endereço do consumidor:',
+        'Assinatura do consumidor (só se for enviado em papel):',
+        'Data:',
+    ];
+    if ($texto) {
+        echo "\nDesistir da compra do Cartão Presente\n" . $regra . "\n\nModelo de pedido (não é obrigatório):\n" . implode("\n", $modelo) . "\n\nTermos e Condições: " . esc_url_raw(thepark_crm_link_desistir()) . "\n";
+        return;
+    }
+    echo '<h2 style="margin:24px 0 8px">Desistir da compra do Cartão Presente</h2><p style="margin:0 0 12px">' . esc_html($regra) . '</p>'
+        . '<p style="margin:0 0 12px"><strong>Modelo de pedido (não é obrigatório)</strong><br>' . implode('<br>', array_map('esc_html', $modelo)) . '</p>'
+        . '<p style="margin:0 0 24px"><a href="' . esc_url(thepark_crm_link_desistir()) . '">Ver os Termos e Condições</a></p>';
+}, 21, 3);
 add_action('woocommerce_email_footer', function ($email = null) {
     $numero = is_object($email) && $email->id === 'pwgc_email' && is_object($email->object) ? $email->object->gift_card_number : '';
     $prazo = $numero && class_exists('PW_Gift_Card') ? (new PW_Gift_Card($numero))->get_expiration_date() : '';
