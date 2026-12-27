@@ -26,6 +26,7 @@ import {
   PresentationChartLineIcon,
   CalendarDaysIcon,
   MegaphoneIcon,
+  BookOpenIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
@@ -61,9 +62,11 @@ const VISUAL: Record<Quadrado, { icon: Icone; title: Chave; desc: Chave }> = {
   minhasHoras: { icon: PencilSquareIcon, title: 'mh_card', desc: 'mh_card_desc' },
 }
 const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
+// O Manual não é um quadrado que se dê ou tire: toda a gente o tem
+const MANUAL: Cartao = { href: '/manual', icon: BookOpenIcon, title: 'manual_card', desc: 'manual_card_desc' }
 
 // Admins e managers: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
-type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao'
+type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao' | 'manual'
 const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }[] = [
   {
     id: 'rh',
@@ -88,6 +91,7 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
     desc: 'sec_admin_desc',
     cartoes: GRUPOS.administracao.map(cartao),
   },
+  { id: 'manual', ...MANUAL, cartoes: [MANUAL] },
 ]
 
 export default function PortalPage() {
@@ -98,7 +102,7 @@ export default function PortalPage() {
 
   const isAdmin = normalizarRole(session?.user?.role) === 'admin'
   // Os de sempre + os quadrados extra que o admin lhes deu
-  const cartoesFuncionario = quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao)
+  const cartoesFuncionario = [...quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao), MANUAL]
   // O manager tem as mesmas secções dos admins, só com o que pode ver; uma secção com um só botão abre-o logo
   const comSecoes = eGestor(session?.user?.role)
   const secoes = isAdmin ? SECOES : SECOES
