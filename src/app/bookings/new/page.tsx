@@ -74,7 +74,7 @@ function NovaReserva() {
   const parte = sinal.como === '%' ? (total * n) / 100 : sinal.como === 'pessoas' ? (total * n) / pessoas : n * 100
   const agora = parte > 0 && parte < total ? Math.round(parte) : total
   const sinalTexto = sinal.como === '%' ? `${sinal.valor}%` : sinal.como === 'pessoas' ? t.pessoas_n.replace('{n}', sinal.valor) : euros(agora)
-  const pag = usePagamento(carrinho.faturacao, agora, agora !== total)
+  const pag = usePagamento(carrinho.faturacao, agora, agora !== total && !carrinho.faturacao?.sinal)
 
   // Conta empresarial: a fatura vai para a empresa; pessoal: para a própria pessoa (se já tiver NIF)
   const faturarA = (c: ClienteCRM) => {

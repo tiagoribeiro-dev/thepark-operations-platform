@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { registarHistorico } from './historico'
 import { formatoTalao } from './impressao'
-import { modo, produtosPos, metodosPos, caixaDaReserva, pagaNoSite, procurarFatura, emitir, prepararFatura, porFaturar, refFatura, documentosDaReserva, ErroPos } from './faturacao'
+import { modo, produtosPos, metodosPos, caixaDaReserva, pagaNoSite, procurarFatura, emitir, prepararFatura, porFaturar, sinalPorTaxa, pagamentosDaFatura, refFatura, documentosDaReserva, ErroPos } from './faturacao'
 
 type Pedido = { nif: string; nome: string; po?: string; ligacoes?: Record<string, unknown>; utilizador: { id: string; nome: string } }
 type Doc = NonNullable<Awaited<ReturnType<typeof procurarFatura>>>
@@ -63,6 +63,7 @@ export async function faturarReserva(id: string, p: Pedido): Promise<{ doc: Doc;
 
     // Se uma tentativa anterior ficou a meio, a fatura pode já existir lá (as de teste podem repetir-se)
     let doc = await procurarFatura(resto.numero)
+    if (doc) resto.pagamentos = pagamentosDaFatura(resto.pagamentos, Math.round(Number(doc.amount_gross) * 100))
     const formato = await formatoTalao()
     if (!doc) {
       const r = prepararFatura({ booking: resto, ligacoes, produtos, metodos, caixa: caixa.id, nif: p.nif, nome: p.nome, modo: m, formato, atendente: p.utilizador.id ? p.utilizador.nome : '' })
@@ -75,9 +76,10 @@ export async function faturarReserva(id: string, p: Pedido): Promise<{ doc: Doc;
     }
 
     const totalCentimos = Math.round(Number(doc.amount_gross) * 100)
-    await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: p.utilizador, linhas: resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(x => x._id) } } })
+    const sinal = sinalPorTaxa(resto) // o sinal não fecha nenhuma linha: elas vão todas na última fatura, que o desconta
+    await Booking.updateOne({ _id: b._id }, { $set: { fatura: { estado: 'emitida', modo: m, id: doc.id, numero: doc.number, totalCentimos, data: new Date(), utilizador: p.utilizador, ...(sinal ? { sinal } : {}), linhas: sinal ? [] : resto.linhas.map(l => l._id), pagamentos: resto.pagamentos.map(x => x._id) } } })
     await Promise.all(novas.map(n => Produto.updateOne({ _id: n.produto }, { $set: { posId: n.posId } })))
-    await registarHistorico('booking', id, 'alterado', p.utilizador, [{ campo: 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
+    await registarHistorico('booking', id, 'alterado', p.utilizador, [{ campo: sinal ? 'fatura do sinal' : 'fatura', de: null, para: `${doc.number}${m === 'tests' ? ' (teste)' : ''}` }])
     return { doc, modo: m, formato }
   } catch (e) {
     console.error('Erro ao faturar:', e)

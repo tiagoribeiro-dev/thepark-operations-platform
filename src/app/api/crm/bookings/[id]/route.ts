@@ -9,7 +9,7 @@ import Reservation from '@/models/Reservation'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { totais, sincronizarReserva, SEM_FATURA } from '@/lib/crm/bookings'
-import { emVoucher, faturas, porFaturar } from '@/lib/crm/faturacao'
+import { aFaturar, faturas, faturaSinal, porFaturar } from '@/lib/crm/faturacao'
 import { editarBooking } from '@/lib/crm/editarBooking'
 import { packsDaReserva } from '@/lib/crm/packs'
 import { cartoesPorCriar, cartoesVisiveis } from '@/lib/crm/cartoes'
@@ -42,12 +42,13 @@ export async function GET(_req: Request, { params }: Ctx) {
       produtosCartao(booking.linhas),
     ])
     const resto = porFaturar(booking)
+    const { falta, emFalta, agora } = aFaturar(resto)
     return NextResponse.json({
       booking,
       totais: totais(booking),
       faturas: faturas(booking),
       // O que ainda não está em nenhuma fatura
-      porFaturar: { bruto: totais(resto).bruto - emVoucher(resto), emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
+      porFaturar: { bruto: falta, emFalta, agora, sinal: faturaSinal(), linhas: resto.linhas.map(l => String(l._id)) },
       historico,
       tarefasAbertas,
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas

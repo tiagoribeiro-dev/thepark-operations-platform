@@ -16,7 +16,7 @@ export type Produto = {
 }
 type Item = { produto: Produto; quantidade: number; auto: boolean } // auto = acompanha o nº de pessoas
 type Codigo = { codigo: string; emPercentagem: boolean; valor: number; categorias: string[]; maxDescontoCentimos?: number | null }
-type Faturacao = { pronta: boolean; modo: string } | null
+type Faturacao = { pronta: boolean; modo: string; sinal: boolean } | null
 
 export const ATIVIDADES = ['experience', 'party', 'teambuilding', 'school', 'room']
 export const BALCAO = ['snacks', 'drinks', 'food', 'ice_cream', 'chocolates', 'gift_card', 'other']
@@ -438,7 +438,7 @@ export function usePagamento(faturacao: Faturacao, total: number, parcial = fals
   const resumo = partes.length === 1 ? t.metodos[metodo] : pagamentos.map(p => `${t.metodos[p.metodo]} ${euros(p.valorCentimos)}`).join(' + ')
   const [recebido, setRecebido] = useState('')
   const [querFatura, setQuerFatura] = useState(true)
-  const podeFaturar = !parcial // um sinal não se fatura: a fatura sai quando pagar o resto
+  const podeFaturar = !parcial // a fatura sai mais tarde, com o resto
   const saiJa = podeFaturar && querFatura
   const falta = partes.length > 1 && !bate ? t.k_partes_mal.replace('{v}', euros(total)) : ''
   const limpar = () => { setMetodo(''); setRecebido('') }

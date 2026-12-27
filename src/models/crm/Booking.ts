@@ -73,6 +73,7 @@ const FaturaSchema = new Schema(
   {
     estado: String, modo: String, id: Number, numero: String, totalCentimos: Number, data: Date, utilizador: { id: String, nome: String },
     linhas: { type: [Schema.Types.ObjectId], default: undefined }, pagamentos: { type: [Schema.Types.ObjectId], default: undefined },
+    sinal: { type: [{ _id: false, taxa: Number, centimos: Number }], default: undefined }, // só na fatura de um sinal: quanto é de cada taxa de IVA
   },
   { _id: false },
 )

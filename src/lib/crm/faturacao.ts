@@ -7,6 +7,8 @@ import { outroMes, type Faturado } from './comissoes'
 const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
 export const temChave = () => !!process.env.VENDUS_API_KEY
 export const modo = (): 'normal' | 'tests' => (process.env.FATURACAO_MODO === 'normal' ? 'normal' : 'tests')
+/** O sinal com fatura no dia em que se recebe (CIVA, art. 36.º n.º 1 c). Desligado até a contabilidade confirmar: sem FATURAR_SINAL=1 só sai fatura com tudo pago. */
+export const faturaSinal = () => process.env.FATURAR_SINAL === '1'
 
 export type ProdutoPos = { id: number; title: string; gross_price: string; tax_id: string; status: string; reference: string; category_id: number; stock_control: number; stock: number; unit_id: number }
 export type MetodoPos = { id: number; title: string; type: string; status: string }
@@ -140,8 +142,61 @@ export function porFaturar(b: any, m = modo()): { linhas: any[]; pagamentos: any
     const ids = new Set(ja.flatMap(f => f[k] ?? []).map(String))
     return (b[k] ?? []).filter((x: any) => !ids.has(String(x._id)))
   }
-  // o desconto geral da reserva foi todo na primeira
-  return { ...b, linhas: resto('linhas'), pagamentos: resto('pagamentos'), descontoCentimos: ja.length ? 0 : b.descontoCentimos }
+  // sinais: os que a próxima fatura ainda tem de descontar. O desconto geral da reserva foi todo na primeira que não era de sinal
+  const ultima = ja.map(f => !f.sinal).lastIndexOf(true)
+  return { ...b, linhas: resto('linhas'), pagamentos: resto('pagamentos'), sinais: ja.slice(ultima + 1), descontoCentimos: ultima >= 0 ? 0 : b.descontoCentimos }
+}
+
+const somar = (l: any[], k: string): number => l.reduce((s, x) => s + x[k], 0)
+
+/** De uma reserva já passada por porFaturar, em cêntimos: o que falta faturar, o que falta pagar e quanto levaria a fatura que sair agora (0 = ainda não pode sair). */
+export function aFaturar(b: any) {
+  const voucher = emVoucher(b)
+  const falta = totais(b).bruto - voucher - somar(b.sinais ?? [], 'totalCentimos')
+  const pago = somar(b.pagamentos, 'valorCentimos') - voucher
+  return { falta, emFalta: falta - pago, agora: pago === falta || (faturaSinal() && pago < falta) ? pago : 0 }
+}
+
+/** Reparte cêntimos pelos pesos; a soma dá sempre o total. */
+function repartir(total: number, pesos: number[]) {
+  const soma = pesos.reduce((s, p) => s + p, 0)
+  let ate = 0
+  let dado = 0
+  return pesos.map(p => {
+    ate += p
+    const x = Math.round((total * ate) / soma) - dado
+    dado += x
+    return x
+  })
+}
+
+/** O que falta faturar de cada linha (com decimais): sem o desconto geral, sem o pago com voucher e sem o sinal, que desconta na taxa de IVA em que foi faturado. */
+function faltaPorLinha(b: any): { taxa: number; falta: number }[] {
+  const linhas = b.linhas.map((l: any) => ({ taxa: l.taxaIva as number, valor: Math.max(0, l.quantidade * l.precoCentimos - (l.descontoCentimos ?? 0)) }))
+  const fator = (totais(b).bruto - emVoucher(b)) / somar(linhas, 'valor')
+  const sinais = (b.sinais ?? []).flatMap((f: any) => f.sinal)
+  return linhas.map(({ taxa, valor }: any) => {
+    const daTaxa = fator * somar(linhas.filter((l: any) => l.taxa === taxa), 'valor')
+    return { taxa, falta: valor ? valor * fator * (1 - somar(sinais.filter((s: any) => s.taxa === taxa), 'centimos') / daTaxa) : 0 }
+  })
+}
+
+/** Se ainda falta pagar, a fatura que sai é a do sinal: quanto é de cada taxa de IVA, na proporção do que falta faturar. */
+export function sinalPorTaxa(b: any): { taxa: number; centimos: number }[] | undefined {
+  const { falta, emFalta } = aFaturar(b)
+  if (emFalta <= 0) return
+  const linhas = faltaPorLinha(b)
+  const taxas = Array.from(new Set(linhas.map(l => l.taxa)))
+  const valores = repartir(falta - emFalta, taxas.map(x => somar(linhas.filter(l => l.taxa === x), 'falta')))
+  return taxas.map((taxa, i) => ({ taxa, centimos: valores[i] })).filter(x => x.centimos > 0)
+}
+
+/** Os pagamentos que estão numa fatura deste valor: todos ou, se entretanto entraram mais, só os primeiros. */
+export function pagamentosDaFatura(pagamentos: any[], centimos: number): any[] {
+  if (somar(pagamentos.filter(p => !eVoucher(p)), 'valorCentimos') === centimos) return pagamentos
+  let soma = 0
+  const i = pagamentos.findIndex(p => !eVoucher(p) && (soma += p.valorCentimos) === centimos)
+  return i < 0 ? pagamentos : pagamentos.slice(0, i + 1)
 }
 
 /** Referência da próxima fatura: BKN-1 e, se já houve outras, BKN-1-2, BKN-1-3... */
@@ -260,7 +315,10 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   const t = totais(b)
   if (b.estado === 'cancelled') return { erro: 'A reserva está cancelada.' }
   if (t.bruto <= 0) return { erro: 'A reserva não tem nada para faturar.' }
-  if (t.emFalta !== 0) return { erro: t.emFalta > 0 ? `Ainda faltam pagar ${eur(t.emFalta)} €.` : `Está pago a mais: ${eur(-t.emFalta)} €.` }
+  const { falta, emFalta, agora } = aFaturar(b)
+  const sinais: any[] = b.sinais ?? []
+  if (sinais.length && falta <= 0) return { erro: falta < 0 ? `O sinal já faturado passa ${eur(-falta)} € do valor da reserva: é preciso uma nota de crédito no Cloudware.` : 'O sinal já faturado cobre tudo: não há mais nada para faturar.' }
+  if (emFalta !== 0 && agora <= 0) return { erro: emFalta > 0 ? `Ainda faltam pagar ${eur(emFalta)} €.` : `Está pago a mais: ${eur(-emFalta)} €.` }
   // Os pagamentos com nº já têm a fatura feita à mão no Cloudware: não se fatura duas vezes (nas de teste não faz mal)
   const aMao = Array.from(new Set([...b.pagamentos.map((p: any) => p.fatura).filter(Boolean), ...(b.documentos ?? []).filter(eFatura)]))
   if (m === 'normal' && aMao.length) return { erro: `Já há fatura feita à mão (${aMao.join(', ')}). Faça o resto também no Cloudware.` }
@@ -271,13 +329,25 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   if (nif && pais === 'PT' && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
   if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }
 
+  // Com um sinal por descontar, cada linha leva já o seu desconto final: assim o IVA das duas faturas dá o da reserva
+  const porLinha = faltaPorLinha(b)
+  if (sinais.length && (porLinha.some(l => l.falta < -0.01) || Math.abs(somar(porLinha, 'falta') - falta) > 0.5)) return { erro: 'Os produtos mudaram e o sinal já foi faturado com outro IVA: é preciso uma nota de crédito no Cloudware.' }
+  const valores = sinais.length ? repartir(falta, porLinha.map(l => l.falta)) : []
+  const sinal = sinalPorTaxa(b)
   const items = []
-  for (const l of b.linhas) {
+  for (const { taxa, centimos } of sinal ?? []) {
+    const p = produtos.find(x => /^sinal\b/i.test(x.title.trim()) && TAXA[x.tax_id] === taxa)
+    if (!p) return { erro: `Falta criar no Cloudware o produto "Sinal" com IVA de ${taxa}%.` }
+    const oque = b.linhas.filter((l: any) => l.taxaIva === taxa && l.precoCentimos > 0).map((l: any) => `${l.quantidade}x ${l.nome}`).join(', ')
+    items.push({ id: p.id, qty: 1, gross_price: eur(centimos), text: `Adiantamento da reserva ${b.numero}: ${oque}`.slice(0, 250) })
+  }
+  for (const l of sinal ? [] : b.linhas) {
     if (l.precoCentimos === 0) continue // ofertas não vão à fatura
     const p = produtos.find(x => x.id === ligacoes[String(l._id)])
     if (!p) return { erro: `Escolha o produto do Cloudware para "${l.nome}".` }
     if (TAXA[p.tax_id] !== l.taxaIva) return { erro: `IVA diferente em "${l.nome}": aqui ${l.taxaIva}%, no Cloudware ${TAXA[p.tax_id] ?? p.tax_id}%.` }
-    items.push({ id: p.id, qty: l.quantidade, gross_price: eur(l.precoCentimos), ...(l.descontoCentimos > 0 ? { discount_amount: eur(l.descontoCentimos) } : {}) })
+    const desconto = sinais.length ? l.quantidade * l.precoCentimos - valores[b.linhas.indexOf(l)] : l.descontoCentimos
+    items.push({ id: p.id, qty: l.quantidade, gross_price: eur(l.precoCentimos), ...(desconto > 0 ? { discount_amount: eur(desconto) } : {}) })
   }
 
   // Um valor por método (os reembolsos descontam no mesmo método)
@@ -293,7 +363,7 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
 
   // A referência externa do Cloudware é o nº da reserva (evita faturas repetidas); a do cliente sai escrita na fatura
   const temDesconto = t.descontoGeral > 0 || b.linhas.some((l: any) => l.descontoCentimos > 0)
-  const notas = [temDesconto && b.codigoPromocional && `Código de desconto: ${b.codigoPromocional}`, atendente && `Feito por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
+  const notas = [temDesconto && b.codigoPromocional && `Código de desconto: ${b.codigoPromocional}`, atendente && `Feito por: ${atendente}`, b.empresa?.po && `Referência externa: ${b.empresa.po}`, voucher > 0 && `Pago com voucher ou cartão presente: ${eur(voucher)} €`, ...sinais.map(f => `Sinal já faturado e descontado aqui: ${f.numero} (${eur(f.totalCentimos)} €)`), m === 'tests' && 'TESTE - SEM VALOR. Documento de teste do sistema de reservas.'].filter(Boolean).join('\n')
 
   return {
     corpo: {
@@ -304,10 +374,10 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
       external_reference: referencia(b.numero, m),
       ...(notas ? { notes: notas } : {}),
       tx_id: `thepark-${m}-${b.numero}`,
-      stock_operation: m === 'normal' ? 'out' : 'none',
+      stock_operation: m === 'normal' && !sinal ? 'out' : 'none',
       items,
       payments,
-      ...(t.descontoGeral + voucher > 0 ? { discount_amount: eur(t.descontoGeral + voucher) } : {}),
+      ...(!sinal && !sinais.length && t.descontoGeral + voucher > 0 ? { discount_amount: eur(t.descontoGeral + voucher) } : {}),
       // Sem NIF não se manda cliente (fica consumidor final)
       ...(nif ? { client: { fiscal_id: nif, name: nome, country: pais, address: b.empresa?.morada || '', postalcode: b.empresa?.codigoPostal || '', city: b.empresa?.cidade || '' } } : {}),
     },

@@ -50,12 +50,12 @@ type Booking = ValoresBooking & {
   bebidasPacks?: Parameters<typeof PainelPacks>[0]['bebidas']
   documentos?: string[] // nºs dos feitos no Cloudware e juntados à mão
 }
-type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
+type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; sinal?: unknown[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
 type Presentes = { cartoes: CartaoVisto[]; porCriar: number } // cartões presente vendidos aqui: os códigos feitos e quantos faltam
-type PorFaturar = { bruto: number; emFalta: number; linhas: string[] } // o que ainda não está em nenhuma fatura
+type PorFaturar = { bruto: number; emFalta: number; agora: number; sinal: boolean; linhas: string[] } // o que ainda não está em nenhuma fatura, e quanto leva a que sair agora
 type Participantes = { de: number; para: number; emFalta: number; sobram: number; semProdutos: boolean; campos: number }
 
 const caixa = 'px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
@@ -73,7 +73,7 @@ export default function PaginaBooking() {
   const [tot, setTot] = useState<Totais | null>(null)
   const [historico, setHistorico] = useState<Historico[]>([])
   const [faturas, setFaturas] = useState<Fatura[]>([])
-  const [porFaturar, setPorFaturar] = useState<PorFaturar>({ bruto: 0, emFalta: 0, linhas: [] })
+  const [porFaturar, setPorFaturar] = useState<PorFaturar>({ bruto: 0, emFalta: 0, agora: 0, sinal: false, linhas: [] })
   const [mudanca, setMudanca] = useState<Participantes | null>(null) // o que aconteceu ao mudar o nº de pessoas
   const [semEspaco, setSemEspaco] = useState<null | { texto: string; sim: () => void }>(null) // hora sem campos livres ou com pré-reserva: guardar na mesma?
   const [checkins, setCheckins] = useState(0)
@@ -312,7 +312,7 @@ export default function PaginaBooking() {
                 <Linha rotulo={t.emFalta} valor={euros(tot.emFalta)} forte vermelho={tot.emFalta > 0} />
               </dl>
             </Secao>
-            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos id={id} b={b} emFalta={tot.emFalta} faturas={faturas} aoMudar={carregar} /></div>
+            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos id={id} b={b} emFalta={tot.emFalta} faturaSinal={porFaturar.sinal} faturas={faturas} aoMudar={carregar} /></div>
             <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} aoMudar={carregar} /></>}
             <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
               {listaCheckins.length === 0 ? (
@@ -548,7 +548,7 @@ function PainelProdutos({ id, b, presentes, emFalta, aoMudar }: { id: string; b:
 }
 
 // Booking Payments: lista + registar pagamento/reembolso
-function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b: Booking; emFalta: number; faturas: Fatura[]; aoMudar: () => Promise<void> }) {
+function PainelPagamentos({ id, b, emFalta, faturaSinal, faturas, aoMudar }: { id: string; b: Booking; emFalta: number; faturaSinal: boolean; faturas: Fatura[]; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const [partes, setPartes] = useState<Parte[]>([{ metodo: 'card', valor: '' }])
   const [nota, setNota] = useState('')
@@ -563,7 +563,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, aoMudar }: { id: string; b:
   const soma = valores.reduce((s, v) => s + v, 0)
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
   // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
-  const sai = !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && !b.documentos?.some(eFatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
+  const sai = !reembolso && (soma === emFalta || (faturaSinal && soma < emFalta)) && !b.pagamentos.some(p => p.fatura) && !b.documentos?.some(eFatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
   const aMao = !reembolso && !sai // dá para escrever o nº de uma feita no Cloudware, para não se faturar a dobrar
   const pedir = () => {
     const falta = !valores.every(v => v > 0) ? t.k_valor_mal : ''
@@ -656,7 +656,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   const aMao = new Map<string, number>()
   for (const p of b.pagamentos) if (p.fatura) aMao.set(p.fatura, (aMao.get(p.fatura) ?? 0) + p.valorCentimos)
   const tudoAMao = !faturas.length && aMao.size > 0 && b.pagamentos.every(p => p.fatura || p.valorCentimos < 0)
-  const linhas = b.linhas.filter(l => l.precoCentimos > 0 && resto.linhas.includes(l._id))
+  const linhas = resto.emFalta !== 0 ? [] : b.linhas.filter(l => l.precoCentimos > 0 && resto.linhas.includes(l._id)) // a do sinal não leva os produtos
   // Do Cloudware: cada fatura com os recibos e as notas de crédito que lhe pertencem
   const [docs, setDocs] = useState<DocReserva[]>([])
   const chaveDocs = [...faturas.map(f => f.id), ...Array.from(aMao.keys()), ...(b.documentos ?? [])].join()
@@ -707,7 +707,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
   }
 
   const emitir = async () => {
-    if (!d || (d.modo === 'normal' && !confirm(t.fat_confirmar.replace('{v}', euros(resto.bruto))))) return
+    if (!d || (d.modo === 'normal' && !confirm(t.fat_confirmar.replace('{v}', euros(resto.agora))))) return
     setErro('')
     setOcupado(true)
     const f = await emitirFatura(id, { nif, nome, po, ligacoes })
@@ -751,6 +751,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             <TipoDoc numero={f.numero} />
             <span className="text-lg font-bold text-gray-900">{f.numero}</span>
             {f.modo !== 'normal' && <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">{t.fat_etiqueta}</span>}
+            {f.sinal && <span className="px-2 py-0.5 rounded-full bg-park-100 text-park-800 text-xs font-semibold">{t.k_sinal}</span>}
             <span className="text-gray-700 mr-auto">{euros(f.totalCentimos)}</span>
             <AcoesDoc d={{ id: f.id!, numero: f.numero ?? '', modo: f.modo }} url={url} aoEnviar={enviarDoc} />
             <button onClick={() => imprimir(f.id)} disabled={ocupado || aImprimir === f.id} className="px-4 py-2 rounded-full border font-semibold bg-white border-park-200 text-park-800 hover:border-park-500 disabled:opacity-50">{aImprimir === f.id ? t.fat_a_imprimir : t.fat_imprimir}</button>
@@ -783,10 +784,12 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
       {faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto - emVoucher && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
       {tudoAMao ? (
         tot.emFalta > 0 && <p className="text-sm text-gray-500">{t.fat_falta.replace('{v}', euros(tot.emFalta))}</p>
-      ) : faturas.length > 0 && resto.bruto <= 0 ? null : resto.bruto <= 0 || resto.emFalta !== 0 ? (
-        <p className="text-sm text-gray-500">{faturas.length > 0 ? t.fat_falta.replace('{v}', euros(resto.bruto)) : tot.bruto > 0 && emVoucher >= tot.bruto ? t.fat_voucher : t.fat_so_pago}</p>
+      ) : faturas.length > 0 && resto.bruto <= 0 ? (
+        faturas[faturas.length - 1].sinal && resto.bruto < 0 && <p className="text-sm text-red-700">{t.fat_sinal_a_mais.replace('{v}', euros(-resto.bruto))}</p>
+      ) : resto.bruto <= 0 || resto.agora <= 0 ? (
+        <p className="text-sm text-gray-500">{faturas.length > 0 ? t.fat_falta.replace('{v}', euros(resto.bruto)) : tot.bruto > 0 && emVoucher >= tot.bruto ? t.fat_voucher : resto.sinal ? t.fat_falta.replace('{v}', euros(resto.bruto)) : t.fat_so_pago}</p>
       ) : !d ? (
-        <button onClick={abrir} disabled={ocupado} className={botao}>{ocupado ? t.a_carregar : `${t.fat_botao} ${euros(resto.bruto)}`}</button>
+        <button onClick={abrir} disabled={ocupado} className={botao}>{ocupado ? t.a_carregar : `${t.fat_botao} ${euros(resto.agora)}`}</button>
       ) : (
         <div className="space-y-3 text-sm">
           {d.modo !== 'normal' && <p className="rounded-lg bg-amber-50 text-amber-800 px-3 py-2">{t.fat_teste}</p>}
@@ -796,7 +799,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             <label className="text-xs text-gray-500">{t.fat_nome}<input value={nome} onChange={e => setNome(e.target.value)} maxLength={200} className={campo} /></label>
             <label className="text-xs text-gray-500 sm:col-span-2">{t.empresaPo}<input value={po} onChange={e => setPo(e.target.value)} maxLength={50} className={campo} /></label>
           </div>
-          <p className="text-xs text-gray-500">{t.fat_ligar}</p>
+          {linhas.length > 0 && <p className="text-xs text-gray-500">{t.fat_ligar}</p>}
           {linhas.map(l => (
             <label key={l._id} className="block text-gray-900">
               {l.quantidade}x {l.nome}
@@ -807,7 +810,7 @@ function PainelFatura({ id, b, tot, faturas, resto, aoMudar }: { id: string; b: 
             </label>
           ))}
           <div className="flex gap-2">
-            <button onClick={emitir} disabled={ocupado || !d.temCaixa || linhas.some(l => !ligacoes[l._id])} className={botao}>{ocupado ? t.fat_a_emitir : `${t.fat_botao} ${euros(resto.bruto)}`}</button>
+            <button onClick={emitir} disabled={ocupado || !d.temCaixa || linhas.some(l => !ligacoes[l._id])} className={botao}>{ocupado ? t.fat_a_emitir : `${t.fat_botao} ${euros(resto.agora)}`}</button>
             <button onClick={() => setD(null)} disabled={ocupado} className="px-3 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50">{t.cancelar}</button>
           </div>
         </div>
