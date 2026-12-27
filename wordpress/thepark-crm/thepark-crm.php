@@ -2,7 +2,7 @@
 /**
  * Plugin Name: The Park CRM
  * Description: Envia os formulários do Fluent Forms (pedidos de orçamento e contactos), as reservas do WooCommerce e as reservas por concluir para a plataforma The Park. Os códigos de desconto do Office valem no site.
- * Version: 1.24.0
+ * Version: 1.24.1
  * Author: The Park VR Porto
  *
  * Configuração: em Ferramentas > The Park CRM (endereço da plataforma e chave secreta).
@@ -509,7 +509,7 @@ add_action('woocommerce_before_add_to_cart_button', function () {
     if ($meses > 0) {
         echo '<p>O cartão é válido durante ' . ($meses === 1 ? '1 mês' : $meses . ' meses') . ' a partir da compra.</p>';
     }
-    echo '<p>Podes desistir da compra no prazo de 14 dias. Devolvemos o valor que ainda não foi usado. <a href="' . esc_url(thepark_crm_link_desistir()) . '">Condições e modelo de pedido</a></p>';
+    echo '<p>Podes desistir da compra no prazo de 14 dias. Devolvemos o valor que ainda não foi usado. <a href="' . esc_url(thepark_crm_link_desistir()) . '" style="color:#006e76">Condições e modelo de pedido</a></p>';
 });
 
 // Desistir da compra de um cartão: a lei (DL 24/2014, artigos 4.º, 6.º e 10.º) manda avisar antes da compra e no email;
@@ -545,7 +545,7 @@ add_action('woocommerce_email_after_order_table', function ($order, $paraAdmin =
     }
     echo '<h2 style="margin:24px 0 8px">Desistir da compra do Cartão Presente</h2><p style="margin:0 0 12px">' . esc_html($regra) . '</p>'
         . '<p style="margin:0 0 12px"><strong>Modelo de pedido (não é obrigatório)</strong><br>' . implode('<br>', array_map('esc_html', $modelo)) . '</p>'
-        . '<p style="margin:0 0 24px"><a href="' . esc_url(thepark_crm_link_desistir()) . '">Ver os Termos e Condições</a></p>';
+        . '<p style="margin:0 0 24px"><a href="' . esc_url(thepark_crm_link_desistir()) . '" style="color:#006e76">Ver os Termos e Condições</a></p>';
 }, 21, 3);
 add_action('woocommerce_email_footer', function ($email = null) {
     $numero = is_object($email) && $email->id === 'pwgc_email' && is_object($email->object) ? $email->object->gift_card_number : '';
