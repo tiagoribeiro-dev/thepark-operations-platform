@@ -6,6 +6,8 @@ import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { SEM_EMISSAO } from '@/lib/crm/bookings'
 import { porFaturar } from '@/lib/crm/faturacao'
+import { podeCreditar } from '@/lib/crm/contaCorrente'
+import { aTempo } from '@/lib/crm/alterarReserva'
 import { linhasDosItens } from '@/lib/crm/linhas'
 
 export const dynamic = 'force-dynamic'
@@ -48,7 +50,8 @@ export async function DELETE(req: Request, { params }: Ctx) {
     const b: any = await Booking.findOne({ _id: params.id, 'linhas._id': linhaId }).select('+cartoes').lean()
     if (!b) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     if (b.cartoes?.some((c: any) => String(c.linha) === linhaId)) return NextResponse.json({ error: 'cartao' }, { status: 409 }) // o código já foi dado
-    const l = porFaturar(b).linhas.find(x => String(x._id) === linhaId) // as que já estão numa fatura não saem
+    // As que já estão numa fatura não saem. Em conta-corrente saem até 48 horas antes, com nota de crédito.
+    const l = (podeCreditar(b, linhaId) && aTempo(b.data, b.hora) ? b : porFaturar(b)).linhas.find((x: any) => String(x._id) === linhaId)
     const r = l && (await Booking.updateOne({ _id: params.id, updatedAt: b.updatedAt, ...SEM_EMISSAO }, { $pull: { linhas: { _id: linhaId } } }))
     if (!r?.matchedCount) return NextResponse.json({ error: 'faturada' }, { status: 409 })
     await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'produtos', de: `${l.quantidade}x ${l.nome}`, para: null }])

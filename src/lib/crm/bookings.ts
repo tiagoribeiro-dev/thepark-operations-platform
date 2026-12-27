@@ -82,7 +82,7 @@ export { totais } from './precos'
 export const SEM_EMISSAO = { 'fatura.estado': { $ne: 'a_emitir' } }
 // Reserva que se pode apagar: sem nenhuma fatura a sério
 export const SEM_FATURA = { ...SEM_EMISSAO, 'fatura.modo': { $ne: 'normal' }, 'faturasAntigas.modo': { $ne: 'normal' } }
-export const estaFaturada = (b: any) => b?.fatura?.estado === 'a_emitir' || faturas(b).some(f => !f.sinal)
+export const estaFaturada = (b: any) => b?.fatura?.estado === 'a_emitir' || faturas(b).length > 0
 
 // Tipo da Booking -> eventType das reservas antigas (check-in, estatísticas, Criar Horários)
 const EVENTO: Record<string, string> = {

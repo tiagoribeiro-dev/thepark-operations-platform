@@ -3,6 +3,8 @@ import Produto from '@/models/crm/Produto'
 import { validarBooking, totais, sincronizarReserva, estaFaturada, SEM_EMISSAO } from './bookings'
 import { camposDoGrupo } from './campos'
 import { cabeNosCampos, horasBloqueadas } from './disponibilidade'
+import { aTempo } from './alterarReserva'
+import { docsDaConta, podeCreditar } from './contaCorrente'
 import { porFaturar } from './faturacao'
 import { mudarParticipantes } from './participantes'
 import { registarHistorico, diferencas } from './historico'
@@ -42,12 +44,15 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
   if (!temLugar && corpo.forcar !== true) return [409, { error: 'sem_espaco' }]
   // Há lugar: os campos escolhidos à mão já não chegam, fica com os livres que precisar
   if (mudouPessoas && temLugar && d.campos.length > 0 && d.campos.length < camposDoGrupo(d.pessoas).campos) novo.campos = []
+  // Já com a fatura do total (conta-corrente): menos pessoas só contam se avisarem até 48 horas antes, e o valor acerta-se com nota de crédito
+  const menosNaConta = d.pessoas < (antes.pessoas ?? 0) && docsDaConta(antes, 'FT').length > 0
+  const dentroDoPrazo = aTempo(antes.data, antes.hora)
   let mudanca = { linhas: antes.linhas, nomes: [] as string[], sobram: 0 }
   if (mudouPessoas) {
     const porPessoa = await Produto.find({ _id: { $in: antes.linhas.map((l: any) => l.produto).filter(Boolean) }, porPessoa: true }).lean<any[]>()
     const livres = porFaturar(antes).linhas
     const t = totais(antes)
-    mudanca = mudarParticipantes(antes.linhas, antes.pessoas ?? 0, d.pessoas, porPessoa, l => !livres.includes(l), t.bruto > 0 && t.emFalta <= 0)
+    mudanca = mudarParticipantes(antes.linhas, antes.pessoas ?? 0, d.pessoas, porPessoa, (l: any) => (menosNaConta ? !dentroDoPrazo || (!livres.includes(l) && !podeCreditar(antes, l._id)) : !livres.includes(l)), t.bruto > 0 && t.emFalta <= 0)
     novo.linhas = mudanca.linhas
     novo.descricao = mudanca.nomes.reduce((s, n) => s.replace(`${antes.pessoas}x ${n}`, `${d.pessoas}x ${n}`), d.descricao)
   }
@@ -73,6 +78,7 @@ export async function editarBooking(id: string, corpo: Record<string, any>, auto
       de: antes.pessoas ?? 0, para: d.pessoas, emFalta: totais(depois).emFalta, sobram: mudanca.sobram,
       semProdutos: antes.linhas.length > 0 && !mudanca.nomes.length,
       campos: temLugar ? 0 : precisam,
+      foraDoPrazo: menosNaConta && !dentroDoPrazo,
     },
   }]
 }

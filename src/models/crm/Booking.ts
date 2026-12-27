@@ -68,12 +68,13 @@ const CartaoSchema = new Schema(
   { _id: false },
 )
 
-// Fatura no Cloudware. a_emitir = pedido a meio; modo tests = não conta para as Finanças; linhas e pagamentos = o que está nela
+// Documento do Office no Cloudware: fatura-recibo (FR) ou, em conta-corrente, fatura (FT), nota de crédito (NC) e recibo (RG).
+// a_emitir = pedido a meio; modo tests = não conta para as Finanças; linhas e pagamentos = o que está nele; itens = quanto ficou em cada linha (FT e NC)
 const FaturaSchema = new Schema(
   {
     estado: String, modo: String, id: Number, numero: String, totalCentimos: Number, data: Date, utilizador: { id: String, nome: String },
     linhas: { type: [Schema.Types.ObjectId], default: undefined }, pagamentos: { type: [Schema.Types.ObjectId], default: undefined },
-    sinal: { type: [{ _id: false, taxa: Number, centimos: Number }], default: undefined }, // só na fatura de um sinal: quanto é de cada taxa de IVA
+    itens: { type: [new Schema({ linha: Schema.Types.ObjectId, fila: Number, posId: Number, quantidade: Number, precoCentimos: Number, centimos: Number }, { _id: false })], default: undefined },
   },
   { _id: false },
 )

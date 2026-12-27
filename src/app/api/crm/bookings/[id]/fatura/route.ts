@@ -46,7 +46,7 @@ export async function GET(req: Request, { params }: Ctx) {
   }
 }
 
-// POST { nif, nome, po, ligacoes, impressora } -> emite a fatura-recibo do que ainda não foi faturado e imprime-a (impressora: o IP)
+// POST { nif, nome, po, ligacoes, impressora } -> emite o que falta (a fatura-recibo ou, em conta-corrente, a fatura, a nota de crédito e o recibo) e imprime (impressora: o IP)
 export async function POST(req: Request, { params }: Ctx) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -57,8 +57,10 @@ export async function POST(req: Request, { params }: Ctx) {
   const nome = typeof c?.nome === 'string' ? c.nome.trim().slice(0, 200) : ''
   const r = await faturarReserva(params.id, { nif, nome, po: typeof c?.po === 'string' ? c.po.trim().slice(0, 50) : undefined, ligacoes: c?.ligacoes, utilizador: quem(sessao) })
   if ('erro' in r) return falha(r.erro, r.status)
-  const { doc, modo: m, formato } = r
-  return NextResponse.json({ ok: true, numero: doc.number, impressora: await porNaFila({ doc: doc.id, numero: doc.number, modo: m, ...(doc.output ? { formato, talao: doc.output } : {}) }, c?.impressora) }, { status: 201 })
+  const { docs, modo: m, formato, falhou } = r
+  let impressora = true
+  for (const doc of docs) impressora = (await porNaFila({ doc: doc.id, numero: doc.number, modo: m, ...(doc.output ? { formato, talao: doc.output } : {}) }, c?.impressora)) && impressora
+  return NextResponse.json({ ok: true, numero: docs.map(d => d.number).join(' + '), falhou, impressora }, { status: 201 })
 }
 
 // PUT { doc, impressora } -> imprime outra vez uma fatura desta reserva

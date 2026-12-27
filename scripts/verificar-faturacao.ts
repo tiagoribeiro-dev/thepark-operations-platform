@@ -2,8 +2,9 @@
 import assert from 'node:assert'
 import { eFatura, emailDocumento, numeroDoc } from '../src/lib/crm/documentos'
 import { ofertaPeloNome, produtoDaOferta } from '../src/lib/crm/catalogoSite'
-import { aFaturar, emVoucher, faturas, nifValido, pagamentosDaFatura, pagaNoSite, porFaturar, prepararFatura, refFatura, sinalPorTaxa } from '../src/lib/crm/faturacao'
+import { emVoucher, faturas, nifValido, pagaNoSite, porFaturar, prepararFatura, refFatura } from '../src/lib/crm/faturacao'
 import { precoDaLinha } from '../src/lib/crm/precos'
+import { emConta, podeCreditar, porAcertar, prepararNota, prepararRecibo, queSomam } from '../src/lib/crm/contaCorrente'
 assert(nifValido('123456789') && !nifValido('123456788') && !nifValido('999999990') && !nifValido(''))
 const base: any = {
   booking: { numero: 'BKN-1', estado: 'booked', descontoCentimos: 500, linhas: [{ _id: 'a', nome: 'VR', quantidade: 2, precoCentimos: 2250, taxaIva: 23 }], pagamentos: [{ metodo: 'card', valorCentimos: 3000 }, { metodo: 'cash', valorCentimos: 1000 }] },
@@ -71,60 +72,72 @@ assert.deepStrictEqual(precoDaLinha(2, 90, 4500), { precoCentimos: 2250, descont
 assert.deepStrictEqual([precoDaLinha(2, 4500, 4500), precoDaLinha(2, 4500, 0), precoDaLinha(3, 0, 6750)], [{ precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 0 }, { precoCentimos: 2250, descontoCentimos: 6750 }])
 const comCodigo: any = prepararFatura({ ...base, booking: { ...base.booking, descontoCentimos: 0, codigoPromocional: 'NATAL10', linhas: [{ ...base.booking.linhas[0], descontoCentimos: 450 }], pagamentos: [{ metodo: 'card', valorCentimos: 4050 }] } })
 assert(comCodigo.corpo.items[0].gross_price === '22.50' && comCodigo.corpo.items[0].discount_amount === '4.50' && comCodigo.corpo.notes.startsWith('Código de desconto: NATAL10'))
-// Fatura do sinal. Team Building de 1000 € com IVA de 23% e 13%: sinal de 50% faturado no dia, o resto numa segunda fatura
-const produtosSinal = [
-  { id: 7, title: 'Team Building', tax_id: 'NOR', status: 'on' }, { id: 8, title: 'Menu', tax_id: 'INT', status: 'on' },
-  { id: 91, title: 'Sinal 23%', tax_id: 'NOR', status: 'on' }, { id: 92, title: 'Sinal 13%', tax_id: 'INT', status: 'on' },
-]
-const evento: any = {
-  numero: 'BKN-9', estado: 'booked', descontoCentimos: 0,
-  linhas: [{ _id: 'x', nome: 'Team Building', quantidade: 30, precoCentimos: 2333, taxaIva: 23 }, { _id: 'y', nome: 'Menu', quantidade: 30, precoCentimos: 1001, taxaIva: 13 }],
+
+// Conta-corrente: o exemplo do chefe. Team Building de 1.000 € para 30, sinal de 500 €, passa a 25 pessoas.
+const tb: any = {
+  numero: 'BKN-9', estado: 'booked', tipo: 'teambuilding', data: '2099-01-10', hora: '15:00', pessoas: 30, descontoCentimos: 0,
+  linhas: [{ _id: 'x', nome: 'Team Building', quantidade: 30, precoCentimos: 3334, descontoCentimos: 20, taxaIva: 23 }],
   pagamentos: [{ _id: 's', metodo: 'transfer', valorCentimos: 50000 }],
 }
-const total = 30 * 2333 + 30 * 1001
-const doSinal: any = { ...base, modo: 'normal', produtos: produtosSinal, ligacoes: { x: 7, y: 8 }, metodos: [...base.metodos, { id: 3, title: 'Transferência', type: 'TB', status: 'on' }] }
-const preparar = (b: any, m: 'normal' | 'tests' = 'normal'): any => prepararFatura({ ...doSinal, booking: { ...porFaturar(b, m), numero: refFatura(b, m) } })
-const linhasDoc = (c: any) => c.items.map((i: any) => ({ iva: produtosSinal.find(p => p.id === i.id)!.tax_id, valor: Math.round(i.qty * i.gross_price * 100) - Math.round(Number(i.discount_amount ?? 0) * 100) }))
-const doIva = (docs: any[], iva: string) => docs.flatMap(linhasDoc).filter(x => x.iva === iva).reduce((s, x) => s + x.valor, 0)
-const pagoNoDoc = (c: any) => Math.round(c.payments.reduce((s: number, p: any) => s + Number(p.amount), 0) * 100)
-// Desligado (como está hoje): sem estar tudo pago não sai fatura nenhuma
-delete process.env.FATURAR_SINAL
-assert.match(preparar(evento).erro, /faltam pagar 500\.20/)
-assert.deepStrictEqual(aFaturar(porFaturar(evento, 'normal')), { falta: total, emFalta: total - 50000, agora: 0 })
-process.env.FATURAR_SINAL = '1'
-const fSinal = preparar(evento).corpo
-assert(fSinal.items.length === 2 && fSinal.items[0].id === 91 && fSinal.items[1].id === 92 && fSinal.stock_operation === 'none' && /BKN-9: 30x Team Building/.test(fSinal.items[0].text))
-assert(pagoNoDoc(fSinal) === 50000 && doIva([fSinal], 'NOR') + doIva([fSinal], 'INT') === 50000)
-assert.match((prepararFatura({ ...doSinal, produtos: produtosSinal.slice(0, 2), booking: evento }) as any).erro, /produto "Sinal" com IVA de 23%/)
-assert.match(preparar({ ...evento, pagamentos: [] }).erro, /faltam/)
-// O resto: as duas faturas juntas dão a reserva, também em cada taxa de IVA
-const comSinal = (b: any) => ({ ...b, fatura: { estado: 'emitida', modo: 'normal', id: 1, numero: 'FR 1/1', totalCentimos: 50000, sinal: sinalPorTaxa(b), linhas: [], pagamentos: ['s'] } })
-const pagar = (b: any, valorCentimos: number) => ({ ...b, pagamentos: [...b.pagamentos, { _id: 'r', metodo: 'card', valorCentimos }] })
-const aSeguir = { fatura: { estado: 'a_emitir', modo: 'normal' } }
-const depoisDoSinal = comSinal(evento)
-assert(porFaturar(depoisDoSinal, 'normal').linhas.length === 2 && aFaturar(porFaturar(depoisDoSinal, 'normal')).agora === 0)
-const pago: any = pagar(depoisDoSinal, total - 50000)
-const fResto = preparar({ ...pago, ...aSeguir, faturasAntigas: [depoisDoSinal.fatura] }).corpo
-assert(fResto.external_reference === 'BKN-9-2' && fResto.stock_operation === 'out' && !fResto.discount_amount && /Sinal já faturado e descontado aqui: FR 1\/1 \(500\.00 €\)/.test(fResto.notes))
-assert(pagoNoDoc(fResto) === total - 50000 && doIva([fSinal, fResto], 'NOR') === 30 * 2333 && doIva([fSinal, fResto], 'INT') === 30 * 1001)
-// Com desconto geral e cartão presente também bate certo com o que se recebeu
-const comTudo = comSinal({ ...evento, descontoCentimos: 1234 })
-const pagoTudo = { ...comTudo, pagamentos: [...comTudo.pagamentos, { _id: 'v', metodo: 'voucher', valorCentimos: 3000 }, { _id: 'r', metodo: 'card', valorCentimos: total - 1234 - 3000 - 50000 }] }
-const fTudo = preparar(pagoTudo).corpo
-assert(pagoNoDoc(fTudo) === total - 1234 - 3000 - 50000 && doIva([fTudo], 'NOR') + doIva([fTudo], 'INT') === pagoNoDoc(fTudo))
-// Passa de 30 para 25 antes do dia: só com o sinal faturado não é preciso nota de crédito, o resto é que baixa
-const com = (b: any, quantidade: number) => ({ ...b, linhas: b.linhas.map((l: any) => ({ ...l, quantidade })) })
-const f25 = preparar(pagar(com(depoisDoSinal, 25), 25 * 3334 - 50000)).corpo
-assert(pagoNoDoc(f25) === 25 * 3334 - 50000 && doIva([fSinal, f25], 'NOR') === 25 * 2333)
-// O sinal já vale mais do que a reserva, ou mudou o IVA: tem de haver nota de crédito
-assert.match(preparar(com(depoisDoSinal, 10)).erro, /passa 166\.60 € .* nota de crédito/)
-assert.match(preparar(pagar({ ...depoisDoSinal, linhas: [depoisDoSinal.linhas[0]] }, 30 * 2333 - 50000)).erro, /outro IVA/)
-// Depois da última fatura o sinal já foi descontado: as pessoas a mais não o descontam outra vez
-const fechada = { ...pago, linhas: [...pago.linhas, { _id: 'z', nome: 'Team Building', quantidade: 2, precoCentimos: 2333, taxaIva: 23 }], faturasAntigas: [depoisDoSinal.fatura], fatura: { estado: 'emitida', modo: 'normal', id: 2, numero: 'FR 1/2', totalCentimos: total - 50000, linhas: ['x', 'y'], pagamentos: ['r'] } }
-assert.deepStrictEqual(aFaturar(porFaturar(fechada, 'normal')), { falta: 4666, emFalta: 4666, agora: 0 })
-// Uma fatura que ficou a meio só tem os pagamentos que já lá estavam
-assert.deepStrictEqual([pagamentosDaFatura(pago.pagamentos, 50000).length, pagamentosDaFatura(pago.pagamentos, total).length, pagamentosDaFatura(pagoTudo.pagamentos, pagoNoDoc(fTudo) + 50000).length], [1, 2, 3])
-// Desligar outra vez não perde o sinal já faturado
-delete process.env.FATURAR_SINAL
-assert(pagoNoDoc(preparar(pago).corpo) === total - 50000)
+const contas = (b: any) => { const { fatura, credito, recibo, porReceber, erro } = porAcertar(b, 'normal'); return { fatura, credito, recibo, porReceber, erro } }
+delete process.env.CONTA_CORRENTE
+assert(!emConta(tb, 'normal')) // desligado: tudo como antes
+process.env.CONTA_CORRENTE = '1'
+assert(emConta(tb, 'normal') && !emConta({ ...tb, tipo: 'sale' }, 'normal') && !emConta({ ...tb, estado: 'cancelled' }, 'normal'))
+assert(!emConta({ ...tb, documentos: ['FT 1/1'] }, 'normal')) // já faturada à mão no Cloudware
+assert(!emConta({ ...tb, pagamentos: [{ _id: 's', metodo: 'card', valorCentimos: 100000 }] }, 'normal')) // toda paga: fatura-recibo, como até aqui
+assert.deepStrictEqual(contas(tb), { fatura: 100000, credito: 0, recibo: 50000, porReceber: 0, erro: '' })
+const daConta: any = { ...base, metodos: [...base.metodos, { id: 4, title: 'Transferência Bancária', type: 'TB', status: 'on' }], ligacoes: { x: 7 }, modo: 'normal', conta: porAcertar(tb, 'normal').valor, booking: { ...tb, pagamentos: [] } }
+assert.match((prepararFatura(daConta) as any).erro, /NIF/)
+const ft: any = prepararFatura({ ...daConta, nif: '123456789', nome: 'Empresa' })
+assert(ft.corpo.type === 'FT' && ft.corpo.date_due === '2099-01-10' && !ft.corpo.payments && !ft.corpo.discount_amount)
+assert.deepStrictEqual(ft.corpo.items, [{ id: 7, qty: 30, gross_price: '33.34', discount_amount: '0.20' }])
+const pedido = { numero: 'BKN-9-2', caixa: 1, modo: 'normal' as const, formato: 'escpos' }
+const recibo: any = prepararRecibo(pedido, porAcertar(tb, 'normal').semRecibo, [{ numero: 'FT 1/9', centimos: 100000 }], daConta.metodos)
+assert(recibo.corpo.type === 'RG' && recibo.corpo.payments[0].amount === '500.00' && recibo.corpo.invoices[0].document_number === 'FT 1/9' && !recibo.corpo.items)
+assert.match((prepararRecibo(pedido, tb.pagamentos, [{ numero: 'FT 1/9', centimos: 49999 }], daConta.metodos) as any).erro, /mais do que falta/) // o Cloudware cortava sem avisar
+const docFT = { estado: 'emitida', modo: 'normal', id: 1, numero: 'FT 1/9', totalCentimos: 100000, linhas: ['x'], itens: [{ linha: 'x', fila: 1, posId: 7, quantidade: 30, precoCentimos: 3334, centimos: 100000 }] }
+const docRG = { estado: 'emitida', modo: 'normal', id: 2, numero: 'RG 1/4', totalCentimos: 50000, pagamentos: ['s'] }
+const comSinal = { ...tb, faturasAntigas: [docFT], fatura: docRG }
+assert.deepStrictEqual(contas(comSinal), { fatura: 0, credito: 0, recibo: 0, porReceber: 50000, erro: '' })
+const para25 = { ...comSinal, pessoas: 25, linhas: [{ ...tb.linhas[0], quantidade: 25, descontoCentimos: 17 }] }
+assert.deepStrictEqual(contas(para25), { fatura: 0, credito: 16667, recibo: 0, porReceber: 50000, erro: '' })
+const nc: any = prepararNota(pedido, porAcertar(para25, 'normal').creditos, 25)
+assert.deepStrictEqual(nc.corpo.items, [{ id: 7, qty: 5, reference_document: { document_number: 'FT 1/9', document_row: 1 } }])
+assert(nc.corpo.type === 'NC' && /ficam 25 participantes/.test(nc.corpo.notes))
+const docNC = { estado: 'emitida', modo: 'normal', id: 3, numero: 'NC 1/2', totalCentimos: 16667, itens: nc.itens }
+const comNota = { ...para25, faturasAntigas: [docFT, docRG], fatura: docNC }
+assert.deepStrictEqual(contas(comNota), { fatura: 0, credito: 0, recibo: 0, porReceber: 33333, erro: '' })
+const pagaTudo = { ...comNota, pagamentos: [...tb.pagamentos, { _id: 'r', metodo: 'card', valorCentimos: 33333 }] }
+assert.deepStrictEqual(contas(pagaTudo), { fatura: 0, credito: 0, recibo: 33333, porReceber: 33333, erro: '' })
+assert.deepStrictEqual(contas({ ...pagaTudo, pagamentos: pagaTudo.pagamentos.map((p: any) => (p._id === 'r' ? { ...p, fatura: 'RG 1/5' } : p)) }), { fatura: 0, credito: 0, recibo: 0, porReceber: 0, erro: '' }) // recibo feito no Cloudware
+delete process.env.CONTA_CORRENTE
+assert(emConta(comNota, 'normal') && podeCreditar(comNota, 'x', 'normal') && !podeCreditar(comNota, 'y', 'normal')) // uma conta aberta acaba-se mesmo que se desligue
+// Desconto geral e voucher descontam na primeira fatura, repartidos ao cêntimo; quem se junta depois vai noutra
+const misto: any = { ...tb, descontoCentimos: 1000, linhas: [{ _id: 'e', nome: 'VR', quantidade: 20, precoCentimos: 2025, taxaIva: 23 }, { _id: 'm', nome: 'Menu', quantidade: 20, precoCentimos: 1001, taxaIva: 13 }], pagamentos: [{ _id: 'v', metodo: 'voucher', valorCentimos: 2000 }, { _id: 'c', metodo: 'card', valorCentimos: 20000 }] }
+const um = porAcertar(misto, 'normal')
+assert(um.fatura === 40500 + 20020 - 3000 && um.valor.e + um.valor.m === um.fatura && um.recibo === 20000)
+const docMisto = { ...docFT, totalCentimos: um.fatura, linhas: ['e', 'm'], itens: um.novas.map((l: any, i: number) => ({ linha: l._id, fila: i + 1, posId: 7, quantidade: l.quantidade, precoCentimos: l.precoCentimos, centimos: um.valor[l._id] })) }
+const maisDois = porAcertar({ ...misto, fatura: docMisto, linhas: [...misto.linhas, { _id: 'n', nome: 'VR', quantidade: 2, precoCentimos: 2025, taxaIva: 23 }] }, 'normal')
+assert(maisDois.fatura === 4050 && maisDois.credito === 0 && !maisDois.erro)
+for (const n of [19, 15, 12, 7, 1]) { // sem menus de quem saiu: a nota dá sempre a diferença certa do total
+  const x = porAcertar({ ...misto, fatura: docMisto, linhas: [misto.linhas[0], { ...misto.linhas[1], quantidade: n }] }, 'normal')
+  assert(x.credito === (20 - n) * 1001 && !x.erro, `menus ${n}: ${x.credito}`)
+}
+const semMenu = porAcertar({ ...misto, fatura: docMisto, linhas: [misto.linhas[0]] }, 'normal')
+assert(semMenu.credito === 20020 && prepararNota(pedido, semMenu.creditos, 20).itens.find(i => i.linha === 'm')!.quantidade === 20)
+// O total que o Cloudware faz da nota tem de ser o nosso, ao cêntimo (30 passam a n, com desconto geral e dois IVA)
+for (const desconto of [0, 1000, 1777, 6240]) {
+  const festa: any = { ...tb, descontoCentimos: desconto, pagamentos: [], linhas: [{ _id: 'f', nome: 'Festa', quantidade: 30, precoCentimos: 1440, taxaIva: 23 }, { _id: 'm', nome: 'Menu', quantidade: 30, precoCentimos: 650, taxaIva: 13 }] }
+  const v = porAcertar(festa, 'normal')
+  const daFesta = { ...docFT, totalCentimos: v.fatura, itens: v.novas.map((l: any, i: number) => ({ linha: l._id, fila: i + 1, posId: 7, quantidade: 30, precoCentimos: l.precoCentimos, centimos: v.valor[l._id] })) }
+  for (let n = 29; n > 0; n--) {
+    const x = porAcertar({ ...festa, fatura: daFesta, linhas: festa.linhas.map((l: any) => ({ ...l, quantidade: n })) }, 'normal')
+    const { itens } = prepararNota(pedido, x.creditos, n)
+    const la = Math.round(itens.reduce((s, i) => s + Math.round(i.quantidade * i.precoCentimos) * (v.valor[String(i.linha)] / (30 * i.precoCentimos)), 0))
+    assert(la === x.credito && x.credito === Math.min((30 - n) * 2090, v.fatura), `desconto ${desconto}, ${n} pessoas: ${la} em vez de ${x.credito}`)
+  }
+}
+assert.match(porAcertar({ ...misto, fatura: docMisto, linhas: [{ ...misto.linhas[0], quantidade: 19, precoCentimos: 2250 }, misto.linhas[1]] }, 'normal').erro, /mais caro/)
+assert.deepStrictEqual([queSomam(misto.pagamentos, 22000).length, queSomam(misto.pagamentos, 20000).length], [2, 0])
 console.log('ok')

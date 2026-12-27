@@ -63,18 +63,14 @@ function NovaReserva() {
   const [origem, setOrigem] = useState<string>('walk_in')
   const [sugestoes, setSugestoes] = useState<ClienteCRM[]>([])
   const [doDia, setDoDia] = useState<(Ocupacao & { nome: string; preReserva?: boolean; fechado?: boolean })[] | null>(null)
-  const [sinal, setSinal] = useState<{ como: '%' | 'pessoas' | '€'; valor: string }>({ como: '%', valor: '' }) // quanto paga agora; vazio = tudo
+  const [soSinal, setSoSinal] = useState(false) // o sinal é sempre metade; senão paga tudo
   const [mensagem, setMensagem] = useState('')
   const [aConfirmar, setAConfirmar] = useState(false)
   const [aCriar, setACriar] = useState(false)
   const [erro, setErro] = useState('')
 
-  const n = Number(sinal.valor.replace(',', '.')) || 0
-  // "Pagou 10 pessoas" é a parte do total de 10 das pessoas da reserva
-  const parte = sinal.como === '%' ? (total * n) / 100 : sinal.como === 'pessoas' ? (total * n) / pessoas : n * 100
-  const agora = parte > 0 && parte < total ? Math.round(parte) : total
-  const sinalTexto = sinal.como === '%' ? `${sinal.valor}%` : sinal.como === 'pessoas' ? t.pessoas_n.replace('{n}', sinal.valor) : euros(agora)
-  const pag = usePagamento(carrinho.faturacao, agora, agora !== total && !carrinho.faturacao?.sinal)
+  const agora = soSinal ? Math.round(total / 2) : total
+  const pag = usePagamento(carrinho.faturacao, agora, agora !== total)
 
   // Conta empresarial: a fatura vai para a empresa; pessoal: para a própria pessoa (se já tiver NIF)
   const faturarA = (c: ClienteCRM) => {
@@ -189,7 +185,7 @@ function NovaReserva() {
         ...(tipo === 'kids_party' ? { festa: { aniversariante: aniversariante.trim(), idade } } : {}),
         descricao: itens.map(x => `${x.quantidade}x ${x.produto.nome}`).join(', ').slice(0, 500),
         itens: carrinho.paraGravar,
-        ...(paga ? { pagamento: { partes: pag.pagamentos, nota: agora < total ? `${t.k_sinal} ${sinalTexto}` : '' } } : {}),
+        ...(paga ? { pagamento: { partes: pag.pagamentos, nota: agora < total ? t.k_sinal : '' } } : {}),
       })
       const j = await r.json().catch(() => ({}))
       // Pré-reserva feita entretanto: ainda não tinha visto o aviso
@@ -380,20 +376,12 @@ function NovaReserva() {
               <div className="space-y-2">
                 <p className="text-sm font-semibold text-gray-700">{t.k_quanto}</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  {['', '10', '20', '30', '50'].map(x => {
-                    const escolhido = sinal.como === '%' && sinal.valor === x
-                    return <button key={x || 'tudo'} onClick={() => setSinal({ como: '%', valor: x })} aria-pressed={escolhido} className={`px-4 py-2 rounded-xl border-2 font-semibold ${escolhido ? 'bg-park-600 text-white border-park-600' : 'border-park-200 text-park-800 hover:border-park-500'}`}>{x ? `${x}%` : t.k_tudo}</button>
-                  })}
+                  {[false, true].map(x => (
+                    <button key={String(x)} type="button" onClick={() => setSoSinal(x)} aria-pressed={soSinal === x} className={`px-4 py-2 rounded-xl border-2 font-semibold ${soSinal === x ? 'bg-park-600 text-white border-park-600' : 'border-park-200 text-park-800 hover:border-park-500'}`}>{x ? t.k_sinal : t.k_tudo}</button>
+                  ))}
                   <span className="ml-auto text-xl font-bold text-gray-900">{euros(agora)}</span>
                 </div>
-                {/* Ou escreve-se: a percentagem, quantas pessoas pagou, ou quanto pagou */}
-                <div className="flex flex-wrap items-center gap-3 text-sm text-gray-600">
-                  {([['%', '%', 5, /[^\d.,]/g], ['pessoas', t.k_sinal_pessoas, 3, /\D/g], ['€', '€', 8, /[^\d.,]/g]] as const).map(([como, rotulo, max, fora]) => (
-                    <label key={como} className="flex items-center gap-1">
-                      <input value={sinal.como === como ? sinal.valor : ''} onChange={e => setSinal({ como, valor: e.target.value.replace(fora, '') })} inputMode={como === 'pessoas' ? 'numeric' : 'decimal'} maxLength={max} aria-label={`${t.k_sinal} (${rotulo})`} className="w-20 px-3 py-2 text-right border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500" />{rotulo}
-                    </label>
-                  ))}
-                </div>
+                {soSinal && pag.saiJa && <p className="text-sm text-gray-600">{t.k_sinal_conta}</p>}
               </div>
             )}
           </section>
