@@ -7,6 +7,8 @@ const t = Buffer.from(talaoTeste('Receção', '10.10.0.234'), 'base64')
 assert(t.subarray(0, 2).equals(Buffer.from([0x1b, 0x40])) && t.subarray(-2).equals(Buffer.from([0x1b, 0x6d])) && t.includes('Rececao\n10.10.0.234'))
 // Talão ao centro: margem só no que está à esquerda, sem ler as imagens por dentro (aqui a imagem tem um "alinhar" falso)
 const b64 = (s: string) => Buffer.from(s, 'latin1').toString('base64')
-const cru = '\x1b@\x1ba1\x1dv0\x00\x03\x00\x01\x00\x1ba0\x1ba0Total\n\x1ba1Fim'
-assert.strictEqual(centrarTalao(b64(cru)), b64('\x1b@\x1ba1\x1dL\x00\x00\x1dv0\x00\x03\x00\x01\x00\x1ba0\x1ba0\x1dL\x30\x00Total\n\x1ba1\x1dL\x00\x00Fim'))
+const talao = (letras: number) => `\x1b@\x1ba1\x1dv0\x00\x03\x00\x01\x00\x1ba0\x1ba0${'-'.repeat(letras)}\n\x1ba1Fim`
+assert.strictEqual(centrarTalao(b64(talao(40))), b64(`\x1b@\x1ba1\x1dL\x00\x00\x1dv0\x00\x03\x00\x01\x00\x1ba0\x1ba0\x1dL\x30\x00${'-'.repeat(40)}\n\x1ba1\x1dL\x00\x00Fim`))
+// Com 48 letras por linha (ou sem traços para medir) sai tal e qual: com margem, as linhas partiam
+for (const n of [48, 0]) assert.strictEqual(centrarTalao(b64(talao(n))), b64(talao(n)))
 console.log('ok')

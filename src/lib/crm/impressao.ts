@@ -45,16 +45,20 @@ const ESC = '\x1b'
 export const talaoTeste = (nome: string, ip: string) =>
   Buffer.from(`${ESC}@${ESC}a1${ESC}!0THE PARK\n${ESC}!\0\n${nome.normalize('NFD').replace(/[^ -~]/g, '')}\n${ip}\n\nSe consegue ler isto, esta tudo bem.\n${ESC}J\xfe${ESC}m`, 'latin1').toString('base64')
 
-/** O Cloudware escreve 40 letras por linha e o rolo de 80 mm leva 48: o que não é centrado ficava encostado à esquerda.
- *  Só acrescenta a margem da impressora (4 letras) a seguir a cada "alinhar à esquerda"; o texto do talão fica igual. */
+/** O rolo de 80 mm leva 48 letras por linha e o Cloudware escreve 40 ou 48 (vê-se pelos traços): com 40, o que não é
+ *  centrado ficava encostado à esquerda. Só acrescenta a margem da impressora a seguir a cada "alinhar à esquerda"; o texto
+ *  do talão fica igual. Com 48 não há margem, senão as linhas partiam. */
 export function centrarTalao(base64: string) {
   const b = Buffer.from(base64, 'base64')
+  const letras = Math.max(0, ...(b.toString('latin1').match(/-{20,}/g) ?? []).map(x => x.length))
+  const margem = letras ? (48 - letras) * 6 : 0 // metade do que sobra; cada letra tem 12 pontos
+  if (margem <= 0) return base64
   const partes: Buffer[] = []
   let de = 0
   for (let i = 0; i < b.length - 2; ) {
     if (b[i] === 0x1d && b[i + 1] === 0x76 && b[i + 2] === 0x30 && i + 8 <= b.length) i += 8 + (b[i + 4] + b[i + 5] * 256) * (b[i + 6] + b[i + 7] * 256) // imagem: não se lê por dentro
     else if (b[i] === 0x1b && b[i + 1] === 0x61) {
-      partes.push(b.subarray(de, i + 3), Buffer.from([0x1d, 0x4c, (b[i + 2] & 3) === 0 ? 48 : 0, 0]))
+      partes.push(b.subarray(de, i + 3), Buffer.from([0x1d, 0x4c, (b[i + 2] & 3) === 0 ? margem : 0, 0]))
       i += 3
       de = i
     } else i++
