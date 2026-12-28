@@ -12,7 +12,7 @@ type Ctx = { params: { id: string } }
 
 // POST -> cria os códigos dos cartões presente vendidos aqui (os que já existem não se repetem) e devolve-os
 export async function POST(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {

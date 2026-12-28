@@ -6,7 +6,7 @@ export const dynamic = 'force-dynamic'
 
 // GET -> categorias do Cloudware, para criar lá produtos novos ([] = Cloudware não disponível)
 export async function GET() {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   if (!temChave()) return NextResponse.json([])
   try {

@@ -34,7 +34,7 @@ const ultimaFechada = () => CaixaDia.findOne({ fechadaEm: { $exists: true } }).s
 // GET -> { atual (a que está aberta), pagamentos, desde, fechos (os gestores veem todos; os outros só o último) }
 // GET ?avisos=1 -> o que pode fazer com que não bata certo: { diretas: { n, centimos }, semFatura: [{ _id, numero }] }
 export async function GET(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   try {
     await ligarBD()
@@ -73,7 +73,7 @@ export async function GET(req: Request) {
 //      { acao: 'corrigir', id, trocoCentimos, contadoCentimos, ficaCentimos, terminalCentimos?, motivo }   só gestores
 //      { acao: 'imprimir', id, impressora }                       ponto de caixa -> { impressora: se está ligada }
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const eu = quem(sessao)

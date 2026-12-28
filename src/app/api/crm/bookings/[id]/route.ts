@@ -24,13 +24,13 @@ const idValido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // GET -> booking + totais + histórico + nº de check-ins feitos
 export async function GET(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {
     await ligarBD()
     const { cartoes = [], ...booking }: any = await Booking.findById(params.id)
-      .select('+cartoes')
+      .select('+cartoes -inquerito.token') // o código do link do inquérito é só do cliente
       .populate('cliente', 'nome apelido')
       .populate('enquiry', 'numero')
       .populate('reservaDe', 'numero nomeCliente')
@@ -77,7 +77,7 @@ export async function GET(_req: Request, { params }: Ctx) {
 // PATCH -> editar campos (o corpo junta-se ao registo atual e é validado como um todo).
 // Se mudar o nº de pessoas, os produtos por pessoa mudam com ele e a resposta diz o que ficou por pagar ou por acertar.
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   const corpo = await req.json().catch(() => null)
@@ -95,7 +95,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE -> só admin (o normal é Cancelar)
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin pode apagar.' }, { status: 403 })
   if (!idValido(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })

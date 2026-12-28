@@ -15,7 +15,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 
 // GET -> as horas fechadas de hoje em diante (só gestores)
 export async function GET() {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   try {
     await ligarBD()
@@ -28,7 +28,7 @@ export async function GET() {
 
 // POST { de, ate, horaDe, horaAte, campos: [1..3], motivo } -> fecha essas horas, em cada dia de "de" a "ate"
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirGestor(['bookings', 'crm'])
+  const { sessao, erro } = await exigirGestor('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const dias = (Date.parse(b?.ate) - Date.parse(b?.de)) / 86_400_000
@@ -51,7 +51,7 @@ export async function POST(req: Request) {
 
 // DELETE ?id= -> volta a abrir essas horas
 export async function DELETE(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const id = new URL(req.url).searchParams.get('id') ?? ''
   if (!mongoose.Types.ObjectId.isValid(id)) return falha('nao_encontrado', 404)

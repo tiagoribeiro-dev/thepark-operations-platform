@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 // GET -> os interruptores dos códigos (todos veem)
 export async function GET() {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   await ligarBD()
   return NextResponse.json(await opcoesCodigos())
@@ -17,7 +17,7 @@ export async function GET() {
 
 // PUT { site?, lembrete?, lembretePercentagem?, lembreteDias?, inquerito?, inqueritoCodigo?, inqueritoDias? } -> muda só o que vier (só admin)
 export async function PUT(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)

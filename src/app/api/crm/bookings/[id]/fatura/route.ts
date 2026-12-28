@@ -16,7 +16,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 
 // GET -> o que é preciso para faturar; GET ?docs=1 -> faturas, recibos e notas de crédito; GET ?pdf=<id> -> PDF de um deles
 export async function GET(req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return falha('nao_encontrado', 404)
   if (!temChave()) return falha('A faturação ainda não está ligada (falta a chave do Cloudware).', 503)
@@ -48,7 +48,7 @@ export async function GET(req: Request, { params }: Ctx) {
 
 // POST { nif, nome, po, ligacoes, impressora } -> emite o que falta (a fatura-recibo ou, em conta-corrente, a fatura, a nota de crédito e o recibo) e imprime (impressora: o IP)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return falha('nao_encontrado', 404)
   if (!temChave()) return falha('A faturação ainda não está ligada (falta a chave do Cloudware).', 503)
@@ -65,7 +65,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // PUT { doc, impressora } -> imprime outra vez uma fatura desta reserva
 export async function PUT(req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return falha('nao_encontrado', 404)
   const c = await req.json().catch(() => null)

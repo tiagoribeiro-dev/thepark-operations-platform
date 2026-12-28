@@ -10,7 +10,7 @@ const TIPOS: Record<string, string> = { jpg: 'image/jpeg', png: 'image/png', gif
 
 // GET -> a foto da ocorrência (só com sessão iniciada; nunca pública)
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   await ligarBD()

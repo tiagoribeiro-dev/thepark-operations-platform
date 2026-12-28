@@ -11,7 +11,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 // GET ?de=&ate= -> o que os trabalhadores consumiram nesses dias
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const de = p.get('de') ?? '', ate = p.get('ate') ?? ''
@@ -22,7 +22,7 @@ export async function GET(req: Request) {
 
 // POST { itens: [{ produtoId, quantidade }] } -> regista o consumo de quem tem a sessão iniciada (grátis, sem limite)
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   try {

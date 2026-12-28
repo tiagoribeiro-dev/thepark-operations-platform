@@ -22,7 +22,7 @@ const txt = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice
 // Um Play Again também é uma venda à parte: comprador = quem o comprou, reservaDe = a reserva dessa pessoa (não mexe na conta dela),
 // vendedorId = quem o vendeu e recebe a comissão (sem isto, quem tem a sessão iniciada).
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const falha = (error: string, status = 400) => NextResponse.json({ error }, { status })

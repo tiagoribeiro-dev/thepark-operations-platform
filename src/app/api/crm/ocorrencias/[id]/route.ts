@@ -12,7 +12,7 @@ const valido = (id: string) => mongoose.Types.ObjectId.isValid(id)
 
 // PATCH { resolvida: true|false } -> marca como resolvida (guarda quem e quando) ou volta a abrir
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   if (!valido(params.id) || typeof b?.resolvida !== 'boolean') return NextResponse.json({ error: 'invalido' }, { status: 400 })
@@ -24,7 +24,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE -> apaga (só admins e managers)
 export async function DELETE(_req: Request, { params }: Ctx) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   if (!valido(params.id)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
   await ligarBD()

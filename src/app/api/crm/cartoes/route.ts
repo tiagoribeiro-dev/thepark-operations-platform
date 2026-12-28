@@ -35,7 +35,7 @@ async function noSite(pedido: object) {
 
 // GET -> todos; ?codigo=X -> só esse
 export async function GET(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const codigo = arrumarCodigo(new URL(req.url).searchParams.get('codigo'))
   if (!codigo && !eGestor(sessao.user.role)) return falha('forbidden', 403)
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
 
 // POST { acao, codigo, valorCentimos, validade, meses, nota }; em 'saldo' o valor é negativo para descontar
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const codigo = arrumarCodigo(b?.codigo)

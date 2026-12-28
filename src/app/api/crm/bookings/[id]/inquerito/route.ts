@@ -10,7 +10,7 @@ export const dynamic = 'force-dynamic'
 
 // POST -> manda já o inquérito de satisfação desta reserva (botão "Enviar agora")
 export async function POST(req: Request, { params }: { params: { id: string } }) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   try {

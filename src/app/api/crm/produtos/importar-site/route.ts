@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic'
 
 // POST -> cria os Products que o site vende. Os que já existem (mesmo código) não são mexidos.
 export async function POST() {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin.' }, { status: 403 })
   await ligarBD()

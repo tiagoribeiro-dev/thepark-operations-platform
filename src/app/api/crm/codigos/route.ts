@@ -14,7 +14,7 @@ const limpar = (v: unknown) => (typeof v === 'string' ? v.trim().toUpperCase().s
 
 // GET -> todos, com quantas vezes cada um já foi usado (usar um código: POST /api/crm/codigos/usar)
 export async function GET() {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   try {
     await ligarBD()
@@ -30,7 +30,7 @@ export async function GET() {
 // POST { codigo, emPercentagem, valor, categorias, ate, nota, limite, dias, horaDe, horaAte, maxDesconto, pinGerente, onde, quantos } -> novo código (só admin).
 // quantos > 1: cria esse número de códigos de uso único, CODIGO-XXXXXX (o código escrito é o começo de todos).
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)
@@ -65,7 +65,7 @@ export async function POST(req: Request) {
 
 // PATCH { id, ativo } ou { lote, ativo } -> ligar ou desligar (só admin)
 export async function PATCH(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)
@@ -78,7 +78,7 @@ export async function PATCH(req: Request) {
 
 // PUT { id | lote, ...regras, limite } -> muda as regras de um código ou de um lote (só admin). O código em si não muda: pode já estar usado.
 export async function PUT(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)

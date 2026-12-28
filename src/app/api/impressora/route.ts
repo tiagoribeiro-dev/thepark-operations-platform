@@ -19,7 +19,7 @@ const desligada = () => NextResponse.json({ error: 'desligada' }, { status: 401 
 // PUT { programa? } -> este computador passa a ser o que imprime (o que havia deixa de ser). Um gestor liga-o uma vez e
 // fica ligado sem ninguém com a sessão iniciada: a chave (no cookie ou no programa) só serve para vir buscar talões.
 export async function PUT(req: Request) {
-  const { sessao, erro } = await exigirGestor(['bookings', 'crm'])
+  const { sessao, erro } = await exigirGestor('bookings')
   if (erro) return erro
   const programa = (await req.json().catch(() => null))?.programa === true
   await ligarBD()

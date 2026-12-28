@@ -25,7 +25,7 @@ const LIGAR: Record<string, string> = {
 
 // POST -> traz as bebidas, snacks e comida do Cloudware. O preço e o IVA de lá mandam; o resto que se mude aqui fica.
 export async function POST() {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'Só o admin.' }, { status: 403 })
   if (!temChave()) return NextResponse.json({ error: 'Falta a chave do Cloudware.' }, { status: 503 })

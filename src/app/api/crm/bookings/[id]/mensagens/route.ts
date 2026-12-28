@@ -10,7 +10,7 @@ type Ctx = { params: { id: string } }
 
 // POST { texto, importante } -> deixa uma mensagem na reserva (ex. "Fatura FT 2026/123", "Traz bolo sem glúten")
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const texto = typeof b?.texto === 'string' ? b.texto.trim().slice(0, 2000) : ''
@@ -29,7 +29,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // PATCH { mensagemId, importante } -> marcar/desmarcar como importante
 export async function PATCH(req: Request, { params }: Ctx) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(b?.mensagemId)) {
@@ -42,7 +42,7 @@ export async function PATCH(req: Request, { params }: Ctx) {
 
 // DELETE ?mensagem=<id> -> apaga (quem a escreveu ou o admin; as do cliente/sistema só o admin)
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const mid = new URL(req.url).searchParams.get('mensagem') ?? ''
   if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(mid)) {

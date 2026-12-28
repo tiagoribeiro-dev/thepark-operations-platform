@@ -14,7 +14,7 @@ const igual = (nome: string) => Categoria.findById(nome).collation({ locale: 'pt
 
 // GET -> nomes das categorias criadas pela equipa
 export async function GET() {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   try {
     await ligarBD()
@@ -27,7 +27,7 @@ export async function GET() {
 
 // POST { nome } -> criar
 export async function POST(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const nome = nomeCategoria((await req.json().catch(() => null))?.nome)
   if (!nome) return falha('obrigatorio', 400)
@@ -44,7 +44,7 @@ export async function POST(req: Request) {
 
 // PATCH { de, para } -> mudar o nome, também nos produtos e nos códigos promocionais que a usam
 export async function PATCH(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   const de = typeof b?.de === 'string' ? b.de : ''
@@ -70,7 +70,7 @@ export async function PATCH(req: Request) {
 
 // DELETE ?nome= -> apagar, só se nenhum produto nem código a usar
 export async function DELETE(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const nome = new URL(req.url).searchParams.get('nome') ?? ''
   try {

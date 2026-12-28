@@ -16,7 +16,7 @@ type Ctx = { params: { id: string } }
 
 // POST { itens: [{ produtoId, quantidade, descontoCentimos }] } -> junta produtos à Booking (preço e IVA vêm do produto)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const b = await req.json().catch(() => null)
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'invalido' }, { status: 400 })
@@ -39,7 +39,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // DELETE ?linha=<id> -> tira um produto da Booking
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const linhaId = new URL(req.url).searchParams.get('linha') ?? ''
   if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(linhaId)) {

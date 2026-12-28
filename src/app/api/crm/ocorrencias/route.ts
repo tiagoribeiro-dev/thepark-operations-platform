@@ -14,7 +14,7 @@ const abertas = { 'resolvida.em': { $exists: false } }
 
 // GET -> { ocorrencias, abertas } as que estão por resolver; ?resolvidas=1 as últimas resolvidas; ?reserva=<id> as dessa reserva
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const reserva = p.get('reserva') ?? ''
@@ -29,7 +29,7 @@ export async function GET(req: Request) {
 
 // POST (formulário) texto, reservaId (opcional), foto (opcional) -> regista a ocorrência em nome de quem tem a sessão
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const form = await req.formData().catch(() => null)
   const texto = String(form?.get('texto') ?? '').trim()

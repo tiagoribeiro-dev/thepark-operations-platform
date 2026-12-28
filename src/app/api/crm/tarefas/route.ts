@@ -40,7 +40,7 @@ export async function PATCH(req: Request) {
   const b = await req.json().catch(() => null)
   // { booking } -> as tarefas dessa reserva ficam feitas (ex. já se falou com o cliente da nota baixa)
   if (mongoose.Types.ObjectId.isValid(b?.booking)) {
-    const { erro: semAcesso } = await exigirQuadrado(['bookings', 'crm'])
+    const { erro: semAcesso } = await exigirQuadrado('bookings')
     if (semAcesso) return semAcesso
     await ligarBD()
     await Atividade.updateMany({ entidade: 'booking', entidadeId: String(b.booking), tipo: 'task', concluida: false }, { $set: { concluida: true } })

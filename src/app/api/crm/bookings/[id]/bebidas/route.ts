@@ -21,7 +21,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 // POST { reset: true } -> o tempo volta ao princípio, por começar (as bebidas registadas ficam)
 // POST { pack: 'bar-aberto' | 'bebidas', itens: [{ produtoId, quantidade }] } -> bebidas servidas: ficam na reserva e saem do stock do Cloudware (sem fatura)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const c = await req.json().catch(() => null)
   if (!mongoose.Types.ObjectId.isValid(params.id) || !c || typeof c !== 'object') return falha('invalido', 400)
@@ -105,7 +105,7 @@ export async function POST(req: Request, { params }: Ctx) {
 
 // DELETE ?bebida=<id> -> anula uma bebida registada por engano; se tinha saído do stock, volta a entrar
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const bebida = new URL(req.url).searchParams.get('bebida') ?? ''
   if (!mongoose.Types.ObjectId.isValid(params.id) || !mongoose.Types.ObjectId.isValid(bebida)) return falha('invalido', 400)

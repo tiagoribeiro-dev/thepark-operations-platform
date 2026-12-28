@@ -24,7 +24,7 @@ const DATA = /^\d{4}-\d{2}-\d{2}$/
 
 // GET /api/crm/bookings?de=AAAA-MM-DD&ate=AAAA-MM-DD&estado=&q=&pagina=&por=50&ordem=desc
 export async function GET(req: Request) {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const p = new URL(req.url).searchParams
   const de = p.get('de') ?? ''
@@ -80,7 +80,7 @@ export async function GET(req: Request) {
 
 // POST -> nova Booking; itens e pagamento gravam-se logo com ela. Com { enquiryId } é o "Make Booking": copia os dados da Enquiry e passa-a a Booked.
 export async function POST(req: Request) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const corpo = await req.json().catch(() => null)
   if (!corpo || typeof corpo !== 'object') return NextResponse.json({ error: 'invalido' }, { status: 400 })

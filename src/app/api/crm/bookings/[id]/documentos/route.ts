@@ -17,7 +17,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 
 // PUT { numero } -> junta à reserva um documento feito no Cloudware (fatura, orçamento, pró-forma, nota de crédito...)
 export async function PUT(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const c = await req.json().catch(() => null)
   const escrito = typeof c?.numero === 'string' ? c.numero.trim().slice(0, 60) : ''
@@ -40,7 +40,7 @@ export async function PUT(req: Request, { params }: Ctx) {
 
 // DELETE ?numero= -> tira da reserva um documento juntado por engano (no Cloudware fica igual)
 export async function DELETE(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const numero = new URL(req.url).searchParams.get('numero') ?? ''
   if (!mongoose.Types.ObjectId.isValid(params.id)) return falha('nao_encontrado', 404)
@@ -58,7 +58,7 @@ export async function DELETE(req: Request, { params }: Ctx) {
 
 // POST { doc, para } -> envia por email o PDF de um documento desta reserva (para: um ou mais emails, separados por vírgulas)
 export async function POST(req: Request, { params }: Ctx) {
-  const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   const c = await req.json().catch(() => null)
   const para = enderecos(c?.para)

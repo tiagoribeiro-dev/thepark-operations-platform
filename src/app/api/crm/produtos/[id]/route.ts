@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic'
 
 // PATCH -> editar. (Não há DELETE: um produto que já esteve em reservas desativa-se, não se apaga.)
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   if (!mongoose.Types.ObjectId.isValid(params.id)) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
   const corpo = await req.json().catch(() => null)

@@ -10,7 +10,7 @@ const falha = (error: string, status: number) => NextResponse.json({ error }, { 
 
 // GET -> as impressoras da rede e se o computador que imprime está ligado
 export async function GET() {
-  const { erro } = await exigirQuadrado(['bookings', 'crm'])
+  const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   await ligarBD()
   return NextResponse.json(await estadoImpressoras())
@@ -18,7 +18,7 @@ export async function GET() {
 
 // PUT { lista: [{ ip, nome }] } -> guarda as impressoras
 export async function PUT(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const c = await req.json().catch(() => null)
   if (!Array.isArray(c?.lista) || c.lista.length > 10) return falha('invalido', 400)
@@ -33,7 +33,7 @@ export async function PUT(req: Request) {
 
 // POST {} -> manda procurar impressoras na rede; POST { ip } -> imprime um teste nessa
 export async function POST(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const ip = (await req.json().catch(() => null))?.ip
   await ligarBD()

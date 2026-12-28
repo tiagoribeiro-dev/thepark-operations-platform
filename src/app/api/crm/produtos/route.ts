@@ -35,7 +35,7 @@ export async function GET(req: Request) {
 
 // POST { ...produto, pos?: { categoriaId, controlarStock, stock } } -> com pos, cria-o primeiro no Cloudware
 export async function POST(req: Request) {
-  const { erro } = await exigirGestor(['bookings', 'crm'])
+  const { erro } = await exigirGestor('bookings')
   if (erro) return erro
   const corpo = await req.json().catch(() => null)
   try {
