@@ -3,7 +3,7 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { origemDoSite } from '@/lib/crm/preReserva'
 import { dadosResumo, emailResumo, enviarResumo } from '@/lib/crm/resumoManha'
-import { chaveCerta } from '@/lib/crm/segredo'
+import { doAgendador } from '@/lib/crm/segredo'
 import { comMarca } from '@/lib/crm/templates'
 
 export const dynamic = 'force-dynamic'
@@ -27,9 +27,7 @@ export async function GET(req: Request) {
 
 // POST -> manda o resumo da manhã. A Vercel chama isto às 9h de Lisboa e outra vez a cada 15 minutos até às 10h, para o caso de falhar: só sai um por dia (vercel.json, "schedules"). Sem RESUMO_EMAILS não faz nada.
 export async function POST(req: Request) {
-  if (process.env.CRON_SECRET && !chaveCerta(req.headers.get('authorization'), `Bearer ${process.env.CRON_SECRET}`)) {
-    return NextResponse.json({ error: 'sem_chave' }, { status: 401 })
-  }
+  if (!doAgendador(req)) return NextResponse.json({ error: 'sem_chave' }, { status: 401 })
   try {
     await ligarBD()
     return NextResponse.json({ enviados: await enviarResumo(origemDoSite(req)) })
