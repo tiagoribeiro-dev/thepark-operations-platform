@@ -16,6 +16,9 @@ import { pinValido } from '@/lib/pinValido'
 // em cerca de 1 minuto, sem ela ter de sair e voltar a entrar.
 const ATUALIZAR_A_CADA_MS = 60 * 1000
 
+// O next-auth usa a NEXTAUTH_URL como endereço do Office, e a que está na Vercel é a do site (www.thepark.pt)
+if (process.env.VERCEL_ENV === 'production') process.env.NEXTAUTH_URL = 'https://office.thepark.pt'
+
 export const authOptions: NextAuthOptions = {
   providers: [
     CredentialsProvider({
