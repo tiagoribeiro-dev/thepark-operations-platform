@@ -4,6 +4,7 @@ import Reservation from '@/models/Reservation'
 import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { mudancasConsentimento } from '@/lib/crm/clientes'
+import { translations } from '@/lib/translations'
 
 // POST /api/checkin/save-client -> o cliente regista-se pelo QR code.
 // PÚBLICO (o cliente não tem conta), por isso valida tudo o que chega.
@@ -47,23 +48,25 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Reserva não encontrada. O QR Code pode ser antigo.' }, { status: 404 })
     }
     // Também fica no CRM (um cliente por email). Se já existir, só atualiza a última visita.
-    // A caixa "receber novidades" vem desmarcada: marcá-la é uma prova nova (com o texto que a pessoa viu) e anula um "não contactar" antigo.
+    // A caixa "receber novidades" vem desmarcada: marcá-la é uma prova nova, com o texto que a pessoa viu.
+    // Não anula um "não contactar": aqui ninguém prova que o email é seu, por isso só a equipa o tira, na conta do cliente.
     // Não a marcar não tira um "sim" dado antes; para deixar de receber há o link em cada email.
     try {
-      const antes: any = body.novidades === true ? await Cliente.findOne({ email: cliente.email }).select('naoContactar').lean() : null
-      const depois = { aceitaMarketing: true, naoContactar: false }
+      const idioma = body.idioma === 'en' ? 'en' : 'pt'
+      const aceitou = body.novidades === true && !(await Cliente.exists({ email: cliente.email, naoContactar: true }))
+      const depois = { aceitaMarketing: true }
       await Cliente.updateOne(
         { email: cliente.email },
         {
           $setOnInsert: {
             nome: cliente.firstName, apelido: cliente.lastName, email: cliente.email, telefone: cliente.phone,
             dataNascimento: cliente.dob, cidade: cliente.city, tipo: 'B2C', origem: 'checkin',
-            idioma: body.idioma === 'en' ? 'en' : 'pt', criadoPor: CHECKIN,
+            idioma, criadoPor: CHECKIN,
           },
           $max: { ultimaVisita: cliente.checkInTime },
-          ...(body.novidades === true ? {
+          ...(aceitou ? {
             $set: depois,
-            $push: { consentimentos: { $each: mudancasConsentimento({ naoContactar: antes?.naoContactar }, depois, 'checkin', CHECKIN, texto(body.novidadesTexto, 1000)) } },
+            $push: { consentimentos: { $each: mudancasConsentimento({}, depois, 'checkin', CHECKIN, translations[idioma].checkin_news) } },
           } : {}),
         },
         { upsert: true },

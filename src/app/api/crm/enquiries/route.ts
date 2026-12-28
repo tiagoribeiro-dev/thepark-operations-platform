@@ -107,6 +107,7 @@ export async function GET(req: Request) {
       ordenadas ? ordenadas.length : Enquiry.countDocuments(visiveis),
     ])
     if (ids) enquiries.sort((a, b) => ids.indexOf(String(a._id)) - ids.indexOf(String(b._id)))
+    for (const l of enquiries) delete l.bloqueio?.token // o código do link do cliente não sai daqui
     return NextResponse.json({ enquiries, total, pagina, paginas: Math.max(1, Math.ceil(total / por)) })
   } catch (e) {
     console.error('Erro ao listar enquiries:', e)

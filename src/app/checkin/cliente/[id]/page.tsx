@@ -79,7 +79,6 @@ export default function PaginaWaiverCliente() {
             reservationId,
             idioma: language,
             novidades,
-            novidadesTexto: t.checkin_news,
         })
       });
 

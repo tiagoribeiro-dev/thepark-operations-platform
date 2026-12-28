@@ -18,8 +18,8 @@ async function daPessoa(id: string) {
   const cliente: any = await Cliente.findById(id).lean()
   if (!cliente) return null
   const [leads, bookings] = await Promise.all([
-    Enquiry.find({ cliente: id, ...TAMBEM_APAGADAS }).lean<any[]>(),
-    Booking.find({ cliente: id }).lean<any[]>(),
+    Enquiry.find({ cliente: id, ...TAMBEM_APAGADAS }).select('-bloqueio.token').lean<any[]>(),
+    Booking.find({ cliente: id }).select('-inquerito.token').lean<any[]>(),
   ])
   const ids = (l: any[]) => l.map(x => String(x._id))
   // Emails, atividades e histórico ligados à pessoa, às leads e às reservas dela

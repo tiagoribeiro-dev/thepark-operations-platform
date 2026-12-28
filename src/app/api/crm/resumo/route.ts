@@ -57,7 +57,7 @@ export async function GET(req: Request) {
       clientes, novos30, abertas: nAbertas, novas: nNovas, paradas: nParadas,
       listaParadas: listaParadas.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, ultimoMovimento: l.ultimoMovimento, responsavel: nomesResponsaveis(l) })),
       followUps: followUps.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, fase: l.fase, dataLimite: l.dataLimite, telefone: l.telefone })),
-      bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio })),
+      bloqueios: bloqueios.map(l => ({ _id: String(l._id), nome: nome(l), empresa: l.empresa, ...l.bloqueio, token: undefined })),
       tarefas: tarefas.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), entidade: x.entidade, leadId: x.entidadeId, lead: porId.get(x.entidadeId) ?? '', assunto: x.assunto, dataLimite: x.dataLimite, quem: x.responsavel?.nome ?? x.utilizador?.nome ?? '', quemId: x.responsavel?.id ?? x.utilizador?.id ?? '' })),
       emails: emails.filter(daLeadQueExiste).map(x => ({ _id: String(x._id), leadId: x.entidadeId, lead: porId.get(x.entidadeId) || x.de, assunto: x.assunto, texto: String(x.texto ?? '').slice(0, 160), data: x.data })),
     })

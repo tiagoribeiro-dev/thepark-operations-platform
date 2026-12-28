@@ -27,7 +27,8 @@ export async function GET(_req: Request, { params }: Ctx) {
   try {
     await ligarBD()
     // Os admins e managers também abrem as apagadas, para as poderem recuperar
-    const enquiry = await Enquiry.findOne({ _id: params.id, ...(eGestor(sessao.user.role) ? TAMBEM_APAGADAS : {}) }).populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
+    // Sem o código do link do cliente: com ele, quem vê a lead podia confirmar a pré-reserva em nome dele
+    const enquiry = await Enquiry.findOne({ _id: params.id, ...(eGestor(sessao.user.role) ? TAMBEM_APAGADAS : {}) }).select('-bloqueio.token').populate('cliente', 'tipo nome apelido email nif morada codigoPostal cidade funcao empresa empresaId').populate('booking', 'numero estado').lean()
     if (!enquiry || !(await podeVerLead(sessao, params.id))) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     await Enquiry.updateOne({ _id: params.id }, { $pull: { porVer: String(sessao.user.id) } }, { timestamps: false }) // o aviso já não é novidade
     const [atividades, historico] = await Promise.all([
