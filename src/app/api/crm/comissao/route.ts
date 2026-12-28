@@ -5,6 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { getEmployees } from '@/lib/employeeService'
+import { foraDoHorario } from '@/lib/permissoes'
 import { quem } from '@/lib/crm/historico'
 import { SEM_TESTES } from '@/lib/crm/testes'
 import { diaLisboa } from '@/lib/crm/estatisticas'
@@ -43,7 +44,7 @@ async function dadosDoAno(mes: string, pessoa?: string) {
 
 // GET ?mes=AAAA-MM -> a comissão de quem pergunta (nunca a dos outros), as vendas do mês e o ano mês a mês; sem mes é o atual.
 // O total do The Park não vai (só o admin o vê), só o escalão e a percentagem em que o mês vai.
-// GET ?mes=AAAA-MM&equipa=1 -> { total faturado no mês, pessoas: o mês e o ano de toda a gente } (só admin)
+// GET ?mes=AAAA-MM&equipa=1 -> { total faturado no mês, pessoas: o mês e o ano de cada funcionário } (só admin). Admins, managers e marketing não recebem comissão
 export async function GET(req: Request) {
   const { sessao, erro } = await exigirQuadrado(['bookings', 'crm'])
   if (erro) return erro
@@ -56,7 +57,7 @@ export async function GET(req: Request) {
     await ligarBD()
     if (equipa) {
       const [pessoas, { total, vendas }] = await Promise.all([getEmployees(), dadosDoAno(mes)])
-      return NextResponse.json({ total, pessoas: pessoas.map(({ id, name }) => {
+      return NextResponse.json({ total, pessoas: pessoas.filter(p => !foraDoHorario(p.role)).map(({ id, name }) => {
         const ano = anoDeComissoes(mes.slice(0, 4), vendas.filter(v => v.pessoa === id))
         return { id, nome: name, ...ano.find(m => m.mes === mes)!, ano: ano.reduce((s, m) => s + m.valor, 0) }
       }) })

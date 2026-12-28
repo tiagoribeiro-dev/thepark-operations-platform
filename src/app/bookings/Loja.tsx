@@ -1,10 +1,12 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useSession } from 'next-auth/react'
 import { MinusIcon, PlusIcon, XMarkIcon, MagnifyingGlassIcon, TagIcon, BanknotesIcon, PrinterIcon } from '@heroicons/react/24/outline'
 import { imprimirJa } from '@/app/components/Impressora'
 import { useTextosBooking, euros, paraCentimos } from './textos'
 import { categoriaDaLinha, ganho, type Bases } from '@/lib/crm/comissoes'
+import { foraDoHorario } from '@/lib/permissoes'
 import { PAISES } from '@/lib/crm/paises'
 import { ESPUMANTE } from '@/lib/crm/grupos'
 import { estadoDesconto, precoSemDesconto, precoUnitario, repartirDesconto, repartirPagamento, totais, type Desconto, type Escalao } from '@/lib/crm/precos'
@@ -287,7 +289,8 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
 export function ResumoCarrinho({ carrinho, semComissao = false, doSite = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; doSite?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
   const { itens, pessoas, mudarQtd, paraTodos, paraAlguns, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda, ganhoSozinho, temExperiencias } = carrinho
-  const meu = dividida || doSite ? ganhoSozinho : ganhoVenda
+  const role = useSession().data?.user?.role
+  const meu = foraDoHorario(role) ? 0 : dividida || doSite ? ganhoSozinho : ganhoVenda // admins, managers e marketing não recebem comissão
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
   const [aVer, setAVer] = useState(false)

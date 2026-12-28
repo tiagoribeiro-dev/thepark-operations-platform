@@ -778,7 +778,7 @@ export const CAPITULOS: Capitulo[] = [
         id: 'comissoes-nao',
         titulo: 'O que não dá comissão',
         palavras: 'excluído menus catering salas cartões presente packs',
-        pontos: ['Menus das festas e catering.', 'Packs de bebidas e bar aberto.', 'Aluguer de salas.', 'Cartões presente.', 'Reservas que o cliente faz sozinho no site.'],
+        pontos: ['Menus das festas e catering.', 'Packs de bebidas e bar aberto.', 'Aluguer de salas.', 'Cartões presente.', 'Reservas que o cliente faz sozinho no site.', 'O que é vendido por administradores, gestores e marketing.'],
       },
     ],
   },

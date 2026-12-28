@@ -2,7 +2,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
-import { normalizarRole } from '@/lib/permissoes'
+import { foraDoHorario, normalizarRole } from '@/lib/permissoes'
 import { useLanguage } from '@/context/LanguageContext'
 import { CATEGORIAS_COMISSAO, outroMes } from '@/lib/crm/comissoes'
 import { ArrowPathIcon, BanknotesIcon, CalendarDaysIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, NoSymbolIcon, ShoppingBagIcon, ShoppingCartIcon } from '@heroicons/react/24/outline'
@@ -19,11 +19,12 @@ type Minha = Mes & { itens: Venda[]; ano: Mes[]; escalao: number } // escalao = 
 
 const ICONES: Record<string, typeof ArrowPathIcon> = { experiencias: ICONE.experience, festas: ICONE.kids_party, teambuilding: ICONE.teambuilding, play_again: ArrowPathIcon, bar: ShoppingCartIcon, fora: NoSymbolIcon }
 
-// Cada um vê o que ganhou no mês e no ano (nunca o dos outros); o admin vê a equipa toda.
+// Cada funcionário vê o que ganhou no mês e no ano (nunca o dos outros); o admin vê a equipa toda. Admins, managers e marketing não recebem comissão.
 export default function Comissoes() {
   const t = useTextosBooking()
   const local = useLanguage().language === 'en' ? 'en-GB' : 'pt-PT'
-  const admin = normalizarRole(useSession().data?.user?.role) === 'admin'
+  const role = useSession().data?.user?.role
+  const admin = normalizarRole(role) === 'admin'
   const atual = hojeISO().slice(0, 7)
   const [mes, setMes] = useState(atual)
   const [lida, setLida] = useState<Minha | null>(null)
@@ -31,10 +32,11 @@ export default function Comissoes() {
   const minha = lida?.mes === mes ? lida : null
 
   useEffect(() => {
+    if (admin) return
     let vale = true
     fetch(`/api/crm/comissao?mes=${mes}`).then(r => (r.ok ? r.json() : Promise.reject())).then(j => vale && setLida(j)).catch(() => vale && setFalhou(mes))
     return () => { vale = false }
-  }, [mes])
+  }, [mes, admin])
 
   const ano = mes.slice(0, 4)
   const nomeMes = (m: string) => new Date(`${m}-15T12:00:00`).toLocaleDateString(local, { month: 'long' })
@@ -54,8 +56,7 @@ export default function Comissoes() {
       {mes < '2027-01' && <p className="rounded-xl bg-amber-50 text-amber-900 px-4 py-3 text-sm">{t.k_com_antes}</p>}
       {admin && <Equipa key={mes} mes={mes} nomeMes={nomeMes} />}
 
-      {admin && <h2 className="pt-4 text-xl font-bold text-gray-900">{t.k_com_minhas}</h2>}
-      {!minha ? <p role={falhou === mes ? 'alert' : 'status'} className={`py-10 text-center ${falhou === mes ? 'text-red-700' : 'text-gray-500'}`}>{falhou === mes ? t.k_com_falhou : t.a_carregar}</p> : <>
+      {foraDoHorario(role) ? !admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes coluna={minha?.escalao} /></section> : !minha ? <p role={falhou === mes ? 'alert' : 'status'} className={`py-10 text-center ${falhou === mes ? 'text-red-700' : 'text-gray-500'}`}>{falhou === mes ? t.k_com_falhou : t.a_carregar}</p> : <>
         <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
           <Caixa nome={t.k_com_vendi_em.replace('{m}', nomeMes(mes))} valor={euros(minha.base)} icone={ShoppingBagIcon} />
           <Caixa nome={t.k_com_ganhei_em.replace('{m}', nomeMes(mes))} valor={euros(minha.valor)} icone={BanknotesIcon} />
@@ -97,7 +98,7 @@ export default function Comissoes() {
             </table>
           </section>
         </div>
-        {!admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes coluna={minha.escalao} /></section>}
+        <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes coluna={minha.escalao} /></section>
       </>}
     </div>
   )
