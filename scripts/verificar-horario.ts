@@ -1,6 +1,10 @@
 // Verificação do equilíbrio das horas: npx tsx scripts/verificar-horario.ts
 import assert from 'node:assert'
 import { equilibrarTurnos, type Turno } from '../src/lib/equilibrarTurnos'
+import { mesDaSemana } from '../src/app/components/SeletorSemanas'
+
+// O ranking que conta é o do mês da semana: a última de janeiro ainda é de janeiro, a primeira de fevereiro já começa do zero
+assert.deepEqual(['2026-12-28', '2027-01-04', '2027-01-25', '2027-02-01', '2027-03-29'].map(mesDaSemana), ['2026-12-01', '2027-01-01', '2027-01-01', '2027-02-01', '2027-04-01'])
 
 const pessoas = Array.from({ length: 13 }, (_, i) => `p${i}`)
 const extra = Object.fromEntries(pessoas.map((p, i) => [p, 3 * (1 - i / 12)]))

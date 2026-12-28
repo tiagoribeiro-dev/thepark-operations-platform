@@ -26,7 +26,7 @@
     TrophyIcon,
     ArrowUpTrayIcon
   } from '@heroicons/react/24/outline';
-  import SeletorSemanas, { numeroSemana, intervaloSemana, segundaDaSemana } from '@/app/components/SeletorSemanas';
+  import SeletorSemanas, { numeroSemana, intervaloSemana, segundaDaSemana, mesDaSemana } from '@/app/components/SeletorSemanas';
   import { lerReservas, chaveReserva } from '@/lib/importarReservas';
   import { useLanguage } from '@/context/LanguageContext';
   import { translations } from '@/lib/translations';
@@ -152,10 +152,11 @@
     }, [locale]);
 
     const [employees, setEmployees] = useState<Employee[]>([]);
-    // Quem vendeu mais no mês passado (null = não se conseguiu ler)
+    // Ranking de cada mês já lido (null = não se conseguiu ler)
     type LinhaRanking = { id: string; nome: string; lugar: number; horas: number; pontos: number; reservas: number; leads: number; bar: number };
-    const [ranking, setRanking] = useState<{ mes: string; lista: LinhaRanking[]; atual: { mes: string; lista: LinhaRanking[] } } | null>(null);
-    const [rankingAtual, setRankingAtual] = useState(false); // ver este mês até agora em vez do mês passado
+    type Ranking = { mes: string; lista: LinhaRanking[]; anterior: { mes: string; lista: LinhaRanking[] } };
+    const [rankings, setRankings] = useState<Record<string, Ranking | null>>({});
+    const [verAnterior, setVerAnterior] = useState(false); // ver o mês anterior em vez do que conta
     const [reservations, setReservations] = useState<Reservation[]>([]);
     const [loadingData, setLoadingData] = useState(true);
     const [isSheetJSLoaded, setIsSheetJSLoaded] = useState(false);
@@ -183,6 +184,16 @@
       monday.setDate(diff);
       return formatDateToInput(monday);
     });
+
+    // Conta o ranking do mês da semana do horário, por isso a primeira semana de cada mês começa do zero
+    const mesSemana = mesDaSemana(selectedDate).slice(0, 7);
+    const ranking = rankings[mesSemana]; // undefined = ainda a ler
+    const lerRanking = useCallback(async (mes: string) => {
+      const lido: Ranking | null = await fetch(`/api/admin/ranking-vendas?mes=${mes}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+      setRankings(x => ({ ...x, [mes]: lido }));
+      return lido;
+    }, []);
+    useEffect(() => { if (podeAceder) lerRanking(mesSemana); }, [podeAceder, mesSemana, lerRanking]);
 
     const [isGenerating, setIsGenerating] = useState(false);
     const [progress, setProgress] = useState(0);
@@ -353,7 +364,6 @@
             console.warn("API employees offline.");
           }
           setEmployees(loadedEmployees);
-          setRanking(await fetch('/api/admin/ranking-vendas').then(r => (r.ok ? r.json() : null)).catch(() => null));
 
           let loadedReservations: Reservation[] = [];
           try {
@@ -996,6 +1006,7 @@
       setSchedule(null);
       setHasUnsavedChanges(true);
       setProgress(0);
+      const pontos = lerRanking(mesSemana); // lidos agora, para contarem os mais recentes
 
       const steps = [
         { pct: 10, txt: t.calculating_demand },
@@ -1017,14 +1028,14 @@
       }, 400);
 
       // =================================================================================
-      // 1. Cada turno vai para quem tem menos horas na semana; quem vendeu mais no mês passado
+      // 1. Cada turno vai para quem tem menos horas na semana; quem tem mais pontos no mês dessa semana
       //    conta como se tivesse até 3 horas a menos, e por isso acaba com um pouco mais.
       //    No fim ainda se trocam turnos até as horas baterem certo (lib/equilibrarTurnos.ts)
       // 2. GR e MO nunca no mesmo turno (só se não houver mais ninguém)
       // 3. Fim de Semana: Rotação "Suave" de 5h. Se passar disso, tenta mudar. Se não conseguir, mantém.
       // 4. Limite mínimo 5h ao FDS se for chamado (10 slots)
       // =================================================================================
-      const runAlgorithm = () => {
+      const runAlgorithm = async () => {
         const newSchedule: Schedule = {};
         TIME_SLOTS.forEach(slot => {
           newSchedule[slot] = {};
@@ -1035,7 +1046,7 @@
         employees.forEach(emp => employeeHours[emp.id] = 0);
 
         const horasDoRanking: Record<string, number> = {};
-        ranking?.lista.forEach(r => horasDoRanking[r.id] = r.horas);
+        (await pontos)?.lista.forEach(r => horasDoRanking[r.id] = r.horas);
 
         const startOfWeek = new Date(selectedDate);
         const demandMap: Record<string, number[]> = {};
@@ -1290,7 +1301,7 @@
         setIsGenerating(false);
         showToast(t.schedule_generated, "success");
       };
-    }, [employees, ranking, reservations, selectedDate, showToast, t, WEEK_DAYS]);
+    }, [employees, lerRanking, mesSemana, reservations, selectedDate, showToast, t, WEEK_DAYS]);
 
     // Executa a ação da semana escolhida, já com a nova semana em selectedDate
     useEffect(() => {
@@ -1301,7 +1312,16 @@
       else handleGenerate();
     }, [acaoSemana, executeLoadSchedule, handleGenerate]);
 
-    const mesDoRanking = ranking ? new Date(`${ranking.mes}-15T12:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' }) : '';
+    const nomeDoMes = (mes: string) => new Date(`${mes}-15T12:00`).toLocaleDateString(locale, { month: 'long', year: 'numeric' });
+    const noRanking = new Map(ranking?.lista.map(r => [r.id, r]));
+    const porRanking = [...employees].sort((a, b) => (noRanking.get(a.id)?.lugar ?? 999) - (noRanking.get(b.id)?.lugar ?? 999));
+    /** "2.º · 35 pts", para quem altera o horário */
+    const lugarEPontos = (id: string) => {
+      const r = noRanking.get(id);
+      return !ranking ? '' : `${r ? `${r.lugar}.º · ` : ''}${t.cs_rank_points.replace('{n}', String(r?.pontos ?? 0))}`;
+    };
+    // O que se diz por cima dos lugares: o mês que conta, que ninguém tem pontos, ou que não se conseguiu ler
+    const tituloRanking = ranking === undefined ? t.loading_data : ranking === null ? t.cs_rank_error : (ranking.lista.length ? t.cs_rank_of : t.cs_rank_empty).replace('{mes}', nomeDoMes(mesSemana));
 
     if (accessDenied) {
       return (
@@ -1541,7 +1561,7 @@
                       </button>
                     </section>
 
-                    {/* Ranking de vendas: quem vendeu mais fica com um pouco mais de horas */}
+                    {/* Ranking por pontos: quem tem mais fica com um pouco mais de horas */}
                     <section className="bg-white p-5 sm:p-6 rounded-2xl shadow-lg border border-gray-100">
                       <h2 className="text-lg font-bold text-gray-900 flex items-center gap-2">
                         <TrophyIcon className="w-5 h-5 text-park-600" />
@@ -1549,21 +1569,21 @@
                       </h2>
                       <p className="text-sm text-gray-500 mt-1 mb-4">{t.cs_rank_hint}</p>
                       {!ranking ? (
-                        <p className="text-sm text-red-700">{t.cs_rank_error}</p>
+                        <p className={`text-sm ${ranking === null ? 'text-red-700' : 'text-gray-500'}`}>{tituloRanking}</p>
                       ) : (
                         <>
                           <div className="flex rounded-lg border border-gray-200 p-0.5 mb-3 text-sm font-semibold">
                             {[false, true].map(v => (
-                              <button key={String(v)} onClick={() => setRankingAtual(v)} className={`flex-1 rounded-md px-2 py-1 first-letter:uppercase ${rankingAtual === v ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
-                                {v ? t.cs_rank_now : mesDoRanking}
+                              <button key={String(v)} onClick={() => setVerAnterior(v)} aria-pressed={verAnterior === v} className={`flex-1 rounded-md px-2 py-1 first-letter:uppercase ${verAnterior === v ? 'bg-park-600 text-white' : 'text-gray-600 hover:bg-gray-50'}`}>
+                                {nomeDoMes(v ? ranking.anterior.mes : ranking.mes)}
                               </button>
                             ))}
                           </div>
-                          {(rankingAtual ? ranking.atual.lista : ranking.lista).length === 0 ? (
-                            <p className="text-sm text-gray-600">{rankingAtual ? t.cs_rank_empty_now : t.cs_rank_empty.replace('{mes}', mesDoRanking)}</p>
+                          {(verAnterior ? ranking.anterior : ranking).lista.length === 0 ? (
+                            <p className="text-sm text-gray-600">{t.cs_rank_empty.replace('{mes}', nomeDoMes((verAnterior ? ranking.anterior : ranking).mes))}</p>
                           ) : (
                             <ol className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
-                              {(rankingAtual ? ranking.atual.lista : ranking.lista).map(r => (
+                              {(verAnterior ? ranking.anterior : ranking).lista.map(r => (
                                 <li key={r.id} className="flex items-center gap-3 px-4 py-2 text-sm">
                                   <span className="w-7 font-bold text-park-700">{r.lugar}.º</span>
                                   <span className="min-w-0">
@@ -1572,7 +1592,7 @@
                                   </span>
                                   <span className="ml-auto text-right shrink-0">
                                     <span className="block font-bold text-gray-900">{t.cs_rank_points.replace('{n}', String(r.pontos))}</span>
-                                    {!rankingAtual && <span className="block text-xs text-gray-600">{r.horas >= 0.1 ? `+${r.horas.toLocaleString(locale, { maximumFractionDigits: 1 })} h` : '—'}</span>}
+                                    {!verAnterior && <span className="block text-xs text-gray-600">{r.horas >= 0.1 ? `+${r.horas.toLocaleString(locale, { maximumFractionDigits: 1 })} h` : '—'}</span>}
                                   </span>
                                 </li>
                               ))}
@@ -1661,6 +1681,15 @@
                     >
                       {t.discard_regenerate}
                     </button>
+                  </div>
+
+                  {/* Ranking sempre à vista: nos ecrãs grandes está na coluna das horas; nos outros essa coluna fica por baixo da tabela */}
+                  <div className="2xl:hidden sticky top-[76px] z-[15] mb-4 flex items-center gap-2 overflow-x-auto whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs shadow-sm">
+                    <TrophyIcon className="w-4 h-4 shrink-0 text-park-600" />
+                    <span className={ranking === null ? 'text-red-700' : 'text-gray-600'}>{tituloRanking}</span>
+                    {porRanking.filter(emp => noRanking.has(emp.id)).map(emp => (
+                      <span key={emp.id} title={emp.name} className="rounded-md bg-park-50 px-2 py-1 text-gray-700"><b className="text-park-700">{emp.code}</b> {lugarEPontos(emp.id)}</span>
+                    ))}
                   </div>
 
                   {/* ========================================================================================= */}
@@ -1786,8 +1815,9 @@
                           </span>
                         </div>
 
+                        <p className={`-mt-3 mb-3 flex items-center gap-1.5 text-xs ${ranking === null ? 'text-red-700' : 'text-gray-600'}`}><TrophyIcon className="w-4 h-4 shrink-0" />{tituloRanking}</p>
                         <div className="space-y-3">
-                          {employees.map(emp => {
+                          {porRanking.map(emp => {
                             const hours = stats[emp.id] || 0;
                             const progress = Math.min((hours / 40) * 100, 100);
                             let barColor = 'bg-park-500';
@@ -1806,6 +1836,7 @@
                                         <span className="font-bold text-sm text-gray-900">{emp.code}</span>
                                         <span className="text-[10px] text-gray-400 bg-gray-50 px-1.5 rounded truncate max-w-[80px]">{emp.name.split(' ')[0]}</span>
                                     </div>
+                                    <span className="text-xs font-medium text-park-700">{lugarEPontos(emp.id)}</span>
                                   </div>
                                   <span className={`text-xs ${textColor}`}>{hours}h</span>
                                 </div>
@@ -1872,8 +1903,9 @@
                             </div>
                           </div>
 
+                          <p className={`mb-2 flex items-center gap-1.5 text-xs ${ranking === null ? 'text-red-700' : 'text-gray-600'}`}><TrophyIcon className="w-4 h-4 shrink-0" />{tituloRanking}</p>
                           <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-                            {employees.map(emp => {
+                            {porRanking.map(emp => {
                                 // 🔥 LÓGICA DE BARRA VISUAL (MINI-TIMELINE)
                                 const availabilityMap = editingCells.map(cell => {
                                     return checkSpecificSlotAvailability(emp, cell);
@@ -1915,6 +1947,7 @@
                                               {emp.code}
                                           </div>
                                           <div className="text-[10px] text-gray-500 truncate w-20">{emp.name}</div>
+                                          <div className="text-xs font-medium text-park-700">{lugarEPontos(emp.id)}</div>
                                       </div>
                                       <div className="flex items-center gap-1">
                                           {isInAllCells ? <CheckCircleIcon className="w-5 h-5 text-park-600" /> : <div className="w-5 h-5 rounded-full border-2 border-gray-300"></div>}

@@ -24,6 +24,11 @@ export function numeroSemana(segunda: string): number {
   return Math.floor((quinta.getTime() - inicioAno) / DIA_MS / 7) + 1
 }
 
+/** O mês a que uma semana pertence (dia 1, "AAAA-MM-01"): decide a quinta-feira, assim cada semana é de um mês só. */
+export function mesDaSemana(segunda: string): string {
+  return iso(new Date(utc(segunda).getTime() + 3 * DIA_MS)).slice(0, 8) + '01'
+}
+
 /** "26 out – 1 nov" */
 export function intervaloSemana(segunda: string, locale: string): string {
   // Montado à mão: em pt-PT o formato curto do Intl dá "26/10" em vez de "26 out"
@@ -55,11 +60,7 @@ interface Props {
 }
 
 export default function SeletorSemanas({ value, onChange, locale, semanasGuardadas, reservasPorSemana, desativado, textos }: Props) {
-  // Mês mostrado (1.º dia do mês); começa no mês da semana escolhida (a quinta-feira decide o mês)
-  const mesDaSemana = (segunda: string) => {
-    const q = new Date(utc(segunda).getTime() + 3 * DIA_MS)
-    return iso(new Date(Date.UTC(q.getUTCFullYear(), q.getUTCMonth(), 1)))
-  }
+  // Mês mostrado (1.º dia do mês); começa no mês da semana escolhida
   const [mes, setMes] = useState(() => mesDaSemana(value))
   useEffect(() => setMes(mesDaSemana(value)), [value])
 
