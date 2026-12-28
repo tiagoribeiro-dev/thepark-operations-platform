@@ -42,7 +42,7 @@ function NovaReserva() {
   const t = useTextosBooking()
   const router = useRouter()
   const params = useSearchParams()
-  const carrinho = useCarrinho(2)
+  const carrinho = useCarrinho(2, false, true)
   const { produtos, itens, pessoas, mudarPessoas, total, trocar } = carrinho
   const [passo, setPasso] = useState(0)
   const [categoria, setCategoria] = useState('experience')

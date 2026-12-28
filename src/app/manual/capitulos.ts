@@ -191,6 +191,10 @@ export const CAPITULOS: Capitulo[] = [
           ['reserva-2', 'Segundo passo: cliente.'],
           ['reserva-3', 'Terceiro passo: pagamento.'],
         ],
+        pontos: [
+          'O número de pessoas muda-se só em **Quantas pessoas?**. A experiência acompanha sozinha.',
+          'Se o grupo se dividir por duas experiências, escolha as duas e diga no **Resumo**, com **−** e **+**, quantas pessoas são para cada uma.',
+        ],
         avisos: ['O cliente recebe logo um email de confirmação. Não crie reservas a fingir e confirme o email antes de avançar.'],
       },
       {

@@ -22,7 +22,10 @@ export const ATIVIDADES = ['experience', 'party', 'teambuilding', 'school', 'roo
 export const BALCAO = ['snacks', 'drinks', 'food', 'ice_cream', 'chocolates', 'gift_card', 'other']
 export const caixa = 'w-full px-4 py-3 text-base border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-park-500'
 
-export function useCarrinho(pessoasInicial = 1, servir = false) { // servir = registar bebidas de um pack, sem vender
+const eAtividade = (x: Item) => x.produto.porPessoa && ATIVIDADES.includes(x.produto.categoria)
+
+// servir = registar bebidas de um pack, sem vender; seguir = a página pergunta quantas pessoas são, e uma experiência sozinha é sempre para todas
+export function useCarrinho(pessoasInicial = 1, servir = false, seguir = false) {
   const [produtos, setProdutos] = useState<Produto[] | null>(null)
   const [stock, setStock] = useState<Record<string, number>>({}) // id no Cloudware -> quantidade
   const [itens, setItens] = useState<Item[]>([])
@@ -38,7 +41,7 @@ export function useCarrinho(pessoasInicial = 1, servir = false) { // servir = re
   const [porEncher, encher] = useState<{ produtoId: string; quantidade: number }[] | null>(null)
   useEffect(() => {
     if (!produtos || !porEncher) return
-    setItens(porEncher.flatMap(i => produtos.filter(p => p._id === i.produtoId).map(p => ({ produto: p, quantidade: i.quantidade, auto: false }))))
+    setItens(porEncher.flatMap(i => produtos.filter(p => p._id === i.produtoId).map(p => ({ produto: p, quantidade: i.quantidade, auto: p.porPessoa && i.quantidade === pessoas }))))
     encher(null)
   }, [produtos, porEncher])
 
@@ -51,19 +54,30 @@ export function useCarrinho(pessoasInicial = 1, servir = false) { // servir = re
     fetch('/api/crm/faturacao').then(r => (r.ok ? r.json() : null)).then(setFaturacao).catch(() => {})
   }, [])
 
+  // Duas experiências dividem o grupo; tirando uma, a que fica volta a ser para todos
+  const tirar = (lista: Item[], id: string) => {
+    const nova = lista.filter(x => x.produto._id !== id)
+    const ficam = nova.filter(eAtividade)
+    return seguir && ficam.length === 1 && lista.filter(eAtividade).length > 1 ? nova.map(x => (x === ficam[0] ? { ...x, quantidade: pessoas, auto: true } : x)) : nova
+  }
   // Carregar num produto escolhe-o; carregar outra vez tira-o (a quantidade muda-se no resumo)
   const alternar = (p: Produto) =>
     setItens(lista => lista.some(x => x.produto._id === p._id)
-      ? lista.filter(x => x.produto._id !== p._id)
+      ? tirar(lista, p._id)
       : [...lista, { produto: p, quantidade: p.porPessoa ? pessoas : 1, auto: p.porPessoa }])
   const trocar = (id: string, p: Produto) => setItens(lista => lista.map(x => (x.produto._id === id ? { ...x, produto: p } : x)))
   const mudarQtd = (id: string, delta: number) =>
-    setItens(lista => lista.flatMap(x => (x.produto._id !== id ? [x] : x.quantidade + delta <= 0 ? [] : [{ ...x, quantidade: x.quantidade + delta, auto: false }])))
+    setItens(lista => {
+      const n = (lista.find(x => x.produto._id === id)?.quantidade ?? 0) + delta
+      return n <= 0 ? tirar(lista, id) : lista.map(x => (x.produto._id === id ? { ...x, quantidade: n, auto: seguir && x.produto.porPessoa && n === pessoas } : x))
+    })
   const mudarPessoas = (n: number) => {
     const v = Math.max(1, Math.min(500, n))
     setPessoas(v)
     setItens(lista => lista.map(x => (x.auto ? { ...x, quantidade: v } : x)))
   }
+  const paraTodos = (x: Item) => seguir && x.auto && eAtividade(x) && itens.filter(eAtividade).length === 1
+  const paraAlguns = (x: Item) => seguir && x.produto.porPessoa && x.quantidade < pessoas
   const usarCodigo = (c: Codigo | null) => {
     setCodigo(c)
     setEmPercentagem(c ? c.emPercentagem : true)
@@ -95,7 +109,7 @@ export function useCarrinho(pessoasInicial = 1, servir = false) { // servir = re
 
   return {
     produtos, stock, itens, pessoas, desconto, setDesconto, haDesconto: valorDesconto > 0, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto,
-    faturacao, alternar, trocar, mudarQtd, mudarPessoas, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, ganhoSozinho, temExperiencias, encher,
+    faturacao, alternar, trocar, mudarQtd, mudarPessoas, paraTodos, paraAlguns, preco, conta, total: conta.bruto, paraGravar, limpar, ganhoVenda, ganhoSozinho, temExperiencias, encher,
   }
 }
 export type Carrinho = ReturnType<typeof useCarrinho>
@@ -272,7 +286,7 @@ export function EscolherProdutos({ carrinho, permitidas: fixas, aoCategoria, ini
 /** semComissao: ninguém ganha com isto (ex. autoconsumo). doSite: reserva feita no site, as experiências não dão comissão. dividida: por quem se divide a das experiências (ver textoDivisao). quando: dia e hora da visita, para as regras dos códigos (sem isto, agora). */
 export function ResumoCarrinho({ carrinho, semComissao = false, doSite = false, dividida = '', quando }: { carrinho: Carrinho; semComissao?: boolean; doSite?: boolean; dividida?: string; quando?: { data: string; hora: string } }) {
   const t = useTextosBooking()
-  const { itens, mudarQtd, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda, ganhoSozinho, temExperiencias } = carrinho
+  const { itens, pessoas, mudarQtd, paraTodos, paraAlguns, desconto, setDesconto, haDesconto, emPercentagem, setEmPercentagem, codigo, usarCodigo, precoDeGrupo, podeDesconto, temDesconto, mudarDesconto, preco, conta, ganhoVenda, ganhoSozinho, temExperiencias } = carrinho
   const meu = dividida || doSite ? ganhoSozinho : ganhoVenda
   const [texto, setTexto] = useState('')
   const [erro, setErro] = useState('')
@@ -313,11 +327,13 @@ export function ResumoCarrinho({ carrinho, semComissao = false, doSite = false, 
           {itens.map(x => (
             <li key={x.produto._id} className="text-sm">
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1">
-                  <button type="button" onClick={() => mudarQtd(x.produto._id, -1)} aria-label={`-1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><MinusIcon className="h-3 w-3" /></button>
-                  <span className="w-6 text-center font-semibold">{x.quantidade}</span>
-                  <button type="button" onClick={() => mudarQtd(x.produto._id, 1)} aria-label={`+1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><PlusIcon className="h-3 w-3" /></button>
-                </div>
+                {paraTodos(x) ? <span className="font-semibold whitespace-nowrap">{x.quantidade} ×</span> : (
+                  <div className="flex items-center gap-1">
+                    <button type="button" onClick={() => mudarQtd(x.produto._id, -1)} aria-label={`-1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><MinusIcon className="h-3 w-3" /></button>
+                    <span className="w-6 text-center font-semibold">{x.quantidade}</span>
+                    <button type="button" onClick={() => mudarQtd(x.produto._id, 1)} aria-label={`+1 ${x.produto.nome}`} className="h-6 w-6 rounded-full bg-gray-100 flex items-center justify-center"><PlusIcon className="h-3 w-3" /></button>
+                  </div>
+                )}
                 <span className="flex-1 min-w-0 text-gray-800 truncate" title={x.produto.nome}>{x.produto.nome}</span>
                 <span className="text-xs text-gray-400">{x.produto.taxaIva}%</span>
                 <span className="text-gray-900 font-medium">
@@ -326,6 +342,7 @@ export function ResumoCarrinho({ carrinho, semComissao = false, doSite = false, 
                 </span>
                 <button type="button" onClick={() => mudarQtd(x.produto._id, -x.quantidade)} aria-label={`${t.tirar} ${x.produto.nome}`} className="text-gray-300 hover:text-red-500"><XMarkIcon className="h-4 w-4" /></button>
               </div>
+              {paraAlguns(x) && <p className="ml-[5.5rem] text-xs text-gray-500">{t.k_para_alguns.replace('{n}', String(x.quantidade)).replace('{p}', String(pessoas))}</p>}
               {haDesconto && (
                 <label className={`ml-[4.75rem] flex items-center gap-1.5 text-xs ${podeDesconto(x.produto) ? 'text-gray-600' : 'text-gray-300'}`}>
                   <input type="checkbox" checked={temDesconto(x.produto)} disabled={!podeDesconto(x.produto)} onChange={() => mudarDesconto(x.produto)} className="h-3.5 w-3.5 accent-park-600" />
