@@ -830,7 +830,7 @@ export const CAPITULOS: Capitulo[] = [
         precisa: 'bookings',
         palavras: 'imprimir impressora desligada papel talão',
         passos: [
-          'Veja se a impressora está ligada e tem papel.',
+          'Veja se a impressora está ligada e tem papel, e se o computador da entrada está ligado.',
           'Abra a reserva ou a venda e vá a **Faturas e outros documentos**.',
           'Se a fatura estiver lá, carregue em **Imprimir**. Não faça a venda outra vez.',
           'Se não estiver, carregue em **Faturar**.',
