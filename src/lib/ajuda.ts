@@ -9,6 +9,7 @@ const PARTES: [string, string][] = [
   ['/bookings/commissions', 'comissoes'],
   ['/bookings/products', 'vender'],
   ['/bookings/slots', 'reserva-hora'],
+  ['/bookings/caixa', 'vender-caixa'],
   ['/bookings/', 'reserva-pagina'],
   ['/bookings', 'dia'],
   ['/crm/leads/new', 'leads-nova'],

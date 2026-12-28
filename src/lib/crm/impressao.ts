@@ -45,6 +45,19 @@ const ESC = '\x1b'
 export const talaoTeste = (nome: string, ip: string) =>
   Buffer.from(`${ESC}@${ESC}a1${ESC}!0THE PARK\n${ESC}!\0\n${nome.normalize('NFD').replace(/[^ -~]/g, '')}\n${ip}\n\nSe consegue ler isto, esta tudo bem.\n${ESC}J\xfe${ESC}m`, 'latin1').toString('base64')
 
+/** Um papel só de texto (sem acentos, linhas de 48 letras), com o título grande ao centro. */
+export const talaoTexto = (titulo: string, linhas: string[]) =>
+  Buffer.from(`${ESC}@${ESC}a1${ESC}!0${titulo}\n${ESC}!\0The Park Porto\n\n${ESC}a0${linhas.join('\n')}\n${ESC}J\xfe${ESC}m`, 'latin1').toString('base64')
+
+/** Põe na fila um papel que não é do Cloudware (ex. o ponto de caixa). Só com o programa: o browser só imprime faturas. */
+export async function imprimirTexto(titulo: string, linhas: string[], escolhida?: unknown): Promise<boolean> {
+  const e = await estadoImpressoras()
+  const ip = (e.lista.find(x => x.ip === escolhida) ?? e.lista[0])?.ip
+  if (!e.ligada || !ip) return false
+  await Impressao.create({ numero: titulo, formato: 'escpos', talao: talaoTexto(titulo, linhas), ip })
+  return e.falhou !== ip
+}
+
 /** O rolo de 80 mm leva 48 letras por linha e o Cloudware escreve 40 ou 48 (vê-se pelos traços): com 40, o que não é
  *  centrado ficava encostado à esquerda. Só acrescenta a margem da impressora a seguir a cada "alinhar à esquerda"; o texto
  *  do talão fica igual. Com 48 não há margem, senão as linhas partiam. */

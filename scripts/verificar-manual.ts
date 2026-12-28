@@ -29,12 +29,13 @@ const usadas = temas.flatMap(t => (t.imagens ?? []).map(([nome]) => nome))
 assert.deepEqual(Array.from(new Set(usadas)).sort(), Object.keys(naPasta).sort(), 'as imagens do texto e as da pasta não são as mesmas')
 assert.deepEqual(JSON.parse(readFileSync(MEDIDAS, 'utf8')), naPasta, 'imagens.json desatualizado: correr com --medidas')
 
-for (const p of ['/bookings', '/bookings/new', '/bookings/sell', '/bookings/calendar', '/bookings/list', '/bookings/codes', '/bookings/gift-cards', '/bookings/commissions', '/bookings/products', '/bookings/slots', '/bookings/abc', '/crm', '/crm/leads', '/crm/leads/new', '/crm/leads/abc']) {
+for (const p of ['/bookings', '/bookings/new', '/bookings/sell', '/bookings/calendar', '/bookings/list', '/bookings/codes', '/bookings/gift-cards', '/bookings/commissions', '/bookings/products', '/bookings/slots', '/bookings/caixa', '/bookings/abc', '/crm', '/crm/leads', '/crm/leads/new', '/crm/leads/abc']) {
   assert(ids.includes(ajudaDaPagina(p)), `Ajuda de ${p} aponta para ${ajudaDaPagina(p)}, que não existe`)
 }
 
 const primeiro = (q: string) => procurar(CAPITULOS, q)[0]?.tema.id
 assert.equal(primeiro('fatura'), 'vender-fatura')
+assert.equal(primeiro('fechar caixa'), 'vender-caixa')
 assert.equal(primeiro('CANCELAR'), 'reserva-cancelar')
 assert.equal(primeiro('comissoes'), 'comissoes-ver')
 assert.equal(primeiro('calcular tempo'), 'reserva-tempo')

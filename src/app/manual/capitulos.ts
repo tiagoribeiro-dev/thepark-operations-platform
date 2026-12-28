@@ -367,7 +367,7 @@ export const CAPITULOS: Capitulo[] = [
       {
         id: 'vender-venda',
         titulo: 'Vender no bar',
-        palavras: 'venda snacks bebidas comida gelados caixa dinheiro cartão mb way troco talão',
+        palavras: 'venda snacks bebidas comida gelados dinheiro cartão mb way troco talão',
         intro: 'Para quem compra e paga na hora. Carregue em **Venda**, no topo de Reservas.',
         passos: [
           'Procure ou escolha a categoria.',
@@ -379,6 +379,28 @@ export const CAPITULOS: Capitulo[] = [
         ],
         imagens: [['venda', 'Uma venda no bar.']],
         avisos: ['Cada venda é uma fatura a sério, comunicada às Finanças. Não faça vendas para experimentar.'],
+      },
+      {
+        id: 'vender-caixa',
+        titulo: 'Abrir e fechar a caixa',
+        palavras: 'fecho de caixa ponto de caixa gaveta dinheiro troco contar 50 euros terminal imprimir fim do dia',
+        intro: 'Abre-se no início do dia e fecha-se no fim, para confirmar que o dinheiro está certo.',
+        passos: [
+          'Em **Reservas**, carregue em **Caixa**, no topo.',
+          'Conte o dinheiro que está na gaveta, escreva quanto é e carregue em **Abrir caixa**. Deve haver sempre pelo menos 50 €.',
+          '**Recebido** mostra quanto entrou em dinheiro, cartão, MB WAY e transferência.',
+          'Se tirar ou puser dinheiro na gaveta sem ser de uma venda, escreva quanto e para quê, e carregue em **Guardar**.',
+          '**Imprimir ponto de caixa** põe estas contas num talão, a qualquer hora.',
+          'No fim do dia, carregue em **Fechar caixa**, conte o dinheiro e escreva quanto contou. O Office diz se está certo, se falta ou se sobra.',
+          'Escreva quanto fica na caixa, retire o resto e carregue outra vez em **Fechar caixa**.',
+        ],
+        imagens: [['caixa', 'A caixa aberta, a meio do dia.']],
+        pontos: [
+          'Se não bater certo, tem de escrever porquê.',
+          'Em **Cartão no terminal** pode escrever o total do terminal, para o comparar com o do Office.',
+          'Depois de fechada, só um gestor a pode corrigir.',
+        ],
+        avisos: ['Faça todas as vendas no Office. O que for vendido diretamente no Cloudware não entra nestas contas.'],
       },
       {
         id: 'vender-conta',
