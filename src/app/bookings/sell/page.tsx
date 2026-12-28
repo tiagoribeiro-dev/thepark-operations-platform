@@ -15,8 +15,8 @@ const A_VENDA = ['experience', ...BALCAO]
 const ePlayAgain = (p: Produto) => categoriaDaLinha(p) === 'play_again'
 const soPlayAgain = (p: Produto) => p.categoria !== 'experience' || ePlayAgain(p)
 
-// Venda ao balcão (como no POS): produtos, pagamento e já está. Também se pode pôr na conta de uma reserva de hoje
-// ou registar como autoconsumo de quem tem a sessão iniciada. Um Play Again é sempre uma venda à parte:
+// Venda ao balcão (como no POS): produtos, pagamento e já está. Também se pode ligar a uma reserva de hoje (paga já, com
+// fatura, ou fica na conta dela para pagar depois) ou registar como autoconsumo de quem tem a sessão iniciada. Um Play Again é sempre uma venda à parte:
 // diz-se de que reserva é, quem o comprou e quem o vendeu (a comissão é dessa pessoa).
 export default function Venda() {
   const t = useTextosBooking()
@@ -33,7 +33,7 @@ export default function Venda() {
   const playAgain = itens.some(x => ePlayAgain(x.produto))
   const quem = comprador ?? reserva?.nomeCliente ?? ''
   const contaId = playAgain ? '' : reservaId
-  const pag = usePagamento(faturacao, total, !!contaId) // o que vai para a conta de uma reserva fatura-se na reserva
+  const pag = usePagamento(faturacao, total)
   const sessao = useSession().data?.user
   const eu = sessao?.name ?? ''
   const vendedorId = outroVendedor || sessao?.id || ''
@@ -74,7 +74,7 @@ export default function Venda() {
         })
         const v = await r.json().catch(() => ({}))
         if (!r.ok) throw new Error(v.error === 'faturada' ? t.faturada : '')
-        let nota = playAgain ? t.pa_de.replace('{n}', quem.trim()) : reserva ? t.k_na_conta.replace('{n}', reserva.nomeCliente) : ''
+        let nota = playAgain ? t.pa_de.replace('{n}', quem.trim()) : reserva ? (depois ? t.k_na_conta : t.k_da_reserva).replace('{n}', reserva.nomeCliente) : ''
         const [f, cod] = await Promise.all([
           real && pag.saiJa ? emitirFatura(v._id, { nif: fiscal.nif, nome: fiscal.nome }) : null,
           itens.some(x => x.produto.categoria === 'gift_card') ? criarCodigos(v._id) : null,
@@ -159,7 +159,7 @@ export default function Venda() {
           <p className="text-sm font-semibold text-gray-700">{t.v_pagamento}</p>
           <Pagamento p={pag} extras={contaId ? [['depois', t.k_pagam_depois]] : playAgain ? [] : [['auto', t.k_auto]]} />
         </div>
-        {real && !contaId && (
+        {real && (
           <details className="rounded-xl border border-gray-200 p-3">
             <summary className="text-sm font-semibold text-gray-700 cursor-pointer">{t.k_dados_fatura}</summary>
             <div className="mt-2"><DadosFatura v={fiscal} aoMudar={setFiscal} /></div>
@@ -173,7 +173,7 @@ export default function Venda() {
       </aside>
       {aConfirmar && (
         <Confirmar
-          texto={auto ? t.k_conf_auto.replace('{n}', eu) : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : `${playAgain ? `${t.pa_de.replace('{n}', quem.trim())} ` : ''}${t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}`}
+          texto={auto ? t.k_conf_auto.replace('{n}', eu) : depois ? t.k_conf_conta.replace('{v}', euros(total)).replace('{n}', reserva?.nomeCliente ?? '') : `${playAgain ? `${t.pa_de.replace('{n}', quem.trim())} ` : reserva ? `${t.k_da_reserva.replace('{n}', reserva.nomeCliente)} ` : ''}${t.k_conf_pago.replace('{v}', euros(total)).replace('{m}', pag.resumo)}`}
           aoNao={() => setAConfirmar(false)}
           aoSim={finalizar}
         />

@@ -378,16 +378,16 @@ export const CAPITULOS: Capitulo[] = [
       },
       {
         id: 'vender-conta',
-        titulo: 'Pôr na conta de uma reserva',
-        palavras: 'pagam depois fim conta aberta juntar consumo grupo',
-        intro: 'Quando o grupo está a consumir e só paga no fim.',
+        titulo: 'Vender a quem tem uma reserva',
+        palavras: 'pagar já fatura ligar conta pagam depois fim conta aberta juntar consumo grupo',
+        intro: 'Para a venda ficar ligada à reserva, quer paguem logo ou só no fim.',
         passos: [
           'Em **Venda**, junte os produtos.',
           'Em **É para uma reserva?**, escolha a reserva.',
-          'Escolha **Pagam depois** e carregue em **Finalizar**.',
-          'No fim, abra a reserva e registe o pagamento de tudo.',
+          '**Se pagam já**, escolha como pagaram e carregue em **Finalizar**. A fatura sai na hora, como numa venda normal.',
+          '**Se só pagam no fim**, escolha **Pagam depois** e carregue em **Finalizar**. No fim, abra a reserva e registe o pagamento de tudo.',
         ],
-        pontos: ['Também dá para fazer dentro da reserva, em **Anexar Produtos**.'],
+        pontos: ['O que já foi pago aparece na reserva, em **Produtos**, com o número da fatura.', 'O que fica para o fim também se pode juntar dentro da reserva, em **Anexar Produtos**.'],
       },
       {
         id: 'vender-playagain',

@@ -99,7 +99,7 @@ const BookingSchema = new Schema(
     telefoneCliente: { type: String, maxlength: 30, default: '' },
     tipoCliente: { type: String, enum: ['B2C', 'B2B'], default: 'B2C' },
     enquiry: { type: Schema.Types.ObjectId, ref: 'Enquiry' },
-    reservaDe: { type: Schema.Types.ObjectId, ref: 'Booking' }, // numa venda de Play Again: a reserva de quem o comprou
+    reservaDe: { type: Schema.Types.ObjectId, ref: 'Booking' }, // numa venda: a reserva a que está ligada (no Play Again, a de quem o comprou)
     codigoPromocional: { type: String, maxlength: 50, default: '' },
 
     linhas: { type: [LinhaSchema], default: [] }, // Booking Products
@@ -181,6 +181,7 @@ BookingSchema.index({ data: 1, hora: 1 })
 BookingSchema.index({ estado: 1, data: 1 })
 BookingSchema.index({ cliente: 1 })
 BookingSchema.index({ enquiry: 1 })
+BookingSchema.index({ reservaDe: 1 }, { sparse: true }) // vendas de uma reserva
 BookingSchema.index({ referenciaExterna: 1 }, { unique: true, sparse: true })
 BookingSchema.index({ 'encomenda.id': 1 }, { sparse: true }) // encomendas do site
 BookingSchema.index({ 'inquerito.token': 1 }, { sparse: true })

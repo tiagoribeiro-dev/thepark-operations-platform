@@ -54,6 +54,7 @@ type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[
 type Checkin = { nome: string; hora: string | null }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
+type VendaLigada = { _id: string; numero: string; hora: string; descricao: string; vendedor: string; total: number; fatura: string }
 type Presentes = { cartoes: CartaoVisto[]; porCriar: number } // cartões presente vendidos aqui: os códigos feitos e quantos faltam
 type PorFaturar = { bruto: number; emFalta: number; linhas: string[] } // o que ainda não está em nenhuma fatura
 type Participantes = { de: number; para: number; emFalta: number; sobram: number; semProdutos: boolean; campos: number; foraDoPrazo?: boolean }
@@ -81,6 +82,7 @@ export default function PaginaBooking() {
   const [checkins, setCheckins] = useState(0)
   const [tarefasAbertas, setTarefasAbertas] = useState(0)
   const [packs, setPacks] = useState<Packs>({})
+  const [vendas, setVendas] = useState<VendaLigada[]>([])
   const [presentes, setPresentes] = useState<Presentes>({ cartoes: [], porCriar: 0 })
   const [listaCheckins, setListaCheckins] = useState<Checkin[]>([])
   const [checkin, setCheckin] = useState<{ id: string; fonte: string; notas: string } | null>(null)
@@ -102,6 +104,7 @@ export default function PaginaBooking() {
     setCheckins(j.checkins)
     setTarefasAbertas(j.tarefasAbertas ?? 0)
     setPacks(j.packs ?? {})
+    setVendas(j.vendas)
     setPresentes({ cartoes: j.cartoes, porCriar: j.cartoesPorCriar })
     setListaCheckins(j.listaCheckins ?? [])
     setCheckin(j.checkin)
@@ -303,7 +306,7 @@ export default function PaginaBooking() {
           </div>
 
           <div className="space-y-4">
-            <PainelProdutos id={id} b={b} presentes={presentes} emFalta={tot.emFalta} aoMudar={carregar} />
+            <PainelProdutos id={id} b={b} vendas={vendas} presentes={presentes} emFalta={tot.emFalta} aoMudar={carregar} />
             {!gratis && <><Secao titulo={t.sec_financeiro}>
               <dl className="text-sm divide-y divide-gray-100">
                 <Linha rotulo={t.subtotal} valor={euros(tot.subtotal)} />
@@ -477,7 +480,7 @@ function Linha({ rotulo, valor, forte, vermelho }: { rotulo: string; valor: stri
 }
 
 // Booking Products: lista + juntar produtos do catálogo
-function PainelProdutos({ id, b, presentes, emFalta, aoMudar }: { id: string; b: Booking; presentes: Presentes; emFalta: number; aoMudar: () => Promise<void> }) {
+function PainelProdutos({ id, b, vendas, presentes, emFalta, aoMudar }: { id: string; b: Booking; vendas: VendaLigada[]; presentes: Presentes; emFalta: number; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const eu = useSession().data?.user
   const [aJuntar, setAJuntar] = useState(false)
@@ -533,6 +536,23 @@ function PainelProdutos({ id, b, presentes, emFalta, aoMudar }: { id: string; b:
             ))}
           </tbody>
         </table>
+      )}
+      {vendas.length > 0 && (
+        <div className="mb-3 rounded-xl bg-park-50 px-3 py-2 text-sm">
+          <p className="font-semibold text-gray-700">{t.k_vendas_pagas}</p>
+          <ul className="divide-y divide-park-100">
+            {vendas.map(v => (
+              <li key={v._id} className="py-1.5 flex items-start gap-3">
+                <span className="mr-auto text-gray-900">
+                  {v.descricao}
+                  <span className="block text-xs text-gray-500">{[v.hora, v.vendedor, v.fatura || t.k_sem_fatura].filter(Boolean).join(' · ')}</span>
+                </span>
+                <span className="font-medium">{euros(v.total)}</span>
+                <Link href={`/bookings/${v._id}`} className="text-park-700 hover:underline">{v.numero}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
       {presentes.cartoes.length > 0 && <div className="mb-3"><Codigos cartoes={presentes.cartoes} /></div>}
       {presentes.porCriar > 0 && b.estado !== 'cancelled' && (

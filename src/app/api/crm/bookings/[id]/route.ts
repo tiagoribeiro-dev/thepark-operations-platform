@@ -36,11 +36,12 @@ export async function GET(_req: Request, { params }: Ctx) {
       .populate('reservaDe', 'numero nomeCliente')
       .lean() ?? {}
     if (!booking._id) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
-    const [historico, reserva, tarefasAbertas, presentes] = await Promise.all([
+    const [historico, reserva, tarefasAbertas, presentes, vendas] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
       booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime marketingSource marketingNotes').lean() : null,
       Atividade.countDocuments({ entidade: 'booking', entidadeId: params.id, tipo: 'task', concluida: false }), // ex. nota baixa no inquérito
       produtosCartao(booking.linhas),
+      Booking.find({ reservaDe: params.id, estado: { $ne: 'cancelled' } }).sort({ createdAt: 1 }).lean<any[]>(),
     ])
     const resto = porFaturar(booking)
     const conta = emConta(booking) ? porAcertar(booking) : null
@@ -52,6 +53,8 @@ export async function GET(_req: Request, { params }: Ctx) {
       porFaturar: { bruto: totais(resto).bruto - emVoucher(resto), emFalta: totais(resto).emFalta, linhas: resto.linhas.map(l => String(l._id)) },
       // Em conta-corrente: o que falta emitir
       conta: conta && { fatura: conta.fatura, credito: conta.credito, recibo: conta.recibo, erro: conta.erro },
+      // Vendas já pagas ligadas a esta reserva: têm as contas e a fatura delas
+      vendas: vendas.map(v => ({ _id: String(v._id), numero: v.numero, hora: v.hora, descricao: v.descricao, vendedor: v.responsavel?.nome ?? '', total: totais(v).bruto, fatura: faturas(v).at(-1)?.numero ?? '' })),
       historico,
       tarefasAbertas,
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
