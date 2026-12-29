@@ -5,17 +5,14 @@ import { diaLisboa } from './estatisticas'
 import { diferencas, registarHistorico } from './historico'
 import { proximoNumero } from './numeracao'
 import { BOT_WHATSAPP } from './responsaveis'
+import { limparTelefone } from './telefone'
 
 const CAMPOS = ['nome', 'apelido', 'email', 'idioma', 'tipoCliente', 'empresa', 'dataNascimento', 'tipoEvento', 'dataPretendida', 'horaPretendida', 'pessoas'] as const
 const OBRIGATORIOS = ['nome', 'apelido', 'email', 'tipoCliente'] as const // além do telefone
 const RESUMO = 'Conversa no WhatsApp:'
 const RECENTE = 90 * 86400000 // uma lead parada há mais tempo é outro pedido: cria-se uma nova
 
-/** "351 912 345 678", "00351912345678" ou "912345678" -> só algarismos, sem os 00. '' se não chegar a ser um telefone. */
-export function limparTelefone(v: unknown) {
-  const n = String(v ?? '').replace(/\D/g, '').replace(/^00/, '')
-  return n.length >= 9 && n.length <= 15 ? n : ''
-}
+export { limparTelefone }
 /** O mesmo número, escrito com ou sem indicativo, espaços e traços */
 export const mesmoTelefone = (n: string) => new RegExp(`${n.slice(-9).split('').join('\\D*')}\\D*$`)
 

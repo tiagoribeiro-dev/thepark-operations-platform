@@ -110,6 +110,18 @@ const comNota = { ...para25, faturasAntigas: [docFT, docRG], fatura: docNC }
 assert.deepStrictEqual(contas(comNota), { fatura: 0, credito: 0, recibo: 0, porReceber: 33333, erro: '' })
 const pagaTudo = { ...comNota, pagamentos: [...tb.pagamentos, { _id: 'r', metodo: 'card', valorCentimos: 33333 }] }
 assert.deepStrictEqual(contas(pagaTudo), { fatura: 0, credito: 0, recibo: 33333, porReceber: 33333, erro: '' })
+// NIF: as empresas sempre; os particulares só a partir de 1000 € (o limite conta com a reserva inteira)
+const conta999: any = { x: 99999 }
+assert.match((prepararFatura({ ...daConta, conta: conta999, booking: { ...daConta.booking, tipoCliente: 'B2B' } }) as any).erro, /empresa precisa do NIF/)
+assert.match((prepararFatura({ ...daConta, booking: { ...daConta.booking, tipoCliente: 'B2C' } }) as any).erro, /1000 €/)
+const semNif: any = prepararFatura({ ...daConta, conta: conta999, booking: { ...daConta.booking, tipoCliente: 'B2C' } })
+assert(semNif.corpo?.type === 'FT' && !semNif.corpo.client, semNif.erro)
+// Cancelada com a fatura do total: a nota de crédito é só do que ninguém pagou
+assert(emConta({ ...comSinal, estado: 'cancelled' }, 'normal'))
+assert.deepStrictEqual(contas({ ...comSinal, estado: 'cancelled' }), { fatura: 0, credito: 50000, recibo: 0, porReceber: 50000, erro: '' })
+// Paga e depois com menos pessoas a tempo: o que está a mais vai para voucher, não há nota de crédito
+const pagaE25 = { ...para25, pagamentos: [...tb.pagamentos, { _id: 'r', metodo: 'card', valorCentimos: 50000, fatura: 'RG 1/5' }, { _id: 'v', metodo: 'voucher', voucher: 'VC-AAAA-BBBB', emissao: true, valorCentimos: -16667 }] }
+assert.equal(contas(pagaE25).credito, 0)
 assert.deepStrictEqual(contas({ ...pagaTudo, pagamentos: pagaTudo.pagamentos.map((p: any) => (p._id === 'r' ? { ...p, fatura: 'RG 1/5' } : p)) }), { fatura: 0, credito: 0, recibo: 0, porReceber: 0, erro: '' }) // recibo feito no Cloudware
 delete process.env.CONTA_CORRENTE
 assert(emConta(comNota, 'normal') && podeCreditar(comNota, 'x', 'normal') && !podeCreditar(comNota, 'y', 'normal')) // uma conta aberta acaba-se mesmo que se desligue

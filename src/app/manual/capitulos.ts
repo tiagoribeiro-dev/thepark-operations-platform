@@ -13,6 +13,7 @@ export type Tema = {
   tabela?: string[][]
   pontos?: string[]
   avisos?: string[]
+  novo?: Partial<Tema> // o que muda com o interruptor "Vouchers, 48 horas e sinal de 50%" ligado (página Códigos)
 }
 export type Capitulo = { id: string; titulo: string; precisa?: Quadrado; temas: Tema[] }
 
@@ -305,6 +306,14 @@ export const CAPITULOS: Capitulo[] = [
           'Quando o cliente pagar o resto, registe o pagamento na reserva e avise outra vez o gestor, para o recibo.',
           'Quem pagou sinal só pode baixar o número de pessoas até 48 horas antes. Depois disso, ou se faltar alguém no próprio dia, o valor não muda: não altere o número na reserva.',
         ],
+        novo: {
+          pontos: [
+            'Os grupos e as empresas ficam com a reserva **Provisória** enquanto não pagarem 50%. Quando pagam, passa sozinha a **Marcada** e o cliente recebe o email de confirmação.',
+            'Os primeiros 50% pagam-se em 5 dias e o resto até 48 horas antes. O que estiver atrasado aparece no ecrã **Hoje**, em **Pagamentos em atraso**. O Office avisa, mas não cancela nada sozinho.',
+            'Os lembretes para confirmar o número de pessoas e pagar o resto vão sozinhos para o email do cliente.',
+            'O que o cliente paga tem de ter fatura **no dia em que é recebido**. Enquanto o Office não a fizer, avise logo um gestor, que a faz no Cloudware, e junte o número em **Juntar documento do Cloudware**.',
+          ],
+        },
       },
       {
         id: 'reserva-pagina',
@@ -342,6 +351,15 @@ export const CAPITULOS: Capitulo[] = [
           'Quem reservou no site também o pode fazer sozinho, até 48 horas antes, no botão que vem no email.',
         ],
         avisos: ['Quando é a equipa a mudar, o cliente não recebe nenhum email. Avise-o sempre.'],
+        novo: {
+          pontos: [
+            'Até 48 horas antes, o cliente pode mudar o dia e baixar o número de pessoas, até ao mínimo da experiência. Se já tinha pago a mais, use **Emitir voucher** na **Conta da reserva**.',
+            'A menos de 48 horas o valor já não baixa. O Office pergunta o que fazer: **Mudar só as pessoas** muda o número e mantém o valor.',
+            'Se o pedido chegou a tempo mas só agora é que o está a registar, escreva a hora certa em **Quando recebemos o pedido do cliente**. Fica no histórico.',
+            'Mais pessoas à última hora: só se houver lugar, e pagam a diferença.',
+            'As exceções são só para gestores.',
+          ],
+        },
       },
       {
         id: 'reserva-cancelar',
@@ -356,6 +374,26 @@ export const CAPITULOS: Capitulo[] = [
           'Não devolvemos dinheiro nem damos vouchers. O cliente pode mudar o dia ou a hora até 48 horas antes.',
           'Nunca peça para apagar uma reserva só porque foi cancelada: mude o estado e ela fica no histórico.',
         ],
+        novo: {
+          passos: [
+            'Abra a reserva e, no estado, escolha **Cancelada**.',
+            'Diga **Quando recebemos o pedido do cliente** e o motivo.',
+            'Leia o que vai acontecer ao dinheiro: o Office faz as contas.',
+            'Carregue em **Cancelar a reserva**. As horas ficam livres.',
+            'Se saiu um voucher, mande-o ao cliente em **Enviar por email** ou **Enviar por WhatsApp**.',
+          ],
+          pontos: [
+            'Pedido até 48 horas antes: o cliente muda o dia ou fica com um voucher de 6 meses do que pagou pelas experiências. A comida e as bebidas não entram.',
+            'Pedido a menos de 48 horas, ou não apareceu: não há voucher nem dinheiro de volta, e o que faltava pagar não se cobra.',
+            'Usar um voucher: na reserva nova, em **Pagamentos**, escreva o código e carregue em **Usar voucher**. Paga só as experiências; o resto paga-se à parte.',
+            'Os vouchers estão todos em **Cartões presente**, no separador **Vouchers de compensação**. Não são cartões presente: não se vendem nem se usam no site.',
+            'Se fomos nós a cancelar, fale com um gestor: o cliente escolhe entre o voucher e o dinheiro.',
+          ],
+          avisos: [
+            'Isto vale para as reservas feitas desde que as regras novas começaram. Nas mais antigas só se muda o dia, até 48 horas antes.',
+            'Nunca peça para apagar uma reserva só porque foi cancelada: mude o estado e ela fica no histórico.',
+          ],
+        },
       },
     ],
   },
@@ -844,7 +882,7 @@ export const CAPITULOS: Capitulo[] = [
         pontos: [
           'Trabalhar na conta de outra pessoa ou dar o seu PIN.',
           'Fazer vendas ou reservas para experimentar: saem faturas e emails verdadeiros.',
-          'Prometer dinheiro de volta ou um voucher.',
+          'Prometer dinheiro de volta, ou um voucher que o Office não deu.',
           'Vender espumante à parte.',
           'Fechar o preço de um team building de 30 ou mais pessoas sem falar com o Zé.',
           'Passar a alguém os dados dos clientes.',
@@ -886,6 +924,7 @@ export const CAPITULOS: Capitulo[] = [
         precisa: 'bookings',
         palavras: 'reembolso devolver cancelar voucher reclamar',
         intro: 'Não devolvemos dinheiro nem damos vouchers. Ofereça a mudança de dia ou de hora, que se pode fazer até 48 horas antes. Se o cliente insistir, passe a um gestor.',
+        novo: { intro: 'Não devolvemos dinheiro. Até 48 horas antes, o cliente pode mudar o dia ou ficar com um voucher de 6 meses do que pagou pelas experiências. A menos de 48 horas não há voucher. Se o cliente insistir, passe a um gestor.' },
       },
       {
         id: 'duvidas-botao',
@@ -919,7 +958,7 @@ const limpa = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').
 export function procurar(capitulos: Capitulo[], busca: string) {
   const palavras = limpa(busca).split(/[^a-z0-9%]+/).filter(p => p.length > 1).map(p => (p.length > 4 ? p.replace(/s$/, '') : p))
   const achados = capitulos.flatMap(capitulo => capitulo.temas.map(tema => {
-    const { id: _, titulo, palavras: outras = '', imagens: __, precisa: ___, ...resto } = tema
+    const { id: _, titulo, palavras: outras = '', imagens: __, precisa: ___, novo: ____, ...resto } = tema
     const zonas: [string, number][] = [[limpa(titulo), 9], [limpa(outras), 4], [limpa(JSON.stringify(resto)), 1]]
     const pontos = palavras.map(p => zonas.reduce((s, [z, peso]) => s + (z.includes(p) ? peso : 0), 0))
     return { capitulo, tema, quantas: pontos.filter(Boolean).length, total: pontos.reduce((a, b) => a + b, 0) }

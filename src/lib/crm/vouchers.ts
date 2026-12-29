@@ -175,5 +175,6 @@ export async function vouchersDaReserva(b: any) {
   return l.map(v => ({
     codigo: v.codigo as string, valorCentimos: v.valorCentimos as number, usadoCentimos: v.usadoCentimos as number, validade: v.validade as string,
     estado: estadoVoucher(v, hoje), daqui: String(v.reserva) === String(b._id), numero: v.numero as string, enviadoEm: v.enviadoEm, enviadoPara: v.enviadoPara as string | undefined,
+    texto: textoVoucher(v, b.nomeCliente ?? '', b.cliente?.idioma ?? 'pt'),
   }))
 }

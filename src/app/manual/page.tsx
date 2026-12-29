@@ -20,7 +20,9 @@ export default function Manual() {
   const permissoes = data?.user?.permissions
   const [aberto, setAberto] = useState('')
   const [busca, setBusca] = useState('')
+  const [regrasNovas, setRegrasNovas] = useState(false)
 
+  useEffect(() => { fetch('/api/crm/codigos/opcoes').then(r => (r.ok ? r.json() : null)).then(o => setRegrasNovas(!!o?.vouchers)).catch(() => {}) }, [])
   useEffect(() => {
     const ler = () => { setAberto(window.location.hash.slice(1)); setBusca('') }
     ler()
@@ -31,9 +33,9 @@ export default function Manual() {
   // Cada pessoa só vê o que pode abrir no Office
   const capitulos = useMemo(
     () => CAPITULOS
-      .map(c => ({ ...c, temas: c.temas.filter(t => { const q = t.precisa ?? c.precisa; return !q || podeVer(role, permissoes, q) }) }))
+      .map(c => ({ ...c, temas: c.temas.filter(t => { const q = t.precisa ?? c.precisa; return !q || podeVer(role, permissoes, q) }).map(t => (regrasNovas ? { ...t, ...t.novo } : t)) }))
       .filter(c => c.temas.length),
-    [role, permissoes],
+    [role, permissoes, regrasNovas],
   )
   const n = capitulos.findIndex(c => c.id === aberto || c.temas.some(t => t.id === aberto))
   const cap = capitulos[n]

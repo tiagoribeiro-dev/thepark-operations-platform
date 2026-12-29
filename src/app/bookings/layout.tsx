@@ -25,7 +25,7 @@ export default function BookingsLayout({ children }: { children: React.ReactNode
     { href: '/bookings/slots', nome: t.s_titulo, icone: LockClosedIcon, ativo: pathname.startsWith('/bookings/slots') },
     { href: '/bookings/products', nome: t.p_titulo, icone: CubeIcon, ativo: pathname.startsWith('/bookings/products') },
     { href: '/bookings/codes', nome: t.k_cod_titulo, icone: TagIcon, ativo: pathname.startsWith('/bookings/codes') },
-    { href: '/bookings/gift-cards', nome: t.gc_titulo, icone: GiftIcon, ativo: pathname.startsWith('/bookings/gift-cards') },
+    { href: '/bookings/gift-cards', nome: t.gc_titulo, icone: GiftIcon, ativo: /^\/bookings\/(gift-cards|vouchers)/.test(pathname) },
     { href: '/bookings/commissions', nome: t.k_comissoes, icone: BanknotesIcon, ativo: pathname.startsWith('/bookings/commissions') },
     { href: '/impressora', nome: t.imp_titulo, icone: PrinterIcon, ativo: false },
   ].filter(s => gestor || !(bookingsSoGestores(s.href) || s.href === '/impressora'))

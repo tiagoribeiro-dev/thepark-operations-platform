@@ -13,7 +13,7 @@ import { duracao, hhmm, minutos } from '@/lib/crm/campos'
 import Caixa from './Caixa'
 import Disponibilidade from '@/app/components/Disponibilidade'
 import { intervaloSemana, segundaDaSemana } from '@/app/components/SeletorSemanas'
-import { useTextosBooking, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
+import { useTextosBooking, dataPT, euros, hojeISO, somarDias, horaFim, COR_TIPO, linhaAutores, type Autores, type TextosBooking } from './textos'
 
 type Linha = {
   _id: string; numero: string; estado: string; tipo: string; data: string; hora: string; horas?: number
@@ -83,6 +83,10 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       .then(([ps, stock]) => setPoucoStock(ps.filter((p: any) => stock[p.posId] < (p.stockMinimo || -Infinity)).length))
       .catch(() => {})
   }, [soHoje])
+
+  // Grupos e empresas que já deviam ter pago (só com as regras novas ligadas)
+  const [atrasos, setAtrasos] = useState<{ _id: string; numero: string; nome: string; data: string; hora: string; falta: number; prazo: string }[]>([])
+  useEffect(() => { if (soHoje) fetch('/api/crm/bookings/atrasos').then(r => (r.ok ? r.json() : [])).then(setAtrasos).catch(() => {}) }, [soHoje])
 
   useEffect(() => {
     let atual = true
@@ -221,6 +225,21 @@ export default function Diario({ soHoje = false, diaPedido = '' }: { soHoje?: bo
       </>
       )}
 
+      {soHoje && atrasos.length > 0 && (
+        <details className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-rose-900">
+          <summary className="cursor-pointer font-medium">{t.r_atrasos.replace('{n}', String(atrasos.length))}</summary>
+          <ul className="mt-2 divide-y divide-rose-100 text-sm">
+            {atrasos.map(a => (
+              <li key={a._id}>
+                <Link href={`/bookings/${a._id}#pagamentos`} className="flex flex-wrap gap-x-3 py-2 hover:underline">
+                  <b>{a.nome}</b><span>{a.numero} · {dataPT(a.data)} · {a.hora}</span>
+                  <span className="ml-auto">{t.falta.replace('{v}', euros(a.falta))}, {t.r_atraso_ate.replace('{d}', new Date(a.prazo).toLocaleDateString('pt-PT'))}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {soHoje && poucoStock > 0 && eGestor(eu?.role) && (
         <Link href="/bookings/products?stock=pouco" className="flex items-center gap-2 rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-amber-900 font-medium hover:bg-amber-100">
           <ExclamationTriangleIcon className="h-5 w-5" />{t.k_stock_baixo.replace('{n}', String(poucoStock))}
@@ -414,7 +433,7 @@ function CartaoBooking({ b, t }: { b: Linha; t: TextosBooking }) {
               <UserGroupIcon className="h-4 w-4 text-gray-400" />
               {b.pessoas}
             </span>
-            {b.total > 0 && (b.emFalta > 0 ? (
+            {b.total > 0 && b.estado !== 'cancelled' && (b.emFalta > 0 ? (
               <span className="text-xs font-semibold rounded-full px-2.5 py-1 bg-rose-50 text-rose-700">{t.falta.replace('{v}', euros(b.emFalta))}</span>
             ) : (
               <span className="flex items-center gap-1 text-xs font-semibold rounded-full px-2.5 py-1 bg-emerald-50 text-emerald-700">

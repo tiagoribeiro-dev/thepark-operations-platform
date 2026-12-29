@@ -85,7 +85,7 @@ export function contaDaReserva(b: any, x: { novas: boolean; vr: number; faturado
   const prazo = falta50 ? prazos.sinal! : prazos.resto
   const mexida = b.pagamentos.length > 0 || x.faturado > 0
   return {
-    estado: cancelada ? (mexida && !aHaver && !x.porCreditar ? 'regularizada' : 'cancelada')
+    estado: cancelada ? (b.cancelamento && mexida && !aHaver && !x.porCreditar ? 'regularizada' : 'cancelada')
       : aHaver > 0 ? 'saldo' : emDivida === 0 ? 'paga' : agora > +prazo ? 'atraso' : t.pago > 0 ? 'parcial' : 'aguarda',
     inicial: b.valorInicialCentimos ?? b.encomenda?.totalCentimos ?? t.bruto, atual: t.bruto,
     faturado: x.faturado, creditado: x.creditado,

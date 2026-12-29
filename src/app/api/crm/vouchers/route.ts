@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import Booking from '@/models/crm/Booking'
+import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
 import Voucher from '@/models/crm/Voucher'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
@@ -24,13 +25,13 @@ export async function GET(req: Request) {
     await ligarBD()
     // shortcut: os 1000 mais recentes; pôr páginas se algum dia passarem disso
     const l: any[] = await Voucher.find(pedido === null ? {} : { codigo: arrumarVoucher(pedido) }).sort({ createdAt: -1 }).limit(1000).lean()
-    const bs: any[] = await Booking.find({ _id: { $in: l.map(v => v.reserva) } }).select('nomeCliente emailCliente telefoneCliente').lean()
+    const bs: any[] = await Booking.find({ _id: { $in: l.map(v => v.reserva) } }).select('nomeCliente emailCliente telefoneCliente cliente').populate('cliente', 'idioma').lean()
     const de = new Map(bs.map(b => [String(b._id), b]))
     const hoje = diaLisboa(new Date())
     return NextResponse.json({
       vouchers: l.map(v => {
         const b = de.get(String(v.reserva))
-        return { ...v, _id: String(v._id), reserva: String(v.reserva), estado: estadoVoucher(v, hoje), cliente: b?.nomeCliente ?? '', email: b?.emailCliente ?? '', telefone: b?.telefoneCliente ?? '', texto: textoVoucher(v, b?.nomeCliente ?? '', 'pt') }
+        return { ...v, _id: String(v._id), reserva: String(v.reserva), estado: estadoVoucher(v, hoje), cliente: b?.nomeCliente ?? '', email: b?.emailCliente ?? '', telefone: b?.telefoneCliente ?? '', texto: textoVoucher(v, b?.nomeCliente ?? '', b?.cliente?.idioma ?? 'pt') }
       }),
     })
   } catch (e) {

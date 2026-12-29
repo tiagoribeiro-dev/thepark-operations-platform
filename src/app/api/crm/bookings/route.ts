@@ -71,7 +71,7 @@ export async function GET(req: Request) {
       const { linhas, pagamentos, descontoCentimos, mensagens = [], criadoPor, fatura, ...resto } = b
       const t = totais({ linhas, pagamentos, descontoCentimos })
       const importante = mensagens.find((m: any) => m.importante)?.texto ?? ''
-      return { ...resto, autores: autores({ criadoPor, pagamentos, fatura }), total: t.bruto, emFalta: t.emFalta, nMensagens: mensagens.length, importante: importante.slice(0, 140) }
+      return { ...resto, autores: autores({ criadoPor, pagamentos, fatura }), total: t.bruto, emFalta: resto.estado === 'cancelled' ? 0 : t.emFalta, nMensagens: mensagens.length, importante: importante.slice(0, 140) }
     })
     return NextResponse.json({ bookings: lista, total, pagina, paginas: Math.max(1, Math.ceil(total / porPagina)) })
   } catch (e) {

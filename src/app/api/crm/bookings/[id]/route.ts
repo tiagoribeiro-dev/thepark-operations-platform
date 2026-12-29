@@ -37,7 +37,7 @@ export async function GET(_req: Request, { params }: Ctx) {
     await ligarBD()
     const { cartoes = [], ...booking }: any = await Booking.findById(params.id)
       .select('+cartoes -inquerito.token') // o código do link do inquérito é só do cliente
-      .populate('cliente', 'nome apelido')
+      .populate('cliente', 'nome apelido idioma')
       .populate('enquiry', 'numero')
       .populate('reservaDe', 'numero nomeCliente')
       .lean() ?? {}

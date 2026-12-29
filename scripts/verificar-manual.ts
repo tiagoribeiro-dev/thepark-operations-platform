@@ -43,6 +43,11 @@ assert.equal(primeiro('gerir reservas'), 'reserva-tempo') // o nome antigo do qu
 assert.equal(primeiro('horario'), primeiro('horário'))
 assert.equal(procurar(CAPITULOS, 'xyzxyz').length, 0)
 
+// Com as regras novas ligadas (página Códigos), os temas trocam de texto e a procura continua a dar com eles
+const novos = CAPITULOS.map(c => ({ ...c, temas: c.temas.map(t => ({ ...t, ...t.novo })) }))
+assert.equal(procurar(novos, 'cancelar')[0].tema.id, 'reserva-cancelar')
+assert(!/nem damos vouchers/.test(JSON.stringify(novos.map(c => c.temas.map(({ novo: _, ...t }) => t)))), 'há uma regra antiga por trocar')
+
 const texto = JSON.stringify(CAPITULOS)
 assert(!/\bjog(o|os|ar|ador|adores)\b|encomenda/i.test(texto), 'diz jogo ou encomenda')
 assert.equal((texto.match(/\*\*/g) ?? []).length % 2, 0, 'há um ** por fechar')

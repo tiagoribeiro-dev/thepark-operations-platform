@@ -27,14 +27,14 @@ const TEXTOS = {
     ola: 'Olá', assunto: { pessoas: 'Quantas pessoas vêm ao The Park?', pagamento: 'Falta pagar o resto da tua reserva no The Park' },
     abre: { pessoas: 'Faltam poucos dias para a tua reserva no The Park:', pagamento: 'Ainda falta pagar uma parte da tua reserva no The Park:' },
     linhas: ['Dia', 'Hora', 'Pessoas', 'Reserva'],
-    confirma: 'Confirma-nos até {d} quantas pessoas vêm. Até lá ainda podes baixar o número; depois disso o valor já não baixa. Se forem mais, vemos se há lugar.',
+    confirma: 'Confirma-nos até {d} quantas pessoas vêm. Até lá ainda podes baixar o número, até ao mínimo contratado; depois disso o valor já não baixa. Se forem mais, vemos se há lugar.',
     falta: 'Falta pagar {v}, até {d}.', como: 'Responde a este email ou liga para o +351 922 219 649 (chamada para a rede móvel nacional).', fim: 'Até breve,\nEquipa The Park',
   },
   en: {
     ola: 'Hi', assunto: { pessoas: 'How many people are coming to The Park?', pagamento: 'Your booking at The Park has an amount left to pay' },
     abre: { pessoas: 'Your booking at The Park is coming up:', pagamento: 'Part of your booking at The Park is still to be paid:' },
     linhas: ['Date', 'Time', 'People', 'Booking'],
-    confirma: 'Please confirm by {d} how many people are coming. Until then you can still reduce the number; after that the price does not go down. If there are more of you, we will check availability.',
+    confirma: 'Please confirm by {d} how many people are coming. Until then you can still reduce the number, down to the agreed minimum; after that the price does not go down. If there are more of you, we will check availability.',
     falta: 'Left to pay: {v}, by {d}.', como: 'Reply to this email or call +351 922 219 649 (call to the Portuguese mobile network).', fim: 'See you soon,\nThe Park Team',
   },
 }

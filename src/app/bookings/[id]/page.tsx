@@ -16,6 +16,7 @@ import { imprimirJa } from '@/app/components/Impressora'
 import ModalCheckin from '@/app/components/ModalCheckin'
 import JuntarProdutos from './JuntarProdutos'
 import EnviarDocumento, { type DocParaEnviar } from './EnviarDocumento'
+import PainelConta, { CancelarReserva, ForaDoPrazo, UsarVoucher, type Regras } from './PainelConta'
 import PainelEquipa, { PainelInquerito, type Inquerito, type Pessoa, type Contacto } from './PainelEquipa'
 import { textoDivisao } from '@/lib/crm/responsaveis'
 import PainelPacks from './PainelPacks'
@@ -26,6 +27,7 @@ import FormBooking, { bookingVazia, eFesta, mensagemErroBooking, type ValoresBoo
 import Voltar from '@/app/components/Voltar'
 import { autores } from '@/lib/crm/autores'
 import { eFatura, semEspacos } from '@/lib/crm/documentos'
+import { emitidoEmVouchers, emVoucher as pagoComVoucher, precisaNif } from '@/lib/crm/regras'
 import { nomePais } from '@/lib/crm/paises'
 import { useTextosBooking, euros, corEstado, dataPT, horaFim, COR_TIPO, linhaAutores, type TextosBooking } from '../textos'
 
@@ -35,7 +37,7 @@ const ICONE: Record<string, typeof CakeIcon> = {
 }
 
 type LinhaB = { _id: string; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number; hora?: string; utilizador?: { nome?: string } }
-type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; fatura?: string; utilizador?: { nome?: string } }
+type Pagamento = { _id: string; valorCentimos: number; metodo: string; data: string; nota?: string; fatura?: string; voucher?: string; emissao?: boolean; utilizador?: { nome?: string } }
 type Mensagem = { _id: string; texto: string; tipo: 'equipa' | 'cliente' | 'sistema'; importante: boolean; data: string; utilizador?: { id?: string; nome?: string } }
 type Encomenda = {
   id?: number; numero?: string; estado?: string; metodoPagamento?: string; totalCentimos?: number
@@ -57,7 +59,7 @@ type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { 
 type VendaLigada = { _id: string; numero: string; hora: string; descricao: string; vendedor: string; total: number; fatura: string }
 type Presentes = { cartoes: CartaoVisto[]; porCriar: number } // cartões presente vendidos aqui: os códigos feitos e quantos faltam
 type PorFaturar = { bruto: number; emFalta: number; linhas: string[] } // o que ainda não está em nenhuma fatura
-type Participantes = { de: number; para: number; emFalta: number; sobram: number; semProdutos: boolean; campos: number; foraDoPrazo?: boolean }
+type Participantes = { de: number; para: number; emFalta: number; sobram: number; semProdutos: boolean; campos: number; foraDoPrazo?: boolean; saldo?: number }
 type Conta = { fatura: number; credito: number; recibo: number; erro: string } | null // conta-corrente: o que falta emitir, em cêntimos
 
 const caixa = 'px-3 py-1.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-park-500'
@@ -77,6 +79,9 @@ export default function PaginaBooking() {
   const [faturas, setFaturas] = useState<Fatura[]>([])
   const [porFaturar, setPorFaturar] = useState<PorFaturar>({ bruto: 0, emFalta: 0, linhas: [] })
   const [conta, setConta] = useState<Conta>(null)
+  const [regras, setRegras] = useState<Regras | null>(null)
+  const [aCancelar, setACancelar] = useState(false)
+  const [foraDoPrazo, setForaDoPrazo] = useState<null | { qual: 'prazo' | 'prazo_dia'; avancar: (extra: object) => void }>(null)
   const [mudanca, setMudanca] = useState<Participantes | null>(null) // o que aconteceu ao mudar o nº de pessoas
   const [semEspaco, setSemEspaco] = useState<null | { texto: string; sim: () => void }>(null) // hora sem campos livres ou com pré-reserva: guardar na mesma?
   const [checkins, setCheckins] = useState(0)
@@ -100,6 +105,7 @@ export default function PaginaBooking() {
     setFaturas(j.faturas)
     setPorFaturar(j.porFaturar)
     setConta(j.conta)
+    setRegras(j.regras)
     setHistorico(j.historico)
     setCheckins(j.checkins)
     setTarefasAbertas(j.tarefasAbertas ?? 0)
@@ -113,18 +119,25 @@ export default function PaginaBooking() {
   useEffect(() => { carregar() }, [carregar])
 
   if (estadoPagina === 'a_carregar') return <p className="text-center text-gray-400 py-10">{t.a_carregar}</p>
-  if (estadoPagina === 'nao_encontrada' || !b || !tot) return <p className="text-center text-gray-500 py-10">{t.nao_encontrada}</p>
+  if (estadoPagina === 'nao_encontrada' || !b || !tot || !regras) return <p className="text-center text-gray-500 py-10">{t.nao_encontrada}</p>
 
   const avisoLugar = (j: any, sim: () => void) => {
     if (!['sem_espaco', 'pre_reserva'].includes(j?.error)) return false
     setSemEspaco({ texto: j.error === 'sem_espaco' ? t.sem_espaco : t.k_bloqueada.replace('{n}', j.nome), sim })
     return true
   }
+  const avisoPrazo = (j: any, avancar: (extra: object) => void) => {
+    if (!['prazo', 'prazo_dia'].includes(j?.error)) return false
+    setForaDoPrazo({ qual: j.error, avancar })
+    return true
+  }
 
-  const guardar = async (v: ValoresBooking & { forcar?: boolean }): Promise<{ erro?: string }> => {
-    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(v) })
+  // extra = o que se respondeu aos avisos (guardar sem lugar, exceção às 48 horas...)
+  const guardar = async (v: ValoresBooking, extra: object = {}): Promise<{ erro?: string }> => {
+    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...v, ...extra }) })
     const j = await r.json().catch(() => ({}))
-    avisoLugar(j, () => { guardar({ ...v, forcar: true }) })
+    avisoLugar(j, () => { guardar(v, { ...extra, forcar: true }) })
+    avisoPrazo(j, mais => { guardar(v, { ...extra, ...mais }) })
     if (!r.ok) return { erro: j.error ?? 'erro' }
     setAEditar(false)
     if (j.participantes) setMudanca(j.participantes)
@@ -132,11 +145,11 @@ export default function PaginaBooking() {
     return {}
   }
 
-  const mudarPessoas = async (pessoas: number, forcar = false) => {
+  const mudarPessoas = async (pessoas: number, extra: object = {}) => {
     setErro('')
-    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pessoas, ...(forcar ? { forcar } : {}) }) }).catch(() => null)
+    const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ pessoas, ...extra }) }).catch(() => null)
     const j = await r?.json().catch(() => null)
-    if (avisoLugar(j, () => { mudarPessoas(pessoas, true) })) return
+    if (avisoLugar(j, () => { mudarPessoas(pessoas, { ...extra, forcar: true }) }) || avisoPrazo(j, mais => { mudarPessoas(pessoas, { ...extra, ...mais }) })) return
     if (r?.ok) setMudanca(j?.participantes ?? null)
     else setErro(mensagemErroBooking(t, j?.error))
     await carregar()
@@ -144,6 +157,7 @@ export default function PaginaBooking() {
 
   const mudarEstado = async (estado: string, forcar = false) => {
     setErro('')
+    if (estado === 'cancelled' && regras.ligadas) return setACancelar(true)
     const r = await fetch(`/api/crm/bookings/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado, ...(forcar ? { forcar } : {}) }) })
     const j = await r.json().catch(() => null)
     if (avisoLugar(j, () => { mudarEstado(estado, true) })) return
@@ -225,7 +239,8 @@ export default function PaginaBooking() {
           <dl className="mt-5 grid grid-cols-2 lg:grid-cols-4 gap-3">
             <NumeroPessoas key={b.pessoas} pessoas={b.pessoas || 0} aoGuardar={mudarPessoas} />
             {!gratis && <Destaque rotulo={t.bruto} valor={euros(tot.bruto)} icone={BanknotesIcon} />}
-            {!gratis && <Destaque rotulo={t.emFalta} valor={tot.emFalta > 0 ? euros(tot.emFalta) : t.pago_tudo} icone={tot.emFalta > 0 ? ExclamationCircleIcon : CheckCircleIcon} vermelho={tot.emFalta > 0} verde={tot.emFalta <= 0 && tot.bruto > 0} />}
+            {!gratis && b.estado === 'cancelled' && <Destaque rotulo={t.sec_financeiro} valor={t.r_estados[regras.conta.estado]} icone={BanknotesIcon} />}
+            {!gratis && b.estado !== 'cancelled' && <Destaque rotulo={t.emFalta} valor={tot.emFalta > 0 ? euros(tot.emFalta) : t.pago_tudo} icone={tot.emFalta > 0 ? ExclamationCircleIcon : CheckCircleIcon} vermelho={tot.emFalta > 0} verde={tot.emFalta <= 0 && tot.bruto > 0} />}
             <Destaque rotulo={t.checkins} valor={`${checkins} / ${b.pessoas || 0}`} icone={CheckBadgeIcon} />
           </dl>
           {mudanca && <AvisoPessoas m={{ ...mudanca, emFalta: tot.emFalta }} conta={conta} aoFechar={() => setMudanca(null)} />}
@@ -237,6 +252,8 @@ export default function PaginaBooking() {
               aoFechar={() => { setAFazerCheckin(false); carregar() }}
             />
           )}
+          {aCancelar && <CancelarReserva id={id} b={b} tot={tot} regras={regras} gestor={eGestor(eu?.role)} aoSair={() => setACancelar(false)} aoMudar={carregar} />}
+          {foraDoPrazo && <ForaDoPrazo b={b} qual={foraDoPrazo.qual} gestor={eGestor(eu?.role)} aoSair={() => setForaDoPrazo(null)} aoAvancar={extra => { setForaDoPrazo(null); foraDoPrazo.avancar(extra) }} />}
           {semEspaco && <Confirmar texto={semEspaco.texto} aoNao={() => setSemEspaco(null)} aoSim={() => { setSemEspaco(null); semEspaco.sim() }} />}
         </div>
       </div>
@@ -307,19 +324,12 @@ export default function PaginaBooking() {
 
           <div className="space-y-4">
             <PainelProdutos id={id} b={b} vendas={vendas} presentes={presentes} emFalta={tot.emFalta} aoMudar={carregar} />
-            {!gratis && <><Secao titulo={t.sec_financeiro}>
-              <dl className="text-sm divide-y divide-gray-100">
-                <Linha rotulo={t.subtotal} valor={euros(tot.subtotal)} />
-                {tot.desconto > 0 && <Linha rotulo={t.desconto} valor={`− ${euros(tot.desconto)}`} />}
-                <Linha rotulo={t.liquido} valor={euros(tot.liquido)} />
-                {tot.porTaxa.map(x => <Linha key={x.taxa} rotulo={t.k_iva.replace('{t}', String(x.taxa))} valor={euros(x.iva)} />)}
-                <Linha rotulo={t.bruto} valor={euros(tot.bruto)} forte />
-                <Linha rotulo={t.pago} valor={euros(tot.pago)} />
-                <Linha rotulo={t.emFalta} valor={euros(tot.emFalta)} forte vermelho={tot.emFalta > 0} />
-              </dl>
-            </Secao>
-            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos conta={conta} id={id} b={b} emFalta={tot.emFalta} faturas={faturas} aoMudar={carregar} /></div>
-            <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} conta={conta} aoMudar={carregar} /></>}
+            {!gratis && <><PainelConta
+              id={id} b={b} tot={tot} regras={regras} gestor={eGestor(eu?.role)} aoExcecao={() => setACancelar(true)} aoMudar={carregar}
+              aMao={!!b.documentos?.some(eFatura) || b.pagamentos.some(p => p.fatura)}
+            />
+            <div id="pagamentos" className="scroll-mt-4"><PainelPagamentos conta={conta} id={id} b={b} emFalta={tot.emFalta} faturas={faturas} comVouchers={regras.ligadas} aoMudar={carregar} /></div>
+            <PainelFatura id={id} b={b} tot={tot} faturas={faturas} resto={porFaturar} conta={conta} regras={regras} aoMudar={carregar} /></>}
             <Secao titulo={`${t.sec_checkins} (${listaCheckins.length} / ${b.pessoas || 0})`}>
               {listaCheckins.length === 0 ? (
                 <p className="text-sm text-gray-400">{t.sem_checkins}</p>
@@ -378,7 +388,7 @@ export default function PaginaBooking() {
 const divisao = (b: Booking) => textoDivisao(b.criouLead, b.partilha ?? (b.criadoPor?.id ? [{ id: b.criadoPor.id, nome: b.criadoPor.nome ?? '' }] : []))
 
 function nomeCampo(t: TextosBooking, campo: string) {
-  const extra: Record<string, string> = { cartao: t.categorias.gift_card, venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto, encomenda: t.sec_encomenda }
+  const extra: Record<string, string> = { cartao: t.categorias.gift_card, venda: t.v_titulo, produtos: t.sec_produtos, pagamento: t.sec_pagamentos, reembolso: t.reembolso, festa: t.sec_festa, empresa: t.sec_empresa, descontoCentimos: t.desconto, encomenda: t.sec_encomenda, ...t.r_campos }
   return extra[campo] ?? ((t as any)[campo] as string) ?? campo
 }
 
@@ -436,7 +446,7 @@ function AvisoPessoas({ m, conta, aoFechar }: { m: Participantes; conta: Conta; 
   const t = useTextosBooking()
   const frases = [
     t.part_mudou.replace('{a}', String(m.de)).replace('{n}', String(m.para)),
-    m.foraDoPrazo ? t.part_prazo : conta ? (conta.credito > 0 ? t.part_conta : '') : m.emFalta > 0 ? t.part_falta.replace('{v}', euros(m.emFalta)) : m.emFalta < 0 ? t.part_a_mais.replace('{v}', euros(-m.emFalta)) : '',
+    m.foraDoPrazo ? t.part_prazo : m.saldo ? t.r_passar.replace('{v}', euros(m.saldo)) : conta ? (conta.credito > 0 ? t.part_conta : '') : m.emFalta > 0 ? t.part_falta.replace('{v}', euros(m.emFalta)) : m.emFalta < 0 ? t.part_a_mais.replace('{v}', euros(-m.emFalta)) : '',
     m.sobram > 0 && !m.foraDoPrazo ? t.part_sobram.replace('{n}', String(m.sobram)) : '',
     m.semProdutos && !m.foraDoPrazo ? t.part_sem : '',
     m.campos > 0 ? t.part_campos.replace('{n}', String(m.campos)) : '',
@@ -466,15 +476,6 @@ function Item({ rotulo, valor, largo }: { rotulo: string; valor?: React.ReactNod
     <div className={`border-b border-gray-100 pb-1 ${largo ? 'sm:col-span-2' : ''}`}>
       <dt className="text-xs text-gray-500">{rotulo}</dt>
       <dd className="text-gray-900 whitespace-pre-wrap min-h-[1.25rem]">{valor || ''}</dd>
-    </div>
-  )
-}
-
-function Linha({ rotulo, valor, forte, vermelho }: { rotulo: string; valor: string; forte?: boolean; vermelho?: boolean }) {
-  return (
-    <div className="flex justify-between py-1.5">
-      <dt className="text-gray-600">{rotulo}</dt>
-      <dd className={`${forte ? 'font-semibold' : ''} ${vermelho ? 'text-red-700' : 'text-gray-900'}`}>{valor}</dd>
     </div>
   )
 }
@@ -571,7 +572,7 @@ function PainelProdutos({ id, b, vendas, presentes, emFalta, aoMudar }: { id: st
 }
 
 // Booking Payments: lista + registar pagamento/reembolso
-function PainelPagamentos({ id, b, emFalta, faturas, conta, aoMudar }: { id: string; b: Booking; emFalta: number; faturas: Fatura[]; conta: Conta; aoMudar: () => Promise<void> }) {
+function PainelPagamentos({ id, b, emFalta, faturas, conta, comVouchers, aoMudar }: { id: string; b: Booking; emFalta: number; faturas: Fatura[]; conta: Conta; comVouchers: boolean; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const [partes, setPartes] = useState<Parte[]>([{ metodo: 'card', valor: '' }])
   const [nota, setNota] = useState('')
@@ -586,8 +587,8 @@ function PainelPagamentos({ id, b, emFalta, faturas, conta, aoMudar }: { id: str
   const soma = valores.reduce((s, v) => s + v, 0)
   const resumo = partes.map((p, i) => `${euros(valores[i])} (${t.metodos[p.metodo]})`).join(' + ')
   // Se fica tudo pago a fatura sai logo daqui (menos se houver pagamentos do site, vouchers ou já faturados à mão)
-  // Em conta-corrente sai o recibo de qualquer pagamento (e a fatura do total, se ainda não saiu e já houver NIF)
-  const sai = conta ? !reembolso && !conta.erro && soma <= emFalta && (!conta.fatura || !!b.empresa?.nif) && partes.every(p => METODOS.includes(p.metodo)) : !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && !b.documentos?.some(eFatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
+  // Em conta-corrente sai o recibo de qualquer pagamento (e a fatura do total, se ainda não saiu e houver NIF ou não for preciso)
+  const sai = conta ? !reembolso && !conta.erro && soma <= emFalta && (!conta.fatura || !!b.empresa?.nif || !precisaNif(b, conta.fatura)) && partes.every(p => METODOS.includes(p.metodo)) : !reembolso && soma === emFalta && !b.pagamentos.some(p => p.fatura) && !b.documentos?.some(eFatura) && [...partes, ...b.pagamentos].every(p => METODOS.includes(p.metodo))
   const aMao = !reembolso && !sai // dá para escrever o nº de uma feita no Cloudware, para não se faturar a dobrar
   const pedir = () => {
     const falta = !valores.every(v => v > 0) ? t.k_valor_mal : ''
@@ -633,11 +634,11 @@ function PainelPagamentos({ id, b, emFalta, faturas, conta, aoMudar }: { id: str
             return (
             <li key={p._id} className="py-1.5 flex items-center gap-3">
               <span className={`font-medium w-24 text-right ${p.valorCentimos < 0 ? 'text-red-700' : 'text-gray-900'}`}>{euros(p.valorCentimos)}</span>
-              <span className="text-gray-700">{t.metodos[p.metodo] ?? p.metodo}</span>
+              <span className="text-gray-700">{p.emissao ? t.r_em_vouchers : t.metodos[p.metodo] ?? p.metodo}</span>
               <span className="text-xs text-gray-500 mr-auto">
-                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{fatura ? ` · ${t.fatura} ${fatura}` : ''}{p.nota ? ` · ${p.nota}` : ''}
+                {new Date(p.data).toLocaleString('pt-PT')}{p.utilizador?.nome ? ` · ${t.recebido_por} ${p.utilizador.nome}` : ''}{fatura ? ` · ${t.fatura} ${fatura}` : ''}{p.voucher ? ` · ${p.voucher}` : ''}{p.nota ? ` · ${p.nota}` : ''}
               </span>
-              <button onClick={() => anular(p._id)} className="text-xs text-gray-400 hover:text-red-600">{t.anular}</button>
+              {!p.emissao && <button onClick={() => anular(p._id)} className="text-xs text-gray-400 hover:text-red-600">{t.anular}</button>}
             </li>
             )
           })}
@@ -657,6 +658,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, conta, aoMudar }: { id: str
         {t.reembolso}
       </label>
       {aConfirmar && <Confirmar texto={`${reembolso ? `${t.reembolso}: ` : ''}${resumo}${sai ? `. ${!conta ? t.k_sai_fatura : conta.fatura ? t.k_sai_conta : t.k_sai_recibo}` : ''}`} aoNao={() => setAConfirmar(false)} aoSim={registar} />}
+      {comVouchers && emFalta > 0 && !['cancelled', 'no_show'].includes(b.estado) && <UsarVoucher id={id} aoMudar={aoMudar} />}
       {erro && <p className="mt-2 text-sm text-red-700">{erro}</p>}
     </Secao>
   )
@@ -664,7 +666,7 @@ function PainelPagamentos({ id, b, emFalta, faturas, conta, aoMudar }: { id: str
 
 // Fatura no Cloudware
 type DadosFatura = { modo: string; temCaixa: boolean; ligacoes: Record<string, number>; produtos: { id: number; nome: string; preco: string }[] }
-function PainelFatura({ id, b, tot, faturas: todas, resto, conta, aoMudar }: { id: string; b: Booking; tot: Totais; faturas: Fatura[]; resto: PorFaturar; conta: Conta; aoMudar: () => Promise<void> }) {
+function PainelFatura({ id, b, tot, faturas: todas, resto, conta, regras, aoMudar }: { id: string; b: Booking; tot: Totais; faturas: Fatura[]; resto: PorFaturar; conta: Conta; regras: Regras; aoMudar: () => Promise<void> }) {
   const t = useTextosBooking()
   const faturas = todas.filter(f => eFatura(f.numero ?? '')) // os recibos e as notas de crédito aparecem por baixo da fatura deles
   const [d, setD] = useState<DadosFatura | null>(null)
@@ -708,7 +710,9 @@ function PainelFatura({ id, b, tot, faturas: todas, resto, conta, aoMudar }: { i
     else setErro(t.erro)
     setOcupado(false)
   }
-  const emVoucher = b.pagamentos.reduce((s, p) => s + (p.metodo === 'voucher' ? p.valorCentimos : 0), 0) // não vai à fatura
+  const emVoucher = pagoComVoucher(b) // não vai à fatura
+  // O que baixou a tempo e passou (ou vai passar) para voucher continua faturado aqui
+  const paraVoucher = regras.conta.novas ? emitidoEmVouchers(b) + regras.conta.aHaver : 0
 
   // Vindo do New Booking com a fatura recusada: mostra porquê e abre logo o formulário
   useEffect(() => {
@@ -810,7 +814,7 @@ function PainelFatura({ id, b, tot, faturas: todas, resto, conta, aoMudar }: { i
         />
       )}
       {(faturas.length > 0 || d) && <div className="mb-3"><EscolherImpressora /></div>}
-      {!conta && faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto - emVoucher && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
+      {!conta && b.estado !== 'cancelled' && faturas.length > 0 && jaFaturado + resto.bruto !== tot.bruto - emVoucher + paraVoucher && <p className="mb-3 text-sm text-red-700">{t.fat_diferente}</p>}
       {conta?.erro ? (
         <p className="text-sm text-red-700">{conta.erro}</p>
       ) : conta && !d ? (
@@ -846,7 +850,7 @@ function PainelFatura({ id, b, tot, faturas: todas, resto, conta, aoMudar }: { i
             </label>
           ))}
           <div className="flex gap-2">
-            <button onClick={emitir} disabled={ocupado || !d.temCaixa || (!!conta && !nif.trim()) || linhas.some(l => !ligacoes[l._id])} className={botao}>{ocupado ? t.fat_a_emitir : conta ? t.cc_botao : `${t.fat_botao} ${euros(resto.bruto)}`}</button>
+            <button onClick={emitir} disabled={ocupado || !d.temCaixa || (!!conta && !nif.trim() && precisaNif(b, conta.fatura)) || linhas.some(l => !ligacoes[l._id])} className={botao}>{ocupado ? t.fat_a_emitir : conta ? t.cc_botao : `${t.fat_botao} ${euros(resto.bruto)}`}</button>
             <button onClick={() => setD(null)} disabled={ocupado} className="px-3 py-1.5 rounded-full border border-gray-200 hover:bg-gray-50">{t.cancelar}</button>
           </div>
         </div>

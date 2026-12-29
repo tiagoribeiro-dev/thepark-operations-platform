@@ -38,7 +38,7 @@ export function mensagemErroBooking(t: TextosBooking, erro: string) {
   if (erro === 'pre_reserva') return t.k_bloqueada_x
   if (erro === 'fechado') return t.k_fechada
   if (erro === 'sem_espaco') return t.sem_espaco
-  return t.erro
+  return t.r_erros[erro] ?? t.erro
 }
 
 export default function FormBooking({

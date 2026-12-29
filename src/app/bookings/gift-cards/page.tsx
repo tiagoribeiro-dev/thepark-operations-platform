@@ -7,6 +7,7 @@ import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import { arrumarCodigo, estadoCartao, ESTADOS_CARTAO, prazoEm, type Cartao } from '@/lib/crm/cartoes'
 import { useTextosBooking, euros, dataPT, hojeISO, paraCentimos, somarDias } from '../textos'
 import { postJSON } from '../Loja'
+import CartoesOuVouchers from '../CartoesOuVouchers'
 import { dia, dinheiro } from '@/lib/excel'
 import BotaoExcel from '@/app/components/BotaoExcel'
 
@@ -93,6 +94,7 @@ export default function CartoesPresente() {
 
   return (
     <div className="max-w-6xl mx-auto space-y-4">
+      <CartoesOuVouchers />
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-gray-900">{t.gc_titulo}</h1>
         {lista && <BotaoExcel nome={t.gc_titulo} tabela={() => [

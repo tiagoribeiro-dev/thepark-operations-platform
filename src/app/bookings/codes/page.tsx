@@ -11,7 +11,7 @@ type Codigo = {
   _id: string; codigo: string; emPercentagem: boolean; valor: number; categorias: string[]; ate: string; ativo: boolean; nota?: string; criadoPor?: { nome?: string }
   usos: number; limite?: number; dias?: number[]; horaDe?: string; horaAte?: string; maxDescontoCentimos?: number; pinGerente?: boolean; onde?: string; lote?: string
 }
-type Opcoes = { site: boolean; lembrete: boolean; lembretePercentagem: number; lembreteDias: number; inquerito: boolean; inqueritoCodigo: string; inqueritoDias: number }
+type Opcoes = { site: boolean; lembrete: boolean; lembretePercentagem: number; lembreteDias: number; inquerito: boolean; inqueritoCodigo: string; inqueritoDias: number; vouchers: boolean; vouchersDesde?: string }
 const VAZIO = {
   codigo: '', valor: '', emPercentagem: true, categorias: [] as string[], ate: '', nota: '',
   limite: '', dias: [] as number[], horaDe: '', horaAte: '', maxDesconto: '', pinGerente: false, onde: 'ambos', quantos: '1',
@@ -122,10 +122,10 @@ export default function Codigos() {
       {op && (
         <section aria-labelledby="op-titulo" className="bg-white rounded-2xl shadow-sm border border-gray-100 p-5 space-y-4">
           <h2 id="op-titulo" className="font-semibold text-gray-800">{t.k_op_titulo}</h2>
-          {([['site', t.k_op_site, t.k_op_site_nota], ['lembrete', t.k_op_lembrete, t.k_op_lembrete_nota], ['inquerito', t.k_op_inquerito, t.k_op_inquerito_nota]] as const).map(([k, nome, nota]) => (
+          {([['site', t.k_op_site, t.k_op_site_nota], ['lembrete', t.k_op_lembrete, t.k_op_lembrete_nota], ['inquerito', t.k_op_inquerito, t.k_op_inquerito_nota], ['vouchers', t.r_op, t.r_op_nota]] as const).map(([k, nome, nota]) => (
             <div key={k} className="flex items-start gap-3">
               <button type="button" role="switch" aria-checked={op[k]} aria-label={nome} disabled={!admin || !!aMudar}
-                onClick={() => mudar(k, { [k]: !op[k] })}
+                onClick={() => (k !== 'vouchers' || op.vouchers || confirm(t.r_op_confirmar)) && mudar(k, { [k]: !op[k] })}
                 className={`mt-0.5 shrink-0 relative h-6 w-11 rounded-full transition-colors disabled:cursor-not-allowed ${op[k] ? 'bg-park-600' : 'bg-gray-300'} ${admin ? '' : 'opacity-60'}`}>
                 <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all flex items-center justify-center ${op[k] ? 'left-[22px]' : 'left-0.5'}`}>
                   {aMudar === k && <span className="h-3 w-3 rounded-full border-2 border-park-200 border-t-park-600 animate-spin" aria-hidden />}
@@ -133,7 +133,7 @@ export default function Codigos() {
               </button>
               <div className="text-sm min-w-0">
                 <p className="font-medium text-gray-900">{nome} <span className={op[k] ? 'text-park-700' : 'text-gray-500'}>· {op[k] ? t.k_op_ligado : t.k_op_desligado}</span></p>
-                <p className="text-xs text-gray-600">{nota}</p>
+                <p className="text-xs text-gray-600">{nota}{k === 'vouchers' && op.vouchers && op.vouchersDesde ? ` ${t.r_op_desde.replace('{d}', new Date(op.vouchersDesde).toLocaleString('pt-PT', { dateStyle: 'short', timeStyle: 'short' }))}` : ''}</p>
                 {k === 'lembrete' && (
                   <form onSubmit={e => { e.preventDefault(); mudar('nums', { lembretePercentagem: Number(nums.pct), lembreteDias: Number(nums.dias) }) }} className="mt-2 flex flex-wrap items-end gap-2 text-xs text-gray-600">
                     <label>{t.k_op_pct}<input type="number" min={1} max={50} step={1} required disabled={!admin} value={nums.pct} onChange={e => setNums({ ...nums, pct: e.target.value })} className={`${campo} block w-20`} /></label>
