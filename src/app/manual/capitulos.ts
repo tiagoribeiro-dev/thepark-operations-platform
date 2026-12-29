@@ -766,7 +766,7 @@ export const CAPITULOS: Capitulo[] = [
           'O plano, com o escalão em que o mês vai.',
         ],
         imagens: [['comissoes', 'As comissões de janeiro (valores inventados).']],
-        pontos: ['Este plano conta a partir de 1 de janeiro de 2027.', 'Todos os valores são sem IVA.', 'A comissão conta quando o cliente paga, não quando reserva.'],
+        pontos: ['Este plano já está a contar, desde dezembro de 2026.', 'Todos os valores são sem IVA.', 'A comissão conta quando o cliente paga, não quando reserva.'],
       },
       {
         id: 'comissoes-escaloes',

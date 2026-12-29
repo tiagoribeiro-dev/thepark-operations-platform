@@ -53,7 +53,7 @@ export default function Comissoes() {
         </div>
       </div>
 
-      {mes < '2027-01' && <p className="rounded-xl bg-amber-50 text-amber-900 px-4 py-3 text-sm">{t.k_com_antes}</p>}
+      {mes < '2026-12' && <p className="rounded-xl bg-amber-50 text-amber-900 px-4 py-3 text-sm">{t.k_com_antes}</p>}
       {admin && <Equipa key={mes} mes={mes} nomeMes={nomeMes} />}
 
       {foraDoHorario(role) ? !admin && <section className="bg-white rounded-2xl shadow-sm border border-gray-100 p-4"><PlanoComissoes coluna={minha?.escalao} /></section> : !minha ? <p role={falhou === mes ? 'alert' : 'status'} className={`py-10 text-center ${falhou === mes ? 'text-red-700' : 'text-gray-500'}`}>{falhou === mes ? t.k_com_falhou : t.a_carregar}</p> : <>
