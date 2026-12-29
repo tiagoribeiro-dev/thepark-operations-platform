@@ -13,6 +13,10 @@
       "schedule": "*/15 * * * *",
       "path": "/api/inquerito/enviar"
     },
+    "lembretes-dos-grupos": {
+      "schedule": "*/15 * * * *",
+      "path": "/api/integracoes/lembretes"
+    },
     "resumo-da-manha": {
       "schedule": "*/15 9 * * *",
       "timezone": "Europe/Lisbon",

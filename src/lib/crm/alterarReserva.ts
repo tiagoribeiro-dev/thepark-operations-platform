@@ -2,10 +2,11 @@ import { createHmac, timingSafeEqual } from 'crypto'
 import Booking from '@/models/crm/Booking'
 import { ocupacao } from './disponibilidade'
 import { horasCheias } from './campos'
+import { aTempo, inicio, PRAZO_HORAS } from './regras'
 
 // O cliente do site pode mudar a sua reserva (dia, hora e juntar pessoas) até 48 horas antes, conforme houver lugar.
 // O link vai no email da encomenda: nº da encomenda + assinatura feita com a chave partilhada com o site (o plugin faz a mesma conta).
-export const PRAZO_HORAS = 48
+export { aTempo, inicio, PRAZO_HORAS }
 export const MAX_PESSOAS = 18 // 3 campos de 6
 export const TIPOS_ALTERAVEIS = ['experience', 'kids_party']
 export const CLIENTE_SITE = { id: '', nome: 'Cliente (no site)' }
@@ -21,14 +22,6 @@ export function encomendaDoToken(token: string): number | null {
   return timingSafeEqual(Buffer.from(m[2]), Buffer.from(assinatura(id))) ? id : null
 }
 
-/** Dia e hora em Lisboa -> instante */
-export function inicio(data: string, hora: string) {
-  const utc = new Date(`${data}T${hora}:00Z`)
-  const lx = new Date(utc.toLocaleString('en-US', { timeZone: 'Europe/Lisbon' }))
-  const u = new Date(utc.toLocaleString('en-US', { timeZone: 'UTC' }))
-  return new Date(utc.getTime() - (lx.getTime() - u.getTime()))
-}
-export const aTempo = (data: string, hora: string, agora = Date.now()) => inicio(data, hora).getTime() - agora >= PRAZO_HORAS * 3600_000
 export const podeAlterar = (b: any) => !['cancelled', 'no_show', 'completed'].includes(b.estado) && aTempo(b.data, b.hora)
 /** O Pack Família é para 4 pessoas: não se juntam mais */
 export const ehPack = (b: any) => (b.linhas ?? []).some((l: any) => /^Pack Fam/.test(l.nome ?? ''))

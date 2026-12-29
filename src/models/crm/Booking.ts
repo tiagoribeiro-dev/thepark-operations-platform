@@ -27,6 +27,8 @@ const PagamentoSchema = new Schema(
     data: { type: Date, default: Date.now },
     nota: { type: String, maxlength: 300, default: '' },
     fatura: { type: String, maxlength: 60, default: '' }, // nº da fatura deste pagamento
+    voucher: { type: String, maxlength: 20 }, // código do voucher de compensação
+    emissao: { type: Boolean }, // com valor negativo: este dinheiro saiu da reserva para esse voucher (novo, ou o que cá tinha sido usado)
     utilizador: { id: String, nome: String },
   },
   { _id: true },
@@ -104,6 +106,7 @@ const BookingSchema = new Schema(
 
     linhas: { type: [LinhaSchema], default: [] }, // Booking Products
     descontoCentimos: { type: Number, min: 0, default: 0 },
+    valorInicialCentimos: { type: Number }, // o total com que a reserva foi criada
     pagamentos: { type: [PagamentoSchema], default: [] },
     mensagens: { type: [MensagemSchema], default: [] },
     barAbertoInicio: { type: Date }, // carregou-se em "Começar bar aberto"
@@ -159,6 +162,9 @@ const BookingSchema = new Schema(
     notas: { type: String, maxlength: 5000, default: '' },
     motivoCancelamento: { type: String, maxlength: 500, default: '' },
     dataCancelamento: { type: Date },
+    // Como se cancelou: aTempo = pedido até 48 horas antes; nossa = foi o The Park; direito = tem direito a voucher; emitido = quanto já saiu em voucher
+    cancelamento: { type: new Schema({ pedidoEm: Date, aTempo: Boolean, nossa: Boolean, excecao: Boolean, tudo: Boolean, direito: Boolean, emitido: { type: Number, default: 0 }, por: { id: String, nome: String } }, { _id: false }), default: undefined },
+    lembretes: { pessoas: Date, pagamento: Date, tentativas: Number }, // emails automáticos antes da visita (lib/crm/lembretes)
     responsavel: { id: String, nome: String },
     partilha: { type: [new Schema({ id: String, nome: String }, { _id: false, id: false })], default: undefined }, // a lead era de várias pessoas: os 70% da comissão dividem-se por estas (ver vendasPagas)
     criouLead: { id: String, nome: String }, // quem criou a lead de onde veio a reserva: fica com 30% da comissão; id vazio = pedido no site (ver criadorDaLead)

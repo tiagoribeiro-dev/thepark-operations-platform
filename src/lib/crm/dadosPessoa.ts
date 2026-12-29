@@ -5,6 +5,7 @@ import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
 import EmailMensagem from '@/models/crm/EmailMensagem'
 import Reservation from '@/models/Reservation'
+import Voucher from '@/models/crm/Voucher'
 import { registarHistorico } from '@/lib/crm/historico'
 
 // RGPD: tudo o que o Office tem de uma pessoa (pedido de acesso) e a anonimização (pedido de apagamento).
@@ -12,7 +13,7 @@ import { registarHistorico } from '@/lib/crm/historico'
 
 const ANON = 'Anonimizado'
 // Campos do histórico que podem ter dados da pessoa (o "de" e o "para" guardam os valores antigos)
-const PESSOAIS = /^(nome|apelido|email|telefone|dataNascimento|nif|morada|codigoPostal|cidade|funcao|notas|comentario|titulo|motivoPerdaTexto|nomeCliente|emailCliente|telefoneCliente|empresa|consentimentos|festa\.(aniversariante|dietas|extras)|encomenda\.notaCliente|documento enviado)/
+const PESSOAIS = /^(nome|apelido|email|telefone|dataNascimento|nif|morada|codigoPostal|cidade|funcao|notas|comentario|titulo|motivoPerdaTexto|nomeCliente|emailCliente|telefoneCliente|empresa|consentimentos|festa\.(aniversariante|dietas|extras)|encomenda\.notaCliente|documento enviado|voucher enviado|email_confirmacao|lembrete_)/
 
 async function daPessoa(id: string) {
   const cliente: any = await Cliente.findById(id).lean()
@@ -38,18 +39,19 @@ export async function dadosDaPessoa(id: string) {
   const p = await daPessoa(id)
   if (!p) return null
   const email = p.cliente.email
-  const [emails, atividades, historico, reservas] = await Promise.all([
+  const [emails, atividades, historico, reservas, vouchers] = await Promise.all([
     EmailMensagem.find(p.ligados).select('-html').sort({ data: 1 }).lean(),
     Atividade.find(p.ligados).sort({ createdAt: 1 }).lean(),
     Historico.find(p.ligados).sort({ createdAt: 1 }).lean(),
     email ? Reservation.find({ 'clients.email': email }).select('eventType date startTime datetime clients').lean<any[]>() : [],
+    Voucher.find({ reserva: { $in: p.bookings.map(b => b._id) } }).lean(),
   ])
   // Dos check-ins só vai o registo desta pessoa: os outros participantes da mesma reserva ficam de fora
   const checkins = reservas.map(r => ({
     data: r.date ?? r.datetime, hora: r.startTime, tipo: r.eventType,
     registos: (r.clients ?? []).filter((c: any) => c.email === email),
   }))
-  return { exportadoEm: new Date(), cliente: p.cliente, leads: p.leads, reservas: p.bookings, checkins, emails, atividades, historico }
+  return { exportadoEm: new Date(), cliente: p.cliente, leads: p.leads, reservas: p.bookings, vouchers, checkins, emails, atividades, historico }
 }
 
 /** Tira o nome e os contactos da pessoa de todo o lado; ficam os números (datas, valores, participantes). */
@@ -83,6 +85,7 @@ export async function anonimizarPessoa(id: string, autor: { id: string; nome: st
     email && Reservation.updateMany({ 'clients.email': email }, {
       $set: { 'clients.$[c].firstName': ANON, ...vazio(['lastName', 'email', 'phone', 'dob', 'city'].map(c => `clients.$[c].${c}`)) },
     }, { arrayFilters: [{ 'c.email': email }] }),
+    Voucher.updateMany({ reserva: { $in: p.bookings.map(b => b._id) } }, { $unset: { enviadoPara: 1 } }),
     EmailMensagem.deleteMany(p.ligados),
     Atividade.updateMany(p.ligados, { $set: { assunto: ANON, descricao: '' } }),
     Historico.updateMany(p.ligados, { $pull: { alteracoes: { campo: { $regex: PESSOAIS } } } }),

@@ -2,6 +2,7 @@
 // Sem FATURACAO_MODO=normal tudo sai em modo de testes (não vai para as Finanças).
 import { eFatura, numeroDoc, semEspacos } from './documentos'
 import { totais } from './precos'
+import { eEmissao, emVoucher, eVoucher, precisaNif } from './regras'
 import { outroMes, type Faturado } from './comissoes'
 
 const BASE = 'https://pos.cloudware.pt/ws/v1.1/'
@@ -47,9 +48,7 @@ const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
 const caixas = async () => ((await pos<{ id: number; type: string; situation: string }[]>('registers/')) ?? []).filter(c => c.type.toLowerCase() === 'api' && c.situation === 'on')
 /** A caixa do Office. */
 export const caixaApi = async () => (await caixas()).find(c => c.id !== CAIXA_ONLINE)
-export const eVoucher = (p: any) => p.metodo === 'voucher'
-/** O que foi pago com voucher ou cartão presente: já foi faturado a quem o comprou, por isso desconta nesta fatura. */
-export const emVoucher = (b: any): number => b.pagamentos.filter(eVoucher).reduce((s: number, p: any) => s + p.valorCentimos, 0)
+export { eVoucher, emVoucher }
 export const pagaNoSite = (b: any): boolean => {
   const ps = b.pagamentos.filter((p: any) => !eVoucher(p))
   return ps.length > 0 && ps.every((p: any) => p.metodo === 'stripe')
@@ -145,7 +144,8 @@ export function porFaturar(b: any, m = modo()): { linhas: any[]; pagamentos: any
     return (b[k] ?? []).filter((x: any) => !ids.has(String(x._id)))
   }
   // o desconto geral da reserva foi todo na primeira
-  return { ...b, linhas: resto('linhas'), pagamentos: resto('pagamentos'), descontoCentimos: ja.length ? 0 : b.descontoCentimos }
+  // o que passou para vouchers já está faturado: não é um pagamento por faturar
+  return { ...b, linhas: resto('linhas'), pagamentos: resto('pagamentos').filter(p => !eEmissao(p)), descontoCentimos: ja.length ? 0 : b.descontoCentimos }
 }
 
 /** Referência da próxima fatura: BKN-1 e, se já houve outras, BKN-1-2, BKN-1-3... */
@@ -294,8 +294,8 @@ export function prepararFatura({ booking: b, ligacoes, produtos, metodos, caixa,
   const pais = b.empresa?.pais || 'PT'
   if (nif && pais === 'PT' && !nifValido(nif)) return { erro: 'O NIF não é válido.' }
   if (nif && !nome) return { erro: 'Falta o nome para a fatura com NIF.' }
-  // Sem NIF a fatura é de "consumidor final" e a dívida não fica na conta de ninguém
-  if (conta && !nif) return { erro: 'Com pagamentos por fazer, a fatura precisa do NIF e do nome do cliente.' }
+  // Uma empresa tem de vir com o NIF; um particular pode ser "consumidor final" (a dívida vê-se no Office), mas a partir de 1000 € a lei obriga a identificá-lo
+  if (conta && !nif && precisaNif(b, Object.values(conta).reduce((s, v) => s + v, 0))) return { erro: b.tipoCliente === 'B2B' ? 'A fatura de uma empresa precisa do NIF e do nome.' : 'A partir de 1000 € a fatura tem de identificar o cliente: peça o NIF e o nome.' }
 
   const items = []
   for (const l of b.linhas) {

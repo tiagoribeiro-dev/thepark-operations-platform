@@ -2,7 +2,8 @@
 // Só contas, sem internet nem base de dados. Desligado (CONTA_CORRENTE=1 na Vercel) até a contabilidade validar.
 import { eFatura, semEspacos } from './documentos'
 import { totais } from './precos'
-import { emVoucher, eVoucher, eur, faturas, modo, pagamentosPos, porFaturar, referencia, type MetodoPos } from './faturacao'
+import { eEmissao, emitidoEmVouchers, emVoucher, eVoucher } from './regras'
+import { eur, faturas, modo, pagamentosPos, porFaturar, referencia, type MetodoPos } from './faturacao'
 
 /** O que ficou numa linha de uma fatura (ou de uma nota de crédito). fila = nº da linha no documento do Cloudware */
 export type ItemConta = { linha: unknown; fila: number; posId: number; quantidade: number; precoCentimos: number; centimos: number }
@@ -18,10 +19,9 @@ const eMinha = (b: any, numero: string, m = modo()) => docsDaConta(b, 'FT', m).s
 /** Faturas feitas à mão no Cloudware: aí a equipa acaba a conta lá */
 const temFaturaAMao = (b: any, m = modo()) => [...(b.pagamentos ?? []).map((p: any) => p.fatura), ...(b.documentos ?? [])].some(n => n && eFatura(n) && !eMinha(b, n, m))
 
-/** Esta reserva fatura-se em conta-corrente? Sim se já tem uma fatura dessas, ou se ainda falta pagar alguma coisa. */
+/** Esta reserva fatura-se em conta-corrente? Sim se já tem uma fatura dessas (mesmo cancelada: falta a nota de crédito), ou se ainda falta pagar alguma coisa. */
 export const emConta = (b: any, m = modo()): boolean =>
-  b.estado !== 'cancelled' &&
-  (docsDaConta(b, 'FT', m).length > 0 || (contaLigada() && b.tipo !== 'sale' && !temFaturaAMao(b, m) && totais(porFaturar(b, m)).emFalta > 0))
+  (docsDaConta(b, 'FT', m).length > 0 || (contaLigada() && b.tipo !== 'sale' && b.estado !== 'cancelled' && !temFaturaAMao(b, m) && totais(porFaturar(b, m)).emFalta > 0))
 
 /** Reparte um total pelos pesos, sem perder cêntimos */
 function repartir(total: number, pesos: number[]) {
@@ -47,6 +47,7 @@ export const podeCreditar = (b: any, linha: unknown, m = modo()) => docsDaConta(
 export type Credito = ItemConta & { fatura: string; tirar: number; fator: number } // fator = parte do preço que sobrou depois do desconto da fatura
 /** O que falta emitir nesta reserva, em cêntimos e por esta ordem: fatura, nota de crédito e recibo. */
 export function porAcertar(b: any, m = modo()) {
+  const cancelada = b.estado === 'cancelled'
   const fts = docsDaConta(b, 'FT', m)
   const notas: ItemConta[] = docsDaConta(b, 'NC', m).flatMap(f => f.itens ?? [])
   // O que já tinha sido pago e faturado de uma vez (FR) não entra nesta conta
@@ -64,27 +65,31 @@ export function porAcertar(b: any, m = modo()) {
   const maximo = primeiras.reduce((s, l) => s + cheio(l), 0)
   const valor = { ...valores(linhas.filter(l => !primeiras.includes(l)), 0), ...valores(primeiras, Math.min(desconto, maximo)) }
 
-  const novas = linhas.filter(l => l.precoCentimos > 0 && !naFatura.has(String(l._id)))
+  const novas = cancelada ? [] : linhas.filter(l => l.precoCentimos > 0 && !naFatura.has(String(l._id)))
   const creditos: Credito[] = itens.map(i => {
     const dadas = notas.filter(n => String(n.linha) === String(i.linha))
     const centimos = i.centimos - soma(dadas, 'centimos')
-    return { ...i, centimos, quantidade: casas(i.quantidade - soma(dadas, 'quantidade'), 5), tirar: centimos - (valor[String(i.linha)] ?? 0), fator: i.centimos / (i.quantidade * i.precoCentimos) }
+    return { ...i, centimos, quantidade: casas(i.quantidade - soma(dadas, 'quantidade'), 5), tirar: centimos - (cancelada ? 0 : valor[String(i.linha)] ?? 0), fator: i.centimos / (i.quantidade * i.precoCentimos) }
   })
   // Ao repartir o desconto uma linha pode subir um cêntimo: tira-se da maior. Mais do que isso é o preço que subiu.
   const subiu = creditos.reduce((s, c) => s + Math.min(0, c.tirar), 0)
   const maior = creditos.reduce<Credito | undefined>((x, c) => (!x || c.tirar > x.tirar ? c : x), undefined)
   if (maior && maior.tirar > 0) maior.tirar = Math.max(0, maior.tirar + subiu)
   for (const c of creditos) c.tirar = Math.max(0, c.tirar)
-  const erro = -subiu > creditos.length ? 'Um produto já faturado ficou mais caro. Faça o acerto no Cloudware.'
+  const erro = cancelada ? '' : -subiu > creditos.length ? 'Um produto já faturado ficou mais caro. Faça o acerto no Cloudware.'
     : fts.length && desconto > maximo ? 'O desconto e os vouchers passam o valor da fatura. Faça o acerto no Cloudware.' : ''
 
   const semRecibo = pagamentos.filter(p => !eVoucher(p) && (!p.fatura || eMinha(b, p.fatura, m)) && !docsDaConta(b, 'RG', m).some(f => (f.pagamentos ?? []).some((x: any) => String(x) === String(p._id))))
   const recebido = soma(pagamentos.filter(p => !eVoucher(p) && !semRecibo.includes(p)), 'valorCentimos')
-  const credito = soma(creditos, 'tirar')
   const fatura = novas.reduce((s, l) => s + valor[String(l._id)], 0)
+  // O que o cliente já pagou não se credita: fica-lhe em voucher (ou fica retido, num cancelamento fora do prazo). A nota é só do que ainda deve.
+  const deve = soma(fts, 'totalCentimos') + fatura - soma(docsDaConta(b, 'NC', m), 'totalCentimos') - soma(pagamentos.filter(p => !eVoucher(p)), 'valorCentimos')
+  const baixou = soma(creditos, 'tirar')
+  const credito = Math.max(0, Math.min(baixou - emitidoEmVouchers({ pagamentos }), deve))
+  if (credito < baixou) repartir(credito, creditos.map(c => c.tirar)).forEach((v, i) => { creditos[i].tirar = v })
   return {
     fatura, credito, recibo: soma(semRecibo, 'valorCentimos'), erro,
-    novas, valor, creditos: creditos.filter(c => c.tirar > 0), semRecibo, vouchers: pagamentos.filter(eVoucher),
+    novas, valor, creditos: creditos.filter(c => c.tirar > 0), semRecibo, vouchers: pagamentos.filter(p => eVoucher(p) && !eEmissao(p)),
     porReceber: soma(fts, 'totalCentimos') - soma(docsDaConta(b, 'NC', m), 'totalCentimos') - recebido, // o que o Cloudware deve ter em dívida agora
   }
 }
@@ -104,7 +109,7 @@ function comum({ numero, caixa, modo: m, formato, atendente }: Pedido, nota = ''
 
 /** Nota de crédito do que baixou. O Cloudware ignora o preço e o desconto que se mandam e usa os da fatura: só a quantidade acerta o valor.
  *  A conta dele: arredonda o preço cheio de cada linha (quantidade x preço), aplica-lhe o desconto da fatura, soma tudo e arredonda. */
-export function prepararNota(p: Pedido, creditos: Credito[], pessoas: number): { corpo: object; itens: ItemConta[] } {
+export function prepararNota(p: Pedido, creditos: Credito[], pessoas: number, cancelada = false): { corpo: object; itens: ItemConta[] } {
   const cheios = creditos.map(c => Math.round(c.tirar / c.fator))
   const aMais = (i: number) => cheios[i] * creditos[i].fator - creditos[i].tirar
   const erro = () => Math.round(creditos.reduce((s, c, i) => s + cheios[i] * c.fator, 0)) - soma(creditos, 'tirar')
@@ -119,7 +124,7 @@ export function prepararNota(p: Pedido, creditos: Credito[], pessoas: number): {
   })
   return {
     corpo: {
-      ...comum(p, `Alteração da reserva${pessoas ? `: ficam ${pessoas} participantes` : ''}`), type: 'NC',
+      ...comum(p, cancelada ? 'Reserva cancelada' : `Alteração da reserva${pessoas ? `: ficam ${pessoas} participantes` : ''}`), type: 'NC',
       stock_operation: p.modo === 'normal' ? 'in' : 'none',
       items: itens.map(i => ({ id: i.posId, qty: i.quantidade, reference_document: { document_number: i.fatura, document_row: i.fila } })),
     },

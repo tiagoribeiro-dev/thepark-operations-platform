@@ -16,14 +16,17 @@ const r: Resumo = {
   novos: { pedidos: 1, reservas: 2, centimos: 32000 },
   pedidos: Array.from({ length: 8 }, (_, i) => ({ nome: `Pedido ${i}`, tipo: 'other', dias: i })),
   porLer: 1,
+  atrasos: [{ nome: '<i>Sara', numero: 'BKN-1', data: '2027-01-20', falta: 16667 }],
 }
 const e = emailResumo(r, 'https://office.thepark.pt')
 assert.strictEqual(e.assunto, 'Hoje no The Park: 2 grupos, 16 pessoas')
 for (const x of [e.html, e.texto].map(s => s.replace(/\u00a0/g, ' '))) for (const y of ['falta pagar 85,00 €', 'por confirmar', '1 fatura', '15 198,63 €', 'em dezembro', '2 reservas (320,00 €)', 'E mais 2.', '1 resposta de cliente por ler', 'há 1 dia', 'https://office.thepark.pt/crm']) assert(x.toLowerCase().includes(y.toLowerCase()), y)
 assert(e.html.includes('&lt;b&gt;Ana') && !e.html.includes('<b>Ana'), 'o nome vem de formulários públicos')
 assert(!/jogo|jogador|encomenda/i.test(e.texto))
+assert(e.html.includes('Pagamentos em atraso: 1') && e.html.includes('&lt;i&gt;Sara') && /BKN-1 · 166,67/.test(e.texto))
 
-const vazio = emailResumo({ ...r, grupos: [], amanha: { grupos: 0, pessoas: 0 }, faturado: null, pedidos: [], porLer: 0 }, '')
+const vazio = emailResumo({ ...r, grupos: [], amanha: { grupos: 0, pessoas: 0 }, faturado: null, pedidos: [], porLer: 0, atrasos: [] }, '')
 assert.strictEqual(vazio.assunto, 'Hoje no The Park: sem grupos marcados')
+assert(!/em atraso/i.test(vazio.html + vazio.texto))
 assert(vazio.html.includes('Não foi possível ler as faturas') && !/>0,00\s€/.test(vazio.html)) // nunca dizer 0 € quando não se sabe
 console.log('ok')

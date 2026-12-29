@@ -103,7 +103,7 @@ async function emitirProximo(id: string, p: Pedido, primeiro: boolean): Promise<
     const formato = await formatoTalao()
     const pedido = { numero: resto.numero, caixa: caixa.id, modo: m, formato, atendente: p.utilizador.id ? p.utilizador.nome : '' }
     const daFatura = { ligacoes, produtos, metodos, caixa: caixa.id, nif: p.nif, nome: p.nome, modo: m, formato, atendente: pedido.atendente }
-    const nota = conta && tipo === 'NC' ? prepararNota(pedido, conta.creditos, b.tipo === 'sale' ? 0 : b.pessoas) : null
+    const nota = conta && tipo === 'NC' ? prepararNota(pedido, conta.creditos, b.tipo === 'sale' ? 0 : b.pessoas, b.estado === 'cancelled') : null
     // Se uma tentativa anterior ficou a meio, o documento pode já existir lá (os de teste podem repetir-se)
     let doc = await procurarFatura(resto.numero, tipo)
     if (!doc) {

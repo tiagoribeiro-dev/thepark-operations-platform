@@ -148,7 +148,7 @@ export function estatisticasLeads(leads: Lead[], abertas: Lead[], de: string, at
 export type Reserva = {
   estado: string; tipo: string; origem?: string; data: string; hora: string; pessoas: number; tipoCliente?: string
   linhas: { produto?: unknown; nome: string; quantidade: number; precoCentimos: number; taxaIva: number; descontoCentimos?: number }[]
-  descontoCentimos?: number; pagamentos: { valorCentimos: number; metodo: string; data: Date }[]
+  descontoCentimos?: number; pagamentos: { valorCentimos: number; metodo: string; data: Date; emissao?: boolean }[]
   criadoPor?: { nome?: string }; cliente?: unknown; createdAt?: Date; codigoPromocional?: string
   antiga?: boolean // veio do BookNow: tem pessoas e hora, mas não tem valores
 }
@@ -243,6 +243,7 @@ export function estatisticasReservas(reservas: Reserva[], produtos: Map<string, 
 
   const metodos = new Map<string, { n: number; valor: number }>()
   for (const r of reservas) for (const p of r.pagamentos) {
+    if (p.emissao) continue // passou para um voucher: não é um pagamento
     const d = diaLisboa(p.data)
     if (d < de || d > ate) continue
     const x = metodos.get(p.metodo) ?? { n: 0, valor: 0 }

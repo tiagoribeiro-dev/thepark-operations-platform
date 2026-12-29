@@ -8,6 +8,7 @@ import { inicio } from './alterarReserva'
 import { enderecos, enviarEmail } from './email'
 import { diaLisboa, diasEntre, somarDias } from './estatisticas'
 import { documentosEntre, somarFaturado } from './faturacao'
+import { pagamentosEmAtraso } from './lembretes'
 import { totais } from './precos'
 import { botaoEmail, escapar, ESTILO_TITULO } from './templates'
 import { SEM_TESTES } from './testes'
@@ -23,19 +24,21 @@ export type Resumo = {
   faturado: { ontem: { n: number; centimos: number }; mes: number } | null // null = o Cloudware não respondeu
   novos: { pedidos: number; reservas: number; centimos: number }
   pedidos: { nome: string; tipo: string; dias: number }[]; porLer: number
+  atrasos: { nome: string; numero: string; data: string; falta: number }[]
 }
 
 export async function dadosResumo(hoje = diaLisboa(new Date())): Promise<Resumo> {
   const ontem = somarDias(hoje, -1), amanha = somarDias(hoje, 1)
   const deOntem = { createdAt: { $gte: inicio(ontem, '00:00'), $lt: inicio(hoje, '00:00') } }
   const reais = { ...SEM_TESTES, tipo: { $ne: 'sale' }, estado: { $nin: ['cancelled', 'no_show'] } }
-  const [reservas, feitas, pedidosOntem, novas, emails, docs] = await Promise.all([
+  const [reservas, feitas, pedidosOntem, novas, emails, docs, atrasos] = await Promise.all([
     Booking.find({ ...reais, data: { $in: [hoje, amanha] } }).sort({ hora: 1 }).select('data hora nomeCliente tipo estado pessoas linhas descontoCentimos pagamentos').lean<any[]>(),
     Booking.find({ ...reais, ...deOntem }).select('linhas descontoCentimos').lean<any[]>(),
     Enquiry.countDocuments(deOntem),
     Enquiry.find({ fase: 'new' }).sort({ createdAt: 1 }).select('nome apelido tipoEvento createdAt').lean<any[]>(),
     EmailMensagem.find({ direcao: 'recebido', lido: false }).select('entidade entidadeId').lean<any[]>(),
     documentosEntre(`${ontem.slice(0, 7)}-01`, ontem).catch(e => { console.error('Resumo da manhã sem o Cloudware:', e?.message ?? e); return null }),
+    pagamentosEmAtraso(),
   ])
   const existem = new Set((await Enquiry.distinct('_id', { _id: { $in: emails.filter(e => e.entidade === 'enquiry').map(e => e.entidadeId) } })).map(String))
   const doDia = (d: string) => reservas.filter(b => b.data === d)
@@ -47,6 +50,7 @@ export async function dadosResumo(hoje = diaLisboa(new Date())): Promise<Resumo>
     novos: { pedidos: pedidosOntem, reservas: feitas.length, centimos: feitas.reduce((s, b) => s + totais(b).bruto, 0) },
     pedidos: novas.map(l => ({ nome: [l.nome, l.apelido].filter(Boolean).join(' '), tipo: l.tipoEvento, dias: diasEntre(diaLisboa(l.createdAt), hoje) - 1 })),
     porLer: emails.filter(e => e.entidade !== 'enquiry' || existem.has(e.entidadeId)).length, // as das leads apagadas não contam
+    atrasos,
   }
 }
 
@@ -68,6 +72,7 @@ export function emailResumo(r: Resumo, origem: string) {
   const mais = r.pedidos.length - MAX_PEDIDOS
   const maisTxt = mais > 0 ? `E mais ${mais}.` : ''
   const lista = r.pedidos.slice(0, MAX_PEDIDOS)
+  const maisAtrasos = r.atrasos.length > MAX_PEDIDOS ? `E mais ${r.atrasos.length - MAX_PEDIDOS}.` : ''
   const ha = (n: number) => (n < 1 ? 'hoje' : `há ${quantos(n, 'dia', 'dias')}`)
   const notas = (g: Grupo) => [g.provisoria ? 'por confirmar' : '', g.emFalta ? `falta pagar ${euros(g.emFalta)}` : ''].filter(Boolean).join(' · ')
 
@@ -89,6 +94,7 @@ export function emailResumo(r: Resumo, origem: string) {
     titulo(r.pedidos.length ? `Pedidos à espera de resposta: ${r.pedidos.length}` : 'Não há pedidos à espera de resposta'),
     lista.length ? tabela(lista.map(p => `<tr><td style="${celula}">${escapar(p.nome)}<br><span style="font-size:13px;color:#4b5563">${TIPOS[p.tipo] ?? ''}</span></td><td align="right" style="${celula};color:${p.dias >= 3 ? '#b91c1c;font-weight:bold' : '#4b5563'}">${ha(p.dias)}</td></tr>`).join('')) : '',
     nota([maisTxt, porLer].filter(Boolean).join(' ')),
+    r.atrasos.length ? titulo(`Pagamentos em atraso: ${r.atrasos.length}`) + tabela(r.atrasos.slice(0, MAX_PEDIDOS).map(a => `<tr><td style="${celula}">${escapar(a.nome)}<br><span style="font-size:13px;color:#4b5563">${a.numero} · ${a.data.split('-').reverse().join('/')}</span></td><td align="right" style="${celula};color:#b91c1c;font-weight:bold">${euros(a.falta)}</td></tr>`).join('')) + nota(maisAtrasos) : '',
     `<div style="margin-top:28px">${botaoEmail(`${origem}/crm`, 'Abrir o Office')}</div>`,
   ].join('')
   const texto = [
@@ -96,8 +102,9 @@ export function emailResumo(r: Resumo, origem: string) {
     [`HOJE: ${hojeTxt}`, ...r.grupos.map(g => [g.hora, g.nome, TIPOS[g.tipo], quantos(g.pessoas, 'pessoa', 'pessoas'), notas(g)].filter(Boolean).join(' · ')), amanha].join('\n'),
     ['ONTEM', r.faturado ? `Faturado: ${euros(r.faturado.ontem.centimos)} (${quantos(r.faturado.ontem.n, 'fatura', 'faturas')}). Em ${mes}, até ontem: ${euros(r.faturado.mes)}, com IVA.` : semCloudware, entraram].join('\n'),
     [`PEDIDOS À ESPERA DE RESPOSTA: ${r.pedidos.length}`, ...lista.map(p => [p.nome, TIPOS[p.tipo], ha(p.dias)].filter(Boolean).join(' · ')), maisTxt, porLer].filter(Boolean).join('\n'),
+    r.atrasos.length ? [`PAGAMENTOS EM ATRASO: ${r.atrasos.length}`, ...r.atrasos.slice(0, MAX_PEDIDOS).map(a => `${a.nome} · ${a.numero} · ${euros(a.falta)}`), maisAtrasos].filter(Boolean).join('\n') : '',
     `Abrir o Office: ${origem}/crm`,
-  ].join('\n\n')
+  ].filter(Boolean).join('\n\n')
   return { assunto: `Hoje no The Park: ${hojeTxt}`, texto, html }
 }
 

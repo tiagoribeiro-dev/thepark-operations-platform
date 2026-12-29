@@ -1,13 +1,12 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
-import Cliente from '@/models/crm/Cliente'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { registarHistorico, quem } from '@/lib/crm/historico'
-import { emailDocumento } from '@/lib/crm/documentos'
-import { configEmail, enderecos, enviarEmail } from '@/lib/crm/email'
-import { documentoDaReserva, pdfDocumento, procurarDocumento, temChave } from '@/lib/crm/faturacao'
+import { configEmail, enderecos } from '@/lib/crm/email'
+import { enviarDocumento } from '@/lib/crm/enviarDocumento'
+import { documentoDaReserva, procurarDocumento, temChave } from '@/lib/crm/faturacao'
 
 export const dynamic = 'force-dynamic'
 export const maxDuration = 60
@@ -70,14 +69,7 @@ export async function POST(req: Request, { params }: Ctx) {
     const b: any = await Booking.findById(params.id).lean()
     const d = b && (await documentoDaReserva(b, String(c?.doc)))
     if (!d) return falha('nao_encontrado', 404)
-    const pdf = await pdfDocumento(d.id, d.modo)
-    if (!pdf.ok || !pdf.headers.get('content-type')?.includes('pdf')) return falha('O Cloudware não devolveu o PDF.', 502)
-    const idioma = b.cliente ? ((await Cliente.findById(b.cliente).select('idioma').lean<any>())?.idioma ?? 'pt') : 'pt'
-    const doProprio = para.length === 1 && para[0].toLowerCase() === b.emailCliente
-    const { ficheiro, ...m } = emailDocumento({ numero: d.numero, teste: d.modo !== 'normal', nome: doProprio ? b.nomeCliente : '', data: b.data, venda: b.tipo === 'sale', idioma, quemEnvia: quem(sessao).nome })
-    await enviarEmail({ para: para.join(', '), ...m, anexos: [{ filename: ficheiro, content: Buffer.from(await pdf.arrayBuffer()), contentType: 'application/pdf' }] })
-    // Já foi: uma falha no histórico não pode dizer que não foi (enviavam outra vez)
-    await registarHistorico('booking', params.id, 'alterado', quem(sessao), [{ campo: 'documento enviado', de: null, para: `${d.numero} → ${para.join(', ')}` }]).catch(e => console.error('Documento enviado, mas sem histórico:', e))
+    if (!(await enviarDocumento(b, d, para, quem(sessao)))) return falha('O Cloudware não devolveu o PDF.', 502)
     return NextResponse.json({ ok: true })
   } catch (e) {
     console.error('Erro ao enviar documento:', e)

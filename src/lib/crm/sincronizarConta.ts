@@ -5,6 +5,7 @@ import { SEM_EMISSAO } from './bookings'
 import { contaLigada, docsDaConta, porAcertar, queSomam } from './contaCorrente'
 import { semEspacos } from './documentos'
 import { estaAnulado, eur, lerDocumento, metodoDoPos, metodosPos, modo, procurarDocumento } from './faturacao'
+import { confirmarSePagou } from './emailConfirmacao'
 import { registarHistorico } from './historico'
 import { totais } from './precos'
 
@@ -47,6 +48,7 @@ export async function sincronizarConta(id: string): Promise<number> {
     )
     if (!escrito.modifiedCount) return 0 // alguém mexeu na reserva agora: fica para a próxima
     await registarHistorico('booking', String(b._id), 'alterado', CLOUDWARE, [{ campo: 'pagamento', de: null, para: `${eur(centimos)} € · ${r.number}` }])
+    await confirmarSePagou(id, CLOUDWARE).catch(e => console.error('Erro ao confirmar a reserva:', e))
     return 1 + (await sincronizarConta(id))
   }
   return 0

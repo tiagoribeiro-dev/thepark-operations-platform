@@ -83,6 +83,7 @@ export function vendasPagas(bookings: any[], produtoDe: (produto: unknown) => Pr
     if (t.bruto <= 0) return []
     const meses = new Map<string, { pago: number; quando: string }>()
     for (const p of b.pagamentos) {
+      if (p.voucher) continue // um voucher de compensação já deu comissão a quem fez a primeira reserva
       const quando = momento(p.data)
       const m = meses.get(quando.slice(0, 7)) ?? { pago: 0, quando: '' }
       meses.set(quando.slice(0, 7), { pago: m.pago + p.valorCentimos, quando: quando > m.quando ? quando : m.quando })

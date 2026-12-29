@@ -9,6 +9,7 @@ import { diferencas, quem, registarHistorico } from '@/lib/crm/historico'
 import { contasDaCaixa, pontoDeCaixa, type PagamentoCaixa } from '@/lib/crm/caixa'
 import { documentosEntre, eVoucher, faturas, porFaturar, temChave } from '@/lib/crm/faturacao'
 import { eFatura, semEspacos } from '@/lib/crm/documentos'
+import { eEmissao } from '@/lib/crm/regras'
 import { diaLisboa } from '@/lib/crm/estatisticas'
 import { imprimirTexto } from '@/lib/crm/impressao'
 
@@ -22,7 +23,7 @@ const lerTexto = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 300)
 
 const reservasPagas = (desde: Date) => Booking.find({ 'pagamentos.data': { $gte: desde } }).lean<any[]>()
 const pagamentosDesde = async (desde: Date): Promise<PagamentoCaixa[]> =>
-  (await reservasPagas(desde)).flatMap(b => b.pagamentos).filter(p => +p.data >= +desde).map(p => ({ metodo: p.metodo, valorCentimos: p.valorCentimos, data: p.data }))
+  (await reservasPagas(desde)).flatMap(b => b.pagamentos).filter(p => +p.data >= +desde && !eEmissao(p)).map(p => ({ metodo: p.metodo, valorCentimos: p.valorCentimos, data: p.data }))
 
 /** Meia-noite de hoje em Lisboa (para a primeira caixa de todas, que não tem uma anterior). */
 const inicioDeHoje = () => {

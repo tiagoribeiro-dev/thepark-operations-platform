@@ -11,6 +11,8 @@ const OpcoesCodigosSchema = new Schema(
     inquerito: { type: Boolean, default: false }, // email automático depois da visita (o botão "Enviar agora" da reserva funciona sempre)
     inqueritoCodigo: { type: String, default: '', uppercase: true, trim: true, maxlength: 30 }, // código de agradecimento, o mesmo para todos; vazio = sem código
     inqueritoDias: { type: Number, default: 60, min: 1, max: 365 }, // o email diz que vale até à visita + estes dias
+    vouchers: { type: Boolean, default: false }, // regras novas: vouchers de compensação, cancelamentos, 48 horas, sinal de 50% e lembretes
+    vouchersDesde: { type: Date }, // quando se ligaram: só valem para as reservas criadas a partir daí
     alteradoPor: { id: String, nome: String },
   },
   { timestamps: true, collection: 'crm_opcoes_codigos' },

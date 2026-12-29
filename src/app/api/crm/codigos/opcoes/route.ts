@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import CodigoPromo from '@/models/crm/CodigoPromo'
+import Voucher from '@/models/crm/Voucher'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
@@ -15,14 +16,14 @@ export async function GET() {
   return NextResponse.json(await opcoesCodigos())
 }
 
-// PUT { site?, lembrete?, lembretePercentagem?, lembreteDias?, inquerito?, inqueritoCodigo?, inqueritoDias? } -> muda só o que vier (só admin)
+// PUT { site?, lembrete?, lembretePercentagem?, lembreteDias?, inquerito?, inqueritoCodigo?, inqueritoDias?, vouchers? } -> muda só o que vier (só admin)
 export async function PUT(req: Request) {
   const { sessao, erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   if (!eAdmin(sessao)) return NextResponse.json({ error: 'admin' }, { status: 403 })
   const b = await req.json().catch(() => null)
   const $set: Record<string, unknown> = { alteradoPor: quem(sessao) }
-  for (const k of ['site', 'lembrete', 'inquerito'] as const) if (typeof b?.[k] === 'boolean') $set[k] = b[k]
+  for (const k of ['site', 'lembrete', 'inquerito', 'vouchers'] as const) if (typeof b?.[k] === 'boolean') $set[k] = b[k]
   const pct = Number(b?.lembretePercentagem), dias = Number(b?.lembreteDias)
   if (b?.lembretePercentagem !== undefined) {
     if (!Number.isInteger(pct) || pct < 1 || pct > 50) return NextResponse.json({ error: 'invalido' }, { status: 400 })
@@ -38,6 +39,8 @@ export async function PUT(req: Request) {
     $set.inqueritoDias = n
   }
   await ligarBD()
+  // As regras novas valem para as reservas criadas a partir de agora. Ligar outra vez não muda a data se já saiu algum voucher
+  if (b?.vouchers === true && !(await opcoesCodigos()).vouchers && !(await Voucher.exists({}))) $set.vouchersDesde = new Date()
   // O código de agradecimento tem de existir (vazio = sem código)
   if (b?.inqueritoCodigo !== undefined) {
     const codigo = String(b.inqueritoCodigo ?? '').trim().toUpperCase().slice(0, 30)

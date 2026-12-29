@@ -1,10 +1,12 @@
 import { NextResponse } from 'next/server'
+import { waitUntil } from '@vercel/functions'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirQuadrado } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { porNaFila } from '@/lib/crm/impressao'
+import { enviarDaConta } from '@/lib/crm/enviarDocumento'
 import { faturarReserva, ligacoesGuardadas } from '@/lib/crm/emitirFatura'
 import { temChave, modo, produtosPos, caixaDaReserva, pdfDocumento, faturas, porFaturar, documentoDaReserva, documentosDaReserva } from '@/lib/crm/faturacao'
 
@@ -58,6 +60,7 @@ export async function POST(req: Request, { params }: Ctx) {
   const r = await faturarReserva(params.id, { nif, nome, po: typeof c?.po === 'string' ? c.po.trim().slice(0, 50) : undefined, ligacoes: c?.ligacoes, utilizador: quem(sessao) })
   if ('erro' in r) return falha(r.erro, r.status)
   const { docs, modo: m, formato, falhou } = r
+  waitUntil(enviarDaConta(params.id, docs, m, quem(sessao)).catch(e => console.error('Erro ao enviar os documentos:', e)))
   let impressora = true
   for (const doc of docs) impressora = (await porNaFila({ doc: doc.id, numero: doc.number, modo: m, ...(doc.output ? { formato, talao: doc.output } : {}) }, c?.impressora)) && impressora
   return NextResponse.json({ ok: true, numero: docs.map(d => d.number).join(' + '), falhou, impressora }, { status: 201 })

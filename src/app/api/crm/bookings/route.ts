@@ -16,6 +16,8 @@ import { linhasDosItens, lerPagamentos } from '@/lib/crm/linhas'
 import { proximoNumero } from '@/lib/crm/numeracao'
 import { registarHistorico, quem } from '@/lib/crm/historico'
 import { confirmarReserva } from '@/lib/crm/emailConfirmacao'
+import { opcoesCodigos } from '@/lib/crm/codigos'
+import { deGrupo, temSinal } from '@/lib/crm/regras'
 
 export const dynamic = 'force-dynamic'
 
@@ -134,8 +136,13 @@ export async function POST(req: Request) {
       autor,
     ))
 
+    // Regras novas: um grupo ou uma empresa só fica com a reserva marcada depois de pagar os primeiros 50%
+    const t = totais({ linhas, pagamentos: p?.pagamentos, descontoCentimos: d.descontoCentimos })
+    if ((await opcoesCodigos()).vouchers && d.estado === 'booked' && deGrupo(d) && t.bruto > 0 && !temSinal(t)) d.estado = 'provisional'
+
     const booking = await Booking.create({
       ...d,
+      valorInicialCentimos: t.bruto,
       numero: await proximoNumero('BKN', 10),
       cliente,
       enquiry: enquiry?._id,
