@@ -59,6 +59,7 @@ export default function MarketingPage() {
   const inicio = comeca > de ? comeca : ''
   const semDados = ate < inicio
 
+  const avisoCanal = canal === 'google_ads' ? t.aviso_google : t.aviso_canal.replace('{c}', nome)
   const frase = (dados: DadosMarketing) => {
     const r = dados.resumo
     const f = t.frase
@@ -147,9 +148,9 @@ export default function MarketingPage() {
             {datasEmCima ? (
               <>
                 <Frase texto={frase(d)}>
-                  {canal && canal !== 'website' && !custos ? t.aviso_canal.replace('{c}', nome)
-                    : canal ? inicio && !semDados && t.so_desde.replace('{d}', dataPT(inicio))
-                    : [d.resumo.semRasto > 0 && t.li.sem_saber, inicio && soLinkedin].filter(Boolean).join(' ')}
+                  {canal && canal !== 'website' && !custos ? avisoCanal
+                    : [!canal && d.resumo.semRasto > 0 && t.li.sem_saber, inicio && (canal ? !semDados && t.so_desde.replace('{d}', dataPT(inicio)) : soLinkedin),
+                      custos && !semDados && d.resumo.semValor > 0 && `${t.sem_preco_n.replace('{n}', num(d.resumo.semValor))}.`].filter(Boolean).join(' ')}
                 </Frase>
                 {doPeriodo}
               </>
@@ -161,7 +162,7 @@ export default function MarketingPage() {
             )}
             <Contas custos={custos} site={canal === 'website'}>
               <p>{canal === 'website' ? t.aviso_site
-                : canal && !custos ? t.aviso_canal.replace('{c}', nome)
+                : canal && !custos ? avisoCanal
                 : canal === 'linkedin' ? t.aviso_linkedin.replace('{l}', lidoEm ?? '').replace('{d}', ultimoDia('linkedin'))
                 : ultimoDia('meta') ? t.aviso_parte.replace('{d}', ultimoDia('meta')) : t.aviso}</p>
               {!canal && lidoEm && <p>{t.aviso_e_linkedin.replace('{l}', lidoEm)} {soLinkedin}</p>}

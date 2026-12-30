@@ -20,7 +20,7 @@ export default function Linkedin({ r }: { r: Retrato }) {
   const porClique = (c: { gasto: number; cliques: number }) => (c.cliques ? euros(Math.round(c.gasto / c.cliques)) : '—')
   return (
     <div className="space-y-4">
-      <Frase titulo={l.titulo} texto={datas(l.frase).replace('{g}', euros(total('gasto'))).replace('{n}', num(total('cliques'))).replace('{e}', num(r.totalEmpresas))}>{datas(l.nota)}</Frase>
+      <Frase titulo={l.titulo} texto={l.frase.replace('{g}', euros(total('gasto')))}>{datas(l.nota).replace('{n}', num(total('cliques'))).replace('{e}', num(r.totalEmpresas))}</Frase>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4 items-start">
         <Cartao titulo={l.recentes} nota={datas(l.recentes_nota)}>
