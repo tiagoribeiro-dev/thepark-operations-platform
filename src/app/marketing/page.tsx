@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, BriefcaseIcon, ChartBarIcon, ChatBubbleLeftRightIcon, ChevronRightIcon, GlobeAltIcon, HandThumbUpIcon, InformationCircleIcon, MagnifyingGlassIcon, MusicalNoteIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CANAIS, SITIOS, dadosMarketing, type CampanhaMarketing, type DadosMarketing, type LinhaMarketing, type Sitio } from '@/lib/crm/marketing'
+import { CANAIS, SITIOS, dadosMarketing, type CampanhaMarketing, type DadosMarketing, type LinhaMarketing, type Retrato, type Sitio } from '@/lib/crm/marketing'
 import { A_LER_FILTROS, useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoSair from '@/app/components/BotaoSair'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
@@ -14,6 +14,7 @@ import { nomeMes } from '@/app/crm/dashboards/PainelLeads'
 import { Barras, Cartao, Colunas, Numero, Tabela, num, pct } from '@/app/crm/Graficos'
 import { usePeriodo } from '@/app/crm/Periodo'
 import { useTextosDados } from '@/app/crm/textosDados'
+import Linkedin from './Linkedin'
 import { useTextosMarketing } from './textos'
 
 const dinheiro = (n: number | null) => (n === null ? '—' : euros(Math.round(n)))
@@ -31,9 +32,10 @@ export default function MarketingPage() {
   const [{ canal }, mudar, pronto] = useFiltroGuardado<{ canal: Sitio | '' }>('marketing', { canal: '' })
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
   const [campanhas, setCampanhas] = useState<CampanhaMarketing[]>([])
+  const [linkedin, setLinkedin] = useState<Retrato | null>(null)
   const [erro, setErro] = useState(false)
   useEffect(() => {
-    fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(j => { setCampanhas(j.campanhas); setLinhas(j.linhas) }).catch(() => setErro(true))
+    fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(j => { setCampanhas(j.campanhas); setLinkedin(j.linkedin); setLinhas(j.linhas) }).catch(() => setErro(true))
   }, [])
   const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() }, campanhas)
   // Só há gasto e cliques dos sítios com a conta de anúncios ligada: nos outros mostra-se só o que é verdadeiro
@@ -41,7 +43,10 @@ export default function MarketingPage() {
   const porLigar = CANAIS.filter(c => !comCustos.some(l => l.canal === c))
   const custos = comCustos.some(l => !canal || l.canal === canal)
   const nome = canal && t.canais[canal]
-  const ultimoDia = comCustos.reduce((u, l) => (l.dia > u ? l.dia : u), '')
+  const primeiroDia = (c: Sitio) => dataPT(comCustos.reduce((p, l) => (l.canal === c && (!p || l.dia < p) ? l.dia : p), ''))
+  const ultimoDia = (c: Sitio) => dataPT(comCustos.reduce((u, l) => (l.canal === c && l.dia > u ? l.dia : u), ''))
+  const lidoEm = linkedin && dataPT(linkedin.lidoEm)
+  const linkedinParado = canal === 'linkedin' && custos && !!d && !d.resumo.impressoes && !d.resumo.leads && !d.resumo.reservas
 
   return (
     <div className="min-h-screen bg-gray-100 font-sans">
@@ -80,7 +85,8 @@ export default function MarketingPage() {
             <div className="text-sm">
               <p>{canal === 'website' ? t.aviso_site
                 : canal && !custos ? t.aviso_canal.replace('{c}', nome)
-                : ultimoDia ? t.aviso_parte.replace('{d}', dataPT(ultimoDia)) : t.aviso}</p>
+                : canal === 'linkedin' ? t.aviso_linkedin.replace('{l}', lidoEm ?? '').replace('{d}', ultimoDia('linkedin'))
+                : ultimoDia('meta') ? t.aviso_parte.replace('{d}', ultimoDia('meta')) : t.aviso}{!canal && lidoEm && ` ${t.aviso_e_linkedin.replace('{l}', lidoEm).replace('{m}', primeiroDia('meta'))}`}</p>
               {!canal && porLigar.length > 0 && (
                 <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
                   <li className="font-semibold">{t.por_ligar}</li>
@@ -117,7 +123,9 @@ export default function MarketingPage() {
               </Cartao>
             )}
             {!d.campanhas.length ? <p className="py-16 text-center text-gray-500">{nome ? t.vazio_canal.replace('{c}', nome) : t.vazio}</p>
-              : custos ? <Painel d={d} /> : <SoReais d={d} canal={canal} />}
+              : linkedinParado ? <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-gray-700">{t.li.parado.replace('{d}', ultimoDia('linkedin'))}</p>
+              : custos ? <Painel d={d} canal={canal} /> : <SoReais d={d} canal={canal} />}
+            {canal === 'linkedin' && linkedin && <Linkedin r={linkedin} />}
             {d.meses.some(m => m.gasto || m.leads || m.reservas) && <MesAMes d={d} custos={custos} />}
             <Contas custos={custos} site={canal === 'website'} />
           </>}
@@ -158,7 +166,10 @@ function Contas({ custos, site }: { custos: boolean; site: boolean }) {
   )
 }
 
-function Painel({ d }: { d: DadosMarketing }) {
+// O LinkedIn só dá as interações da campanha inteira, não por dia
+const interacoes = (canal: string, n: number) => (canal === 'linkedin' ? '—' : num(n))
+
+function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
   const t = useTextosMarketing()
   const { language } = useLanguage()
   const { resumo: r } = d
@@ -181,6 +192,7 @@ function Painel({ d }: { d: DadosMarketing }) {
           <p className="text-5xl font-extrabold tracking-tight mt-1">{r.porEuro === null ? '—' : euros(Math.round(r.porEuro * 100))}</p>
           <p className="text-sm text-white/90 mt-1">{t.por_euro_depois}</p>
           {r.semValor > 0 && <p className="text-xs text-white/90 mt-1">{t.sem_valor.replace('{n}', num(r.semValor))}</p>}
+          {r.semRasto > 0 && <p className="text-xs text-white/90 mt-1">{t.li.sem_rasto.replace('{v}', euros(r.semRasto))}</p>}
           {porRender.length > 1 && (
             <dl className="mt-auto pt-4 grid sm:grid-cols-2 xl:grid-cols-1 gap-2 text-sm">
               {([[t.melhor, porRender[0], ArrowTrendingUpIcon], [t.pior, porRender[porRender.length - 1], ArrowTrendingDownIcon]] as const).map(([rotulo, c, Icone]) => (
@@ -195,7 +207,7 @@ function Painel({ d }: { d: DadosMarketing }) {
         <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
           <Numero titulo={t.gasto} valor={euros(r.gasto)} nota={t.por_dia.replace('{v}', dinheiro(r.gasto / d.dias))} />
           <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
-          <Numero titulo={t.interacoes} valor={num(r.interacoes)} n={r.interacoes} antes={antes.interacoes} nota={t.interacoes_nota} />
+          <Numero titulo={t.interacoes} valor={interacoes(canal, r.interacoes)} n={r.interacoes} antes={antes.interacoes} nota={canal === 'linkedin' ? t.li.so_total : r.semRasto > 0 ? t.li.sem_linkedin : t.interacoes_nota} />
           <Numero titulo={t.cliques} valor={num(r.cliques)} n={r.cliques} antes={antes.cliques} />
           <Numero titulo={t.por_clique} valor={dinheiro(r.porClique)} n={r.porClique} antes={antes.porClique} subirEBom={false} />
           <Numero titulo={t.impressoes} valor={num(r.impressoes)} n={r.impressoes} antes={antes.impressoes} />
@@ -216,7 +228,8 @@ function Painel({ d }: { d: DadosMarketing }) {
               {i > 0 && <ChevronRightIcon aria-hidden className="absolute z-10 h-5 w-5 p-0.5 rounded-full bg-park-600 text-white rotate-90 sm:rotate-0 -top-3.5 left-4 sm:top-1/2 sm:-translate-y-1/2 sm:-left-3.5" />}
               <p className="text-xs text-gray-600">{t.passos[i]}</p>
               <p className="text-2xl font-semibold text-gray-900">{num(n)}</p>
-              {i > 0 && passos[i - 1] > 0 && <p className="text-xs text-gray-600">{t.passam.replace('{v}', pct(n / passos[i - 1]))}</p>}
+              {/* Sem se saber quem veio do LinkedIn, a parte dos cliques que pediu informações sairia errada */}
+              {i > 0 && passos[i - 1] > 0 && !(i === 2 && r.semRasto > 0) && <p className="text-xs text-gray-600">{t.passam.replace('{v}', pct(n / passos[i - 1]))}</p>}
             </li>
           ))}
         </ol>
@@ -230,9 +243,9 @@ function Painel({ d }: { d: DadosMarketing }) {
               <p className="font-medium">{c.nome || t.sem_campanha}</p>
               <p className="text-xs text-gray-500">{t.canais[c.canal]} {c.ativa !== undefined && <span className={`inline-block rounded-full px-1.5 py-0.5 whitespace-nowrap ${c.ativa ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600'}`}>{c.ativa ? t.ativa : t.parada}</span>}</p>
             </div>,
-            euros(c.gasto), num(c.impressoes), num(c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.leads), dinheiro(c.porLead), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
+            euros(c.gasto), num(c.impressoes), interacoes(c.canal, c.interacoes), num(c.cliques), dinheiro(c.porClique), num(c.leads), dinheiro(c.porLead), num(c.reservas), euros(c.retorno), porEuro(c.porEuro),
           ])}
-          total={[t.total, euros(r.gasto), num(r.impressoes), num(r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.leads), dinheiro(r.porLead), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
+          total={[t.total, euros(r.gasto), num(r.impressoes), interacoes(canal, r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.leads), dinheiro(r.porLead), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
         />
       </Cartao>
     </div>

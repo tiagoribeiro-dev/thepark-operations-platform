@@ -16,9 +16,25 @@ export type LinhaMarketing = Numeros & { dia: string; campanha: string; canal: S
 /** Uma campanha da conta de anúncios, mesmo que não tenha gasto nada nestas datas */
 export type CampanhaMarketing = { canal: Canal; nome: string; ativa: boolean }
 
+/** O que se leu à mão no LinkedIn (RetratoAnuncios). Os públicos vêm com os nomes em inglês, como o LinkedIn os dá. */
+export const PUBLICO = ['setores', 'areas', 'niveis', 'cargos', 'pessoas', 'zonas'] as const
+export type Retrato = {
+  lidoEm: string
+  totalEmpresas: number
+  campanhas: { nome: string; de: string; ate: string; gasto: number; impressoes: number; cliques: number; aoSite: number; videos: number; interacoes: number; seguidores: number; conversoes: number; pedidos: number }[]
+  recentes: { nome: string; pais: string; pessoas: string; vezes: number; interacoes: number }[]
+  empresas: { nome: string; vezes: number; cliques: number }[]
+  publico: Record<(typeof PUBLICO)[number], { nome: string; vezes: number }[]>
+}
+
+// Antes deste dia ninguém guardava que um pedido vinha do LinkedIn: esse gasto não se pode dividir pelos pedidos nem pelas reservas
+const LINKEDIN_COM_RASTO = '2026-12-21'
+
 function somar(linhas: LinhaMarketing[]) {
   const s = Object.fromEntries(NUMEROS.map(n => [n, linhas.reduce((t, l) => t + l[n], 0)])) as Numeros
-  return { ...s, media: dividir(s.retorno, s.reservas - s.semValor), porClique: dividir(s.gasto, s.cliques), porLead: s.gasto ? dividir(s.gasto, s.leads) : null, porReserva: dividir(s.gasto, s.reservas), porEuro: dividir(s.retorno, s.gasto) }
+  const semRasto = linhas.reduce((t, l) => t + (l.canal === 'linkedin' && l.dia < LINKEDIN_COM_RASTO ? l.gasto : 0), 0)
+  const gasto = s.gasto - semRasto
+  return { ...s, semRasto, media: dividir(s.retorno, s.reservas - s.semValor), porClique: dividir(s.gasto, s.cliques), porLead: gasto ? dividir(gasto, s.leads) : null, porReserva: dividir(gasto, s.reservas), porEuro: dividir(s.retorno, gasto) }
 }
 
 /** Os números entre duas datas (nunca depois de hoje) e os do mesmo número de dias antes. */
@@ -40,8 +56,10 @@ export function dadosMarketing(linhas: LinhaMarketing[], { de, ate, canal, hoje 
   // Só se compara com o período anterior se já houver dados desde o princípio dele: senão a subida é falsa
   const primeiro = (l: LinhaMarketing[]) => l.reduce((p, x) => (!p || x.dia < p ? x.dia : p), '')
   const antesDe = somarDias(de, -dias)
-  const desde = primeiro(doCanal)
-  const desdeGasto = primeiro(doCanal.filter(l => l.gasto || l.impressoes || l.cliques))
+  // No geral, o LinkedIn não conta para isto: foi lido desde 2025, mas os outros sítios só têm dados mais tarde
+  const completos = canal ? doCanal : doCanal.filter(l => l.canal !== 'linkedin')
+  const desde = primeiro(completos)
+  const desdeGasto = primeiro(completos.filter(l => l.gasto || l.impressoes || l.cliques))
   return {
     dias, desde, desdeGasto, antesDe,
     compara: !!desde && desde <= antesDe,

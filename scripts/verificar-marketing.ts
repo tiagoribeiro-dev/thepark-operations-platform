@@ -27,6 +27,14 @@ assert.equal(d.campanhas[2].porClique, null, 'sem cliques não há custo por cli
 assert.deepEqual(d.sitios.map(c => [c.canal, c.gasto]), [['meta', 1000], ['google_ads', 2000], ['tiktok', 0], ['linkedin', 0], ['chatgpt', 0], ['website', 0]], 'aparecem todos os sítios')
 assert.deepEqual([d.meses.length, d.meses[11].mes, d.meses[11].gasto, d.meses[10].gasto], [12, '2026-12', 3000, 500])
 assert.equal(pedir({ canal: 'meta' }).resumo.gasto, 1000)
+// O gasto do LinkedIn de antes de se guardar quem vinha de lá conta no total, mas não entra no que cada euro rendeu
+const comLinkedin = (canal: string) => dadosMarketing([...linhas, linha('2026-12-02', 'L', 'linkedin', 9000, 30, 0), linha('2026-12-22', 'L', 'linkedin', 1000, 10, 500)], { de: '2026-12-01', ate: '2026-12-09', canal, hoje: '2026-12-31' }).resumo
+assert.deepEqual([comLinkedin('').gasto, comLinkedin('').semRasto, comLinkedin('').porEuro, comLinkedin('').porReserva], [12000, 9000, 2, 3000])
+assert.deepEqual([comLinkedin('linkedin').gasto, comLinkedin('linkedin').porEuro, comLinkedin('linkedin').porLead], [9000, null, null])
+assert.equal(dadosMarketing([linha('2026-12-22', 'L', 'linkedin', 1000, 10, 500)], { de: '2026-12-01', ate: '2026-12-31', canal: 'linkedin', hoje: '2026-12-31' }).resumo.porEuro, 0.5, 'daí em diante já conta')
+const antigo = [...linhas, linha('2025-03-28', 'L', 'linkedin', 9000, 30, 0)]
+const desdeQuando = (canal: string) => { const x = dadosMarketing(antigo, { de: '2026-06-01', ate: '2026-06-30', canal, hoje: '2026-12-31' }); return [x.desdeGasto, x.comparaGasto] }
+assert.deepEqual([desdeQuando(''), desdeQuando('linkedin')], [['2026-11-25', false], ['2025-03-28', true]], 'os dados antigos do LinkedIn não chegam para comparar o geral')
 const futuro = pedir({ de: '2027-01-01', ate: '2027-01-31' })
 assert.deepEqual([futuro.resumo.gasto, futuro.antes.gasto, futuro.resumo.porEuro], [0, 0, null], 'datas no futuro não dão nada')
 
