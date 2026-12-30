@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getEmployeeById, updateEmployee, deleteEmployee } from '@/lib/employeeService'
 import { exigirQuadrado, eAdmin } from '@/lib/permissoesServidor'
 import { camposFuncionario } from '@/lib/camposFuncionario'
+import { deOnde, registar } from '@/lib/registarSeguranca'
 
 // GET (Buscar um funcionário por ID) - precisa do quadrado Gerir Funcionários
 export async function GET(
@@ -49,6 +50,8 @@ export async function PUT(
     }
 
     await updateEmployee(id, dados as any)
+    const mudou = [dados.password && 'a password', dados.role && dados.role !== atual.role && `o acesso (de ${atual.role} para ${dados.role})`].filter(Boolean).join(' e ')
+    if (mudou) await registar('conta', { ...deOnde(Object.fromEntries(request.headers)), nome: sessao.user.name ?? '', texto: `Mudou ${mudou} de ${atual.name}` })
     return NextResponse.json({ success: true, message: 'Funcionário atualizado' })
   } catch (error) {
     console.error(`❌ Erro na API PUT /api/employees/${params.id}:`, error)
@@ -79,6 +82,7 @@ export async function DELETE(
 
     const success = await deleteEmployee(id)
     if (success) {
+      await registar('conta', { ...deOnde(Object.fromEntries(request.headers)), nome: sessao.user.name ?? '', texto: `Apagou a conta de ${atual.name}` })
       return NextResponse.json({ success: true, message: 'Funcionário apagado com sucesso' })
     }
     return NextResponse.json({ error: 'Funcionário não encontrado' }, { status: 404 })

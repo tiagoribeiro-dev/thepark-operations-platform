@@ -1,6 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false, // não anunciar que o site corre em Next.js
+  experimental: { instrumentationHook: true }, // liga o src/instrumentation.ts (os erros na página Segurança)
   images: { unoptimized: true }, // só o logótipo (9 KB) usa next/image: fica guardado no aparelho em vez de ser pedido em cada página
   // As leads chamavam-se Enquiries
   async redirects() {

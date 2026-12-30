@@ -7,9 +7,10 @@ import { cookies } from 'next/headers'
 import { getEmployeeForAuth, gravarPin } from '@/lib/employeeService'
 import { normalizarRole, normalizarPermissoes } from '@/lib/permissoes'
 import bcrypt from 'bcryptjs'
-import { contarTentativa, ipDoPedido, ERRO_BLOQUEADO, ERRO_PIN_FRACO } from '@/lib/limiteLogin'
+import { contarTentativa, ERRO_BLOQUEADO, ERRO_PIN_FRACO } from '@/lib/limiteLogin'
 import { COOKIE_APARELHO, decifrarPin, juntarAoAparelho, quemEntrouAqui } from '@/lib/pin'
 import { pinValido } from '@/lib/pinValido'
+import { deOnde, registar } from '@/lib/registarSeguranca'
 
 // De quanto em quanto tempo a sessão volta a ler a role e os quadrados da base de dados.
 // Assim, quando o admin muda a role/quadrados de alguém, a mudança chega a essa pessoa
@@ -31,8 +32,12 @@ export const authOptions: NextAuthOptions = {
       async authorize(credentials, req) {
         const { id, pin, password } = credentials ?? {}
         if (typeof id !== 'string' || typeof pin !== 'string') return null
+        const onde = deOnde(req?.headers as Record<string, unknown> | undefined)
         const employee = await getEmployeeForAuth(id)
-        if (!employee) return null
+        if (!employee) {
+          await registar('falhou', { ...onde, texto: 'Conta que não existe' })
+          return null
+        }
 
         const aparelho = cookies().get(COOKIE_APARELHO)?.value
         const pinDela = decifrarPin(employee.pin, id)
@@ -40,15 +45,23 @@ export const authOptions: NextAuthOptions = {
         if (!pinDela && !pinValido(pin)) throw new Error(ERRO_PIN_FRACO)
 
         const modo = !pinDela ? 'password' : quemEntrouAqui(aparelho).includes(id) ? 'conhecido' : 'novo'
-        const deuCerto = await contarTentativa(id, ipDoPedido(req?.headers as Record<string, unknown> | undefined), modo)
-        if (!deuCerto) throw new Error(ERRO_BLOQUEADO)
+        const deuCerto = await contarTentativa(id, onde.ip, modo)
+        const quem = { ...onde, nome: employee.name, texto: modo === 'password' ? 'Primeira vez, com a password' : '' }
+        if (!deuCerto) {
+          await registar('bloqueado', quem)
+          throw new Error(ERRO_BLOQUEADO)
+        }
 
         const certo = pinDela
           ? pin === pinDela
           : typeof password === 'string' && (await bcrypt.compare(password, employee.password ?? ''))
-        if (!certo) return null
+        if (!certo) {
+          await registar('falhou', quem)
+          return null
+        }
         if (!pinDela) await gravarPin(id, pin)
         await deuCerto()
+        await registar(modo === 'conhecido' ? 'entrou' : 'entrou_novo', quem)
         cookies().set(COOKIE_APARELHO, juntarAoAparelho(aparelho, id), {
           httpOnly: true, sameSite: 'lax', secure: process.env.NODE_ENV === 'production', path: '/', maxAge: 400 * 24 * 60 * 60,
         })

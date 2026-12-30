@@ -7,6 +7,7 @@ import { codigoNaoServe, usosDosCodigos } from '@/lib/crm/codigos'
 import { getEmployeeForAuth } from '@/lib/employeeService'
 import { decifrarPin } from '@/lib/pin'
 import { contarTentativa, ipDoPedido } from '@/lib/limiteLogin'
+import { deOnde, registar } from '@/lib/registarSeguranca'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,8 +40,10 @@ export async function POST(req: Request) {
       if (!g || !eGestor(g.role)) return NextResponse.json({ error: 'pin_errado' }, { status: 403 })
       // Conta antes de ver o PIN, como no login (4 números adivinham-se depressa)
       const limpar = await contarTentativa(String(b.gerenteId), ipDoPedido(Object.fromEntries(req.headers)), 'codigo')
+      const certo = limpar && decifrarPin(g.pin, String(b.gerenteId)) === b.pin
+      if (!certo) await registar(limpar ? 'falhou' : 'bloqueado', { ...deOnde(Object.fromEntries(req.headers)), nome: g.name, texto: `PIN de gestor para um código, na conta de ${sessao.user.name}` })
       if (!limpar) return NextResponse.json({ error: 'bloqueado' }, { status: 429 })
-      if (decifrarPin(g.pin, String(b.gerenteId)) !== b.pin) return NextResponse.json({ error: 'pin_errado' }, { status: 403 })
+      if (!certo) return NextResponse.json({ error: 'pin_errado' }, { status: 403 })
       await limpar()
     }
     return NextResponse.json({ codigo: c.codigo, emPercentagem: c.emPercentagem, valor: c.valor, categorias: c.categorias, maxDescontoCentimos: c.maxDescontoCentimos ?? null })

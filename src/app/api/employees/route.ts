@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getEmployees, createEmployee } from '@/lib/employeeService'
 import { exigirQuadrado, exigirSessao, eAdmin } from '@/lib/permissoesServidor'
 import { camposFuncionario } from '@/lib/camposFuncionario'
+import { deOnde, registar } from '@/lib/registarSeguranca'
 import { podeVer } from '@/lib/permissoes'
 
 export const dynamic = 'force-dynamic'
@@ -39,6 +40,7 @@ export async function POST(request: NextRequest) {
     }
     if (!dados.role) dados.role = 'host'
     const id = await createEmployee(dados as any)
+    await registar('conta', { ...deOnde(Object.fromEntries(request.headers)), nome: sessao.user.name ?? '', texto: `Criou a conta de ${dados.name} (${dados.role})` })
     return NextResponse.json({ id }, { status: 201 })
   } catch (error) {
     console.error('❌ POST /api/employees - Erro:', error)
