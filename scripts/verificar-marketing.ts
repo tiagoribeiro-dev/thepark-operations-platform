@@ -79,6 +79,12 @@ assert.deepEqual(linhasDoOffice(antigas, []).map(l => [l.campanha, l.leads, l.re
   ['Forms Facebook | Team Building | Portugal', 1, 0, 0, 0],
   ['Leads | Aniversários | Portugal', 1, 1, 5000, 0],
 ])
+// O que veio do BookNow aparece à parte do site novo, e uma reserva sem preço não entra na média
+const doBookNow = linhasDoOffice([], [{ ...{ createdAt: '2026-11-25T10:00:00Z', origem: 'website', tipo: 'experience' }, referenciaExterna: 'booknow-1', linhas: preco }, { createdAt: '2026-11-25T10:00:00Z', origem: 'website', tipo: 'experience', referenciaExterna: 'woo-1', linhas: [] }])
+assert.deepEqual(doBookNow.map(l => [l.campanha, l.reservas, l.semValor]), [['booknow_experience', 1, 0], ['online_experience', 1, 1]])
+const nov = (de: string) => dadosMarketing(doBookNow, { de, ate: '2026-12-31', canal: 'website', hoje: '2026-12-31' })
+assert.equal(nov('2026-11-01').resumo.media, 5000)
+assert.deepEqual([nov('2026-12-20').compara, nov('2026-11-01').compara], [true, false], 'sem dados desde o início do período anterior não se compara')
 // Pediu informações e depois reservou no site: é uma reserva, não duas
 const doSite = [{ _id: 'r1', cliente: 'c1', createdAt: '2026-11-25T10:00:00Z', origem: 'website', tipo: 'experience', linhas: preco }]
 const ganhaNoSite = comValorDaReserva([{ createdAt: '2026-11-20T10:00:00Z', origem: 'website', fase: 'invoiced', cliente: 'c1', proveniencia: { campanha: 'jotform' } }], doSite)

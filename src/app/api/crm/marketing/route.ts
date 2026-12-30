@@ -17,7 +17,7 @@ export async function GET() {
     await ligarBD()
     const [leads, reservas, gastos, campanhas] = await Promise.all([
       Enquiry.find({ origem: { $in: SITIOS } }).select('createdAt origem fase cliente proveniencia.campanha proveniencia.formulario linhas').lean<any[]>(),
-      Booking.find({ $or: [{ origem: 'website' }, { 'proveniencia.canal': { $in: CANAIS } }] }).select('createdAt estado origem tipo proveniencia linhas descontoCentimos').lean<any[]>(),
+      Booking.find({ $or: [{ origem: 'website' }, { 'proveniencia.canal': { $in: CANAIS } }] }).select('createdAt estado origem tipo referenciaExterna proveniencia linhas descontoCentimos').lean<any[]>(),
       GastoAnuncio.find().select('-_id').lean<any[]>(),
       CampanhaAnuncio.find().select('-_id').lean<any[]>(),
     ])

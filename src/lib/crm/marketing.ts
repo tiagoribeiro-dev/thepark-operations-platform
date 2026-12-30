@@ -18,7 +18,7 @@ export type CampanhaMarketing = { canal: Canal; nome: string; ativa: boolean }
 
 function somar(linhas: LinhaMarketing[]) {
   const s = Object.fromEntries(NUMEROS.map(n => [n, linhas.reduce((t, l) => t + l[n], 0)])) as Numeros
-  return { ...s, porClique: dividir(s.gasto, s.cliques), porLead: s.gasto ? dividir(s.gasto, s.leads) : null, porReserva: dividir(s.gasto, s.reservas), porEuro: dividir(s.retorno, s.gasto) }
+  return { ...s, media: dividir(s.retorno, s.reservas - s.semValor), porClique: dividir(s.gasto, s.cliques), porLead: s.gasto ? dividir(s.gasto, s.leads) : null, porReserva: dividir(s.gasto, s.reservas), porEuro: dividir(s.retorno, s.gasto) }
 }
 
 /** Os números entre duas datas (nunca depois de hoje) e os do mesmo número de dias antes. */
@@ -37,11 +37,18 @@ export function dadosMarketing(linhas: LinhaMarketing[], { de, ate, canal, hoje 
   const meses = new Map(agrupar(doCanal, l => l.dia.slice(0, 7)))
   // Com pedidos sem nome de campanha, o custo e o retorno de cada campanha desse sítio sairiam errados: não se mostram
   const semNome = new Set(agora.filter(l => !l.campanha && l.leads).map(l => l.canal))
+  // Só se compara com o período anterior se já houver dados desde o princípio dele: senão a subida é falsa
+  const primeiro = (l: LinhaMarketing[]) => l.reduce((p, x) => (!p || x.dia < p ? x.dia : p), '')
+  const antesDe = somarDias(de, -dias)
+  const desde = primeiro(doCanal)
+  const desdeGasto = primeiro(doCanal.filter(l => l.gasto || l.impressoes || l.cliques))
   return {
-    dias,
+    dias, desde, desdeGasto, antesDe,
+    compara: !!desde && desde <= antesDe,
+    comparaGasto: !!desdeGasto && desdeGasto <= antesDe,
     semNome: agora.some(l => l.gasto && semNome.has(l.canal)),
     resumo: somar(agora),
-    antes: somar(entre(somarDias(de, -dias), somarDias(de, -1))),
+    antes: somar(entre(antesDe, somarDias(de, -1))),
     sitios: SITIOS.map(s => ({ canal: s, ...somar(linhas.filter(l => l.canal === s && l.dia >= de && l.dia <= fim)) })),
     // ativa: undefined = a conta de anúncios não está ligada, não se sabe
     campanhas: Array.from(nomes, ([id, c]) => ({ id, nome: c.nome, canal: c.canal, ativa: estados.get(id)?.ativa, ...somar(comMovimento.get(id) ?? []), ...(semNome.has(c.canal) ? { porLead: null, porEuro: null } : {}) }))
@@ -56,7 +63,7 @@ export type DadosMarketing = ReturnType<typeof dadosMarketing>
 // O gasto, as vezes que viram e os cliques vêm das contas dos anúncios (GastoAnuncio) e juntam-se na API.
 
 type LeadM = { createdAt: Date | string; origem?: string; fase?: string; cliente?: unknown; reserva?: unknown; proveniencia?: { campanha?: string; formulario?: string }; linhas?: Linha[]; descontoCentimos?: number }
-type ReservaM = { _id?: unknown; createdAt: Date | string; origem?: string; tipo?: string; estado?: string; proveniencia?: { canal?: string; campanha?: string }; linhas?: Linha[]; descontoCentimos?: number }
+type ReservaM = { _id?: unknown; referenciaExterna?: string; createdAt: Date | string; origem?: string; tipo?: string; estado?: string; proveniencia?: { canal?: string; campanha?: string }; linhas?: Linha[]; descontoCentimos?: number }
 const doSitio = (c: unknown): c is Sitio => SITIOS.includes(c as Sitio)
 /** Uma lead ganha é uma reserva. */
 export const ganha = (l: { fase?: string }) => l.fase === 'booked' || l.fase === 'invoiced'
@@ -100,7 +107,9 @@ export function linhasDoOffice(leads: LeadM[], reservas: ReservaM[]): LinhaMarke
   for (const r of reservas) {
     const canal = r.proveniencia?.canal ?? r.origem
     if (!doSitio(canal) || r.estado === 'cancelled' || contadas.has(String(r._id))) continue
-    juntar(r.createdAt, canal, canal === 'website' ? `online_${r.tipo}` : (r.proveniencia?.campanha ?? '').trim(), { reservas: 1, retorno: totais(r).bruto })
+    const valor = totais(r).bruto
+    const online = `${r.referenciaExterna?.startsWith('booknow-') ? 'booknow' : 'online'}_${r.tipo}`
+    juntar(r.createdAt, canal, canal === 'website' ? online : (r.proveniencia?.campanha ?? '').trim(), { reservas: 1, retorno: valor, semValor: valor ? 0 : 1 })
   }
   return Array.from(porChave.values()).sort((a, b) => (a.dia + a.canal + a.campanha < b.dia + b.canal + b.campanha ? -1 : 1))
 }
