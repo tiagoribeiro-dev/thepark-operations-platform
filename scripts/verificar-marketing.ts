@@ -1,6 +1,6 @@
 // Verifica as contas do Marketing: npx tsx scripts/verificar-marketing.ts
 import assert from 'node:assert/strict'
-import { comValorDaReserva, dadosMarketing, linhasDoOffice, type LinhaMarketing } from '../src/lib/crm/marketing'
+import { comValorDaReserva, dadosMarketing, linhasDoOffice, semSaber, type LinhaMarketing } from '../src/lib/crm/marketing'
 
 const linha = (dia: string, campanha: string, canal: LinhaMarketing['canal'], gasto: number, cliques: number, retorno: number): LinhaMarketing =>
   ({ dia, campanha, canal, gasto, cliques, retorno, liquido: Math.round(retorno / 1.23), impressoes: cliques * 50, interacoes: cliques * 2, leads: 0, reservas: retorno ? 1 : 0, semValor: 0 })
@@ -32,6 +32,9 @@ const comLinkedin = (canal: string) => dadosMarketing([...linhas, linha('2026-12
 assert.deepEqual([comLinkedin('').gasto, comLinkedin('').semRasto, comLinkedin('').porEuro, comLinkedin('').porReserva], [12000, 9000, 2, 3000])
 assert.deepEqual([comLinkedin('linkedin').gasto, comLinkedin('linkedin').porEuro, comLinkedin('linkedin').porLead], [9000, null, null])
 assert.equal(dadosMarketing([linha('2026-12-22', 'L', 'linkedin', 1000, 10, 500)], { de: '2026-12-01', ate: '2026-12-31', canal: 'linkedin', hoje: '2026-12-31' }).resumo.porEuro, 0.5, 'daí em diante já conta')
+assert.deepEqual([semSaber({ canal: 'linkedin', ...comLinkedin('linkedin') }), semSaber({ canal: '', ...comLinkedin('') })], [true, false], 'anúncios antigos do LinkedIn: não se sabe que pedidos trouxeram')
+const semPreco = (semValor: number) => dadosMarketing([{ ...linha('2026-12-01', 'A', 'meta', 1000, 10, 0), reservas: 2, retorno: semValor < 2 ? 500 : 0, semValor }], { de: '2026-12-01', ate: '2026-12-31', canal: '', hoje: '2026-12-09' }).resumo.porEuro
+assert.deepEqual([semPreco(2), semPreco(1)], [null, 0.5], 'sem o preço de nenhuma reserva não se sabe quanto rendeu')
 const antigo = [...linhas, linha('2025-03-28', 'L', 'linkedin', 9000, 30, 0)]
 const desdeQuando = (canal: string) => { const x = dadosMarketing(antigo, { de: '2026-06-01', ate: '2026-06-30', canal, hoje: '2026-12-31' }); return [x.desdeGasto, x.comparaGasto] }
 assert.deepEqual([desdeQuando(''), desdeQuando('linkedin')], [['2026-11-25', false], ['2025-03-28', true]], 'os dados antigos do LinkedIn não chegam para comparar o geral')

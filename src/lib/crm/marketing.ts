@@ -30,11 +30,16 @@ export type Retrato = {
 // Antes deste dia ninguém guardava que um pedido vinha do LinkedIn: esse gasto não se pode dividir pelos pedidos nem pelas reservas
 const LINKEDIN_COM_RASTO = '2026-12-21'
 
+/** Houve anúncios no LinkedIn, mas não se sabe que pedidos trouxeram: "0" seria falso */
+export const semSaber = (s: { canal: string; semRasto: number; leads: number; reservas: number }) => s.canal === 'linkedin' && s.semRasto > 0 && !s.leads && !s.reservas
+
 function somar(linhas: LinhaMarketing[]) {
   const s = Object.fromEntries(NUMEROS.map(n => [n, linhas.reduce((t, l) => t + l[n], 0)])) as Numeros
   const semRasto = linhas.reduce((t, l) => t + (l.canal === 'linkedin' && l.dia < LINKEDIN_COM_RASTO ? l.gasto : 0), 0)
   const gasto = s.gasto - semRasto
-  return { ...s, semRasto, media: dividir(s.retorno, s.reservas - s.semValor), porClique: dividir(s.gasto, s.cliques), porLead: gasto ? dividir(gasto, s.leads) : null, porReserva: dividir(gasto, s.reservas), porEuro: dividir(s.retorno, gasto) }
+  return { ...s, semRasto, media: dividir(s.retorno, s.reservas - s.semValor), porClique: dividir(s.gasto, s.cliques), porLead: gasto ? dividir(gasto, s.leads) : null, porReserva: dividir(gasto, s.reservas),
+    // Se nenhuma reserva tem preço no Office, não se sabe quanto rendeu: 0 € seria falso
+    porEuro: s.reservas && s.reservas === s.semValor ? null : dividir(s.retorno, gasto) }
 }
 
 /** Os números entre duas datas (nunca depois de hoje) e os do mesmo número de dias antes. */
