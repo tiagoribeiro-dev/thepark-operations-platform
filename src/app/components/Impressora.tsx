@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 // serve: os talões feitos aí saem logo e os feitos noutros aparelhos em poucos segundos.
 
 const VER_JA = 'ver-impressora'
+const AQUI = 'imprime-aqui' // este browser é o que imprime: os outros escusam de perguntar
 const esperar = (ms: number) => new Promise(x => setTimeout(x, ms))
 
 /** Acabou de sair uma fatura: se for este o computador que imprime, imprime já. */
@@ -48,7 +49,8 @@ export function useImpressora(ativa: boolean, tentativa = 0) {
         const r = await fetch('/api/impressora', { method: 'POST', signal: AbortSignal.timeout(40_000) }).catch(() => null)
         const j = await r?.json().catch(() => null)
         setEstado(r?.ok ? 'ligada' : r?.status === 401 ? 'desligada' : 'sem_rede')
-        if (r?.status === 401) return
+        if (r?.ok) localStorage.setItem(AQUI, '1')
+        if (r?.status === 401) return localStorage.removeItem(AQUI)
         if (j?.html) {
           await imprimir(j.html).catch(e => console.error('Erro ao imprimir:', e))
           setUltima(`${j.numero ?? ''} · ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`)
@@ -68,6 +70,7 @@ export function useImpressora(ativa: boolean, tentativa = 0) {
 
 /** Em todas as páginas menos nas dos clientes (e na própria /impressora, que já o faz). */
 export default function Impressora() {
-  useImpressora(!/^\/(checkin|pre-reserva|reserva\/|impressora)/.test(usePathname()))
+  const caminho = usePathname()
+  useImpressora(typeof window !== 'undefined' && !!localStorage.getItem(AQUI) && !/^\/(checkin|pre-reserva|reserva\/|impressora)/.test(caminho))
   return null
 }

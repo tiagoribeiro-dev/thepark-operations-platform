@@ -8,11 +8,12 @@ export const dynamic = 'force-dynamic'
 
 const falha = (error: string, status: number) => NextResponse.json({ error }, { status })
 
-// GET -> as impressoras da rede e se o computador que imprime está ligado
+// GET -> as impressoras da rede e se o computador que imprime está ligado. Quem pergunta está quase a imprimir: o programa acelera
 export async function GET() {
   const { erro } = await exigirQuadrado('bookings')
   if (erro) return erro
   await ligarBD()
+  await Impressora.updateOne({ programa: true }, { $set: { emUso: new Date() } })
   return NextResponse.json(await estadoImpressoras())
 }
 

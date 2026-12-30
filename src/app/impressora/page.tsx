@@ -34,7 +34,7 @@ export default function PaginaImpressoras() {
   useEffect(() => {
     if (!gestor) return
     ver()
-    const id = setInterval(ver, 3000)
+    const id = setInterval(() => { if (!document.hidden) ver() }, 3000)
     return () => clearInterval(id)
   }, [gestor, ver])
 

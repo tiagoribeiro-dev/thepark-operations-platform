@@ -7,12 +7,11 @@ import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestor } from '@/lib/permissoesServidor'
 import { quem } from '@/lib/crm/historico'
 import { talao, lerTalao } from '@/lib/crm/faturacao'
-import { centrarTalao, proximoTalao, devolverAFila, ipDaRede } from '@/lib/crm/impressao'
+import { centrarTalao, proximoTalao, devolverAFila, espera, ipDaRede } from '@/lib/crm/impressao'
 
 export const dynamic = 'force-dynamic'
 
 const COOKIE = 'impressora'
-const ESPERA = 3 // segundos entre cada pergunta do programa
 const hash = (chave: string) => createHash('sha256').update(chave).digest('hex')
 const desligada = () => NextResponse.json({ error: 'desligada' }, { status: 401 })
 
@@ -55,7 +54,7 @@ export async function POST(req: Request) {
   if (programa && eu.procurar && Date.now() - +eu.procurar < 60_000) return NextResponse.json({ procurar: true })
 
   const i = await proximoTalao(!!programa)
-  if (!i) return NextResponse.json({ espera: ESPERA })
+  if (!i) return NextResponse.json({ espera: espera(eu.emUso) })
   try {
     const formato = programa ? 'escpos' : 'html'
     const dados = i.talao && i.formato === formato ? i.talao : await talao(i.doc, i.modo, formato)

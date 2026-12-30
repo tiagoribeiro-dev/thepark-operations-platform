@@ -21,6 +21,7 @@ const ImpressoraSchema = new Schema(
   {
     hash: { type: String, required: true },
     visto: Date,
+    emUso: Date, // alguém abriu um sítio onde se imprime (Vender, reserva, Caixa)
     utilizador: { id: String, nome: String },
     programa: Boolean, // public/impressoras.ps1; sem isto é uma página do Office aberta no browser
     lista: [{ _id: false, ip: String, nome: String }], // as impressoras da rede; a primeira é a que se usa se ninguém escolher
