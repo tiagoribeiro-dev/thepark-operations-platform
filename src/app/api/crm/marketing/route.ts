@@ -30,7 +30,7 @@ export async function GET() {
     return NextResponse.json({
       linhas: [
         ...linhasDoOffice(comValorDaReserva(leads, seguintes), reservas),
-        ...gastos.map(g => ({ ...g, leads: 0, reservas: 0, retorno: 0, semValor: 0 })),
+        ...gastos.map(g => ({ ...g, leads: 0, reservas: 0, retorno: 0, liquido: 0, semValor: 0 })),
       ],
       campanhas,
       linkedin: retrato?.dados ?? null,

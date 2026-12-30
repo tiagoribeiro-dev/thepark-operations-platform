@@ -30,6 +30,7 @@ const pt = {
       'Porto Metropolitan Area': 'Área Metropolitana do Porto', 'Lisbon Metropolitan Area': 'Área Metropolitana de Lisboa', 'Greater Braga Area': 'Braga', 'Greater Guimaraes Area': 'Guimarães', 'Greater Aveiro Area': 'Aveiro', 'Coimbra Metropolitan Area': 'Coimbra', 'Greater Póvoa de Varzim Area': 'Póvoa de Varzim', 'Greater Viana do Castelo Area': 'Viana do Castelo',
     } as Record<string, string>,
   },
+  sem_iva: 'sem IVA', com_iva: 'com IVA', botao_sem_iva: 'Sem IVA', botao_com_iva: 'Com IVA', iva_grupo: 'Valores com ou sem IVA', faturado: 'Total faturado',
   geral: 'Geral', sitios: 'Todos os sítios', sitios_nota: 'Carregue num sítio para ver ao detalhe. O site está à parte: não entra nas contas dos anúncios.', c_sitio: 'Sítio',
   aviso_canal: 'A conta de anúncios ({c}) ainda não está ligada. Quando houver a primeira campanha, aparecem aqui o dinheiro gasto e os cliques. Os pedidos e as reservas vêm do Office.',
   aviso_site: 'Pedidos feitos nos formulários do site e reservas feitas no site, também as que entraram pelo BookNow até 15 de dezembro de 2026. Quem se sabe que veio de um anúncio conta no separador desse sítio.',
@@ -38,7 +39,7 @@ const pt = {
   sem_comparar: 'Sem comparação com o período anterior: ele começava a {a} e só há dados completos desde {d}.',
   mes_a_mes: 'Mês a mês', c_mes: 'Mês', c_sem_preco: 'Sem preço', c_parte: 'Parte das reservas', sem_preco_n: 'Sem preço no Office: {n}',
   no_valor: 'no valor de {v}', hero_online: 'Reservaram sozinhos no site', hero_pedido: 'Pediram informações e depois reservaram',
-  nota_pedidos: 'Quem preencheu um formulário do site', nota_reservas: 'Sem contar as canceladas', nota_retorno: 'Valor das reservas, com IVA', nota_media: '{v} a dividir por {n} reservas com preço',
+  nota_pedidos: 'Quem preencheu um formulário do site', nota_reservas: 'Sem contar as canceladas', nota_retorno: 'Valor das reservas', nota_media: '{v} a dividir por {n} reservas com preço',
   fonte: {
     booknow: 'Reservado no site antigo, veio do BookNow', online: 'Reservado e pago no site novo',
     salesforce: 'Pedido de informações, veio do Salesforce', office: 'Pedido de informações, entrou direto no Office',
@@ -58,7 +59,8 @@ const pt = {
     ['Reservas', 'Os pedidos que acabaram em reserva, mais as reservas feitas no site por quem veio do anúncio. As canceladas não contam.'],
   ],
   contas: [
-    ['Retorno', 'O valor das reservas, com IVA e já com os descontos. Não é o dinheiro que entrou na conta.'],
+    ['Retorno e total faturado', 'O valor das reservas, já com os descontos. Não é o dinheiro que entrou na conta.'],
+    ['Com e sem IVA', 'O IVA tira-se produto a produto, com a taxa de cada um (23% nas experiências, 13% nos menus). O botão muda só o valor das reservas: o dinheiro gasto fica como a plataforma o indica. Os cartões presente do site antigo estão registados sem IVA (0%), por isso valem o mesmo dos dois modos.'],
     ['Valor dos pedidos que viraram reserva', 'É o valor da proposta. Quando não existe, usa-se a primeira reserva que a mesma pessoa fez a seguir.'],
     ['Sem preço', 'Reservas sem valor no Office. Contam no número de reservas, mas não no retorno nem no valor médio.'],
     ['Datas', 'Conta o dia em que a pessoa pediu ou reservou, não o dia da visita.'],
@@ -130,6 +132,7 @@ const en: typeof pt = {
     publico: { setores: 'Company sector', areas: 'Area of work', niveis: 'Job level', cargos: 'Job title', pessoas: 'People in the company', zonas: 'Area' }, publico_nota: 'Times the ads were seen and share of the total',
     nomes: {},
   },
+  sem_iva: 'excl. VAT', com_iva: 'incl. VAT', botao_sem_iva: 'Excl. VAT', botao_com_iva: 'Incl. VAT', iva_grupo: 'Values with or without VAT', faturado: 'Total billed',
   geral: 'Overview', sitios: 'All places', sitios_nota: 'Press a place to see its details. The website is separate: it does not count towards the ads.', c_sitio: 'Place',
   aviso_canal: 'The ad account ({c}) is not connected yet. Money spent and clicks will appear here once there is a first campaign. Requests and bookings come from the Office.',
   aviso_site: 'Requests sent through the website forms and bookings made on the website, including those that came through BookNow until 15 December 2026. People known to have come from an ad count in that place\'s tab.',
@@ -138,7 +141,7 @@ const en: typeof pt = {
   sem_comparar: 'No comparison with the previous period: it started on {a} and there is only complete data since {d}.',
   mes_a_mes: 'Month by month', c_mes: 'Month', c_sem_preco: 'No price', c_parte: 'Share of bookings', sem_preco_n: 'No price in the Office: {n}',
   no_valor: 'worth {v}', hero_online: 'Booked by themselves on the website', hero_pedido: 'Asked for information, then booked',
-  nota_pedidos: 'People who filled in a website form', nota_reservas: 'Cancelled ones not counted', nota_retorno: 'Value of the bookings, with VAT', nota_media: '{v} divided by {n} bookings with a price',
+  nota_pedidos: 'People who filled in a website form', nota_reservas: 'Cancelled ones not counted', nota_retorno: 'Value of the bookings', nota_media: '{v} divided by {n} bookings with a price',
   fonte: {
     booknow: 'Booked on the old website, came from BookNow', online: 'Booked and paid on the new website',
     salesforce: 'Information request, came from Salesforce', office: 'Information request, came straight into the Office',
@@ -158,7 +161,8 @@ const en: typeof pt = {
     ['Bookings', 'Requests that became bookings, plus website bookings by people who came from the ad. Cancelled ones are not counted.'],
   ],
   contas: [
-    ['Return', 'The value of the bookings, with VAT and after discounts. It is not the money received.'],
+    ['Return and total billed', 'The value of the bookings, after discounts. It is not the money received.'],
+    ['With and without VAT', 'VAT is taken out product by product, at each one\'s own rate (23% on experiences, 13% on menus). The button only changes the value of the bookings: money spent stays as the platform gives it. Gift cards from the old website are recorded without VAT (0%), so they are worth the same either way.'],
     ['Value of requests that became bookings', 'It is the value of the proposal. When there is none, the first booking the same person made afterwards is used.'],
     ['No price', 'Bookings without a value in the Office. They count as bookings, but not in the return or the average value.'],
     ['Dates', 'The day the person asked or booked, not the day of the visit.'],

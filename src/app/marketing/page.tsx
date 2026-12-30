@@ -29,7 +29,8 @@ export default function MarketingPage() {
   const t = useTextosMarketing()
   const td = useTextosDados()
   const { de, ate, camposPeriodo } = usePeriodo('marketing_periodo', 'd30')
-  const [{ canal }, mudar, pronto] = useFiltroGuardado<{ canal: Sitio | '' }>('marketing', { canal: '' })
+  const [{ canal, comIva }, mudar, pronto] = useFiltroGuardado<{ canal: Sitio | ''; comIva: boolean }>('marketing', { canal: '', comIva: false })
+  const iva = comIva ? t.com_iva : t.sem_iva
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
   const [campanhas, setCampanhas] = useState<CampanhaMarketing[]>([])
   const [linkedin, setLinkedin] = useState<Retrato | null>(null)
@@ -37,7 +38,7 @@ export default function MarketingPage() {
   useEffect(() => {
     fetch('/api/crm/marketing').then(r => (r.ok ? r.json() : Promise.reject())).then(j => { setCampanhas(j.campanhas); setLinkedin(j.linkedin); setLinhas(j.linhas) }).catch(() => setErro(true))
   }, [])
-  const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO() }, campanhas)
+  const d = linhas && dadosMarketing(linhas, { de, ate, canal, hoje: hojeISO(), semIva: !comIva }, campanhas)
   // Só há gasto e cliques dos sítios com a conta de anúncios ligada: nos outros mostra-se só o que é verdadeiro
   const comCustos = (linhas ?? []).filter(l => l.gasto || l.impressoes || l.cliques)
   const porLigar = CANAIS.filter(c => !comCustos.some(l => l.canal === c))
@@ -100,6 +101,12 @@ export default function MarketingPage() {
         <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-end gap-x-4 gap-y-3">
           <h1 className="mr-auto text-xl font-bold text-gray-900">{nome || t.resumo}</h1>
           {camposPeriodo}
+          <div role="group" aria-label={t.iva_grupo} className={`flex rounded-md border border-gray-300 overflow-hidden text-sm ${pronto ? '' : A_LER_FILTROS}`}>
+            {[false, true].map(v => (
+              <button key={String(v)} type="button" aria-pressed={comIva === v} onClick={() => mudar({ comIva: v })}
+                className={`px-3 py-1.5 whitespace-nowrap ${comIva === v ? 'bg-park-600 text-white font-semibold' : 'bg-white text-gray-700 hover:bg-gray-50'}`}>{v ? t.botao_com_iva : t.botao_sem_iva}</button>
+            ))}
+          </div>
           {d && (!d.compara || (custos && !d.comparaGasto)) && d.desde && (
             <p className="w-full text-xs text-gray-600">{t.sem_comparar.replace('{a}', dataPT(d.antesDe)).replace('{d}', dataPT(custos && !d.comparaGasto ? d.desdeGasto : d.desde))}</p>
           )}
@@ -111,7 +118,7 @@ export default function MarketingPage() {
             {!canal && (
               <Cartao titulo={t.sitios} nota={t.sitios_nota}>
                 <Tabela
-                  cabecas={[t.c_sitio, t.s_gasto, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, t.s_retorno, t.c_por_euro]}
+                  cabecas={[t.c_sitio, t.s_gasto, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, `${t.s_retorno} ${iva}`, t.c_por_euro]}
                   linhas={d.sitios.map(s => {
                     const semCustos = !comCustos.some(l => l.canal === s.canal)
                     return [
@@ -124,9 +131,9 @@ export default function MarketingPage() {
             )}
             {!d.campanhas.length ? <p className="py-16 text-center text-gray-500">{nome ? t.vazio_canal.replace('{c}', nome) : t.vazio}</p>
               : linkedinParado ? <p className="rounded-lg border border-gray-200 bg-white p-6 text-center text-gray-700">{t.li.parado.replace('{d}', ultimoDia('linkedin'))}</p>
-              : custos ? <Painel d={d} canal={canal} /> : <SoReais d={d} canal={canal} />}
+              : custos ? <Painel d={d} canal={canal} iva={iva} /> : <SoReais d={d} canal={canal} iva={iva} />}
             {canal === 'linkedin' && linkedin && <Linkedin r={linkedin} />}
-            {d.meses.some(m => m.gasto || m.leads || m.reservas) && <MesAMes d={d} custos={custos} />}
+            {d.meses.some(m => m.gasto || m.leads || m.reservas) && <MesAMes d={d} custos={custos} iva={iva} />}
             <Contas custos={custos} site={canal === 'website'} />
           </>}
       </main>
@@ -135,7 +142,7 @@ export default function MarketingPage() {
 }
 
 /** Os gráficos dos 12 meses em números, para se poder conferir */
-function MesAMes({ d, custos }: { d: DadosMarketing; custos: boolean }) {
+function MesAMes({ d, custos, iva }: { d: DadosMarketing; custos: boolean; iva: string }) {
   const t = useTextosMarketing()
   const { language } = useLanguage()
   const total = (n: 'gasto' | 'cliques' | 'leads' | 'reservas' | 'semValor' | 'retorno') => d.meses.reduce((s, m) => s + m[n], 0)
@@ -144,7 +151,7 @@ function MesAMes({ d, custos }: { d: DadosMarketing; custos: boolean }) {
     <Cartao titulo={t.mes_a_mes} nota={t.doze}>
       <Tabela
         excel="marketing-meses"
-        cabecas={[t.c_mes, ...(custos ? [t.s_gasto, t.cliques] : []), t.leads, t.reservas, t.c_sem_preco, t.s_retorno, t.media]}
+        cabecas={[t.c_mes, ...(custos ? [t.s_gasto, t.cliques] : []), t.leads, t.reservas, t.c_sem_preco, `${t.s_retorno} ${iva}`, t.media]}
         linhas={d.meses.map((m, i) => [`${nomeMes(m.mes, i, language).split(' ')[0]} ${m.mes.slice(0, 4)}`, ...(custos ? [euros(m.gasto), num(m.cliques)] : []), num(m.leads), num(m.reservas), num(m.semValor), euros(m.retorno), dinheiro(m.media)])}
         total={[t.total, ...(custos ? [euros(total('gasto')), num(total('cliques'))] : []), num(total('leads')), num(total('reservas')), num(total('semValor')), euros(total('retorno')), dinheiro(comPreco ? total('retorno') / comPreco : null)]}
       />
@@ -169,7 +176,7 @@ function Contas({ custos, site }: { custos: boolean; site: boolean }) {
 // O LinkedIn só dá as interações da campanha inteira, não por dia
 const interacoes = (canal: string, n: number) => (canal === 'linkedin' ? '—' : num(n))
 
-function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
+function Painel({ d, canal, iva }: { d: DadosMarketing; canal: Sitio | ''; iva: string }) {
   const t = useTextosMarketing()
   const { language } = useLanguage()
   const { resumo: r } = d
@@ -190,7 +197,7 @@ function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
         <section className="rounded-lg bg-gradient-to-br from-park-800 to-park-600 text-white p-5 flex flex-col">
           <p className="text-sm text-white/90">{t.por_euro_antes}</p>
           <p className="text-5xl font-extrabold tracking-tight mt-1">{r.porEuro === null ? '—' : euros(Math.round(r.porEuro * 100))}</p>
-          <p className="text-sm text-white/90 mt-1">{t.por_euro_depois}</p>
+          <p className="text-sm text-white/90 mt-1">{t.por_euro_depois} ({iva})</p>
           {r.semValor > 0 && <p className="text-xs text-white/90 mt-1">{t.sem_valor.replace('{n}', num(r.semValor))}</p>}
           {r.semRasto > 0 && <p className="text-xs text-white/90 mt-1">{t.li.sem_rasto.replace('{v}', euros(r.semRasto))}</p>}
           {porRender.length > 1 && (
@@ -206,7 +213,7 @@ function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
         </section>
         <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
           <Numero titulo={t.gasto} valor={euros(r.gasto)} nota={t.por_dia.replace('{v}', dinheiro(r.gasto / d.dias))} />
-          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
+          <Numero titulo={`${t.retorno} (${iva})`} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
           <Numero titulo={t.interacoes} valor={interacoes(canal, r.interacoes)} n={r.interacoes} antes={antes.interacoes} nota={canal === 'linkedin' ? t.li.so_total : r.semRasto > 0 ? t.li.sem_linkedin : t.interacoes_nota} />
           <Numero titulo={t.cliques} valor={num(r.cliques)} n={r.cliques} antes={antes.cliques} />
           <Numero titulo={t.por_clique} valor={dinheiro(r.porClique)} n={r.porClique} antes={antes.porClique} subirEBom={false} />
@@ -217,7 +224,7 @@ function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Cartao titulo={t.meses_dinheiro} nota={t.doze}><Colunas series={[t.s_retorno, t.s_gasto]} formato={redondo} dados={meses(m => [m.retorno, m.gasto])} /></Cartao>
+        <Cartao titulo={t.meses_dinheiro} nota={t.doze}><Colunas series={[`${t.s_retorno} ${iva}`, t.s_gasto]} formato={redondo} dados={meses(m => [m.retorno, m.gasto])} /></Cartao>
         <Cartao titulo={t.meses_cliques} nota={t.doze}><Colunas series={[t.cliques]} dados={meses(m => [m.cliques])} /></Cartao>
       </div>
 
@@ -237,7 +244,7 @@ function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
 
       <Cartao titulo={t.campanhas} nota={d.semNome ? t.sem_nome_nota : undefined}>
         <Tabela
-          cabecas={[t.c_campanha, t.s_gasto, t.c_viram, t.interacoes, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, t.s_retorno, t.c_por_euro]}
+          cabecas={[t.c_campanha, t.s_gasto, t.c_viram, t.interacoes, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, `${t.s_retorno} ${iva}`, t.c_por_euro]}
           linhas={d.campanhas.map(c => [
             <div key={c.id} className="min-w-[11rem]">
               <p className="font-medium">{c.nome || t.sem_campanha}</p>
@@ -253,12 +260,12 @@ function Painel({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
 }
 
 /** O site e os anúncios com a conta por ligar: só os pedidos e as reservas que o Office sabe de onde vieram. */
-function SoReais({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
+function SoReais({ d, canal, iva }: { d: DadosMarketing; canal: Sitio | ''; iva: string }) {
   const t = useTextosMarketing()
   const { language } = useLanguage()
   const { resumo: r } = d
   const antes: Partial<DadosMarketing['antes']> = d.compara ? d.antes : {}
-  const meses = d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: [m.leads, m.reservas] }))
+  const meses = d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: [m.leads, m.reservas], extra: euros(m.retorno) }))
   const site = canal === 'website'
   const vieram = canal ? t.so_reais_de.replace('{c}', t.canais[canal]) : t.so_reais
   const nome = (c: { nome: string }) => t.site[c.nome] ?? (c.nome || t.sem_campanha)
@@ -272,7 +279,7 @@ function SoReais({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
         <section className="rounded-lg bg-gradient-to-br from-park-800 to-park-600 text-white p-5">
           <p className="text-sm text-white/90">{vieram}</p>
           <p className="text-5xl font-extrabold tracking-tight mt-1">{num(r.reservas)}</p>
-          <p className="text-sm text-white/90 mt-1">{t.no_valor.replace('{v}', euros(r.retorno))}</p>
+          <p className="text-sm text-white/90 mt-1">{t.no_valor.replace('{v}', euros(r.retorno))} ({iva})</p>
           {site && (
             <ul className="mt-3 space-y-1 text-sm">
               <li className="flex justify-between gap-3 rounded-md bg-white/10 px-3 py-1.5"><span>{t.hero_online}</span><b>{num(online)}</b></li>
@@ -284,20 +291,20 @@ function SoReais({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
         <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
           <Numero titulo={t.leads} valor={num(r.leads)} n={r.leads} antes={antes.leads} nota={site ? t.nota_pedidos : undefined} />
           <Numero titulo={t.reservas} valor={num(r.reservas)} n={r.reservas} antes={antes.reservas} nota={t.nota_reservas} />
-          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.nota_retorno} />
+          <Numero titulo={`${t.retorno} (${iva})`} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.nota_retorno} />
           {/* No site quase todos reservam sem pedir nada antes: a parte dos pedidos que virou reserva não se tira daqui */}
-          {site ? <Numero titulo={t.media} valor={dinheiro(r.media)} nota={t.nota_media.replace('{v}', euros(r.retorno)).replace('{n}', num(r.reservas - r.semValor))} />
+          {site ? <Numero titulo={`${t.media} (${iva})`} valor={dinheiro(r.media)} nota={t.nota_media.replace('{v}', euros(r.retorno)).replace('{n}', num(r.reservas - r.semValor))} />
             : <Numero titulo={t.viraram} valor={r.leads ? pct(Math.min(r.reservas, r.leads) / r.leads) : '—'} />}
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        <div className="lg:col-span-2"><Cartao titulo={t.meses_pedidos} nota={t.doze}><Colunas series={[t.leads, t.reservas]} dados={meses} /></Cartao></div>
+        <div className="lg:col-span-2"><Cartao titulo={t.meses_pedidos} nota={t.doze}><Colunas series={[t.leads, t.reservas]} extra={`${t.faturado} ${iva}`} dados={meses} /></Cartao></div>
         <Cartao titulo={t.canal_reservas}><Barras percentagem dados={barras(c => c.reservas)} /></Cartao>
       </div>
       <Cartao titulo={site ? t.site_linhas : t.campanhas}>
         <Tabela
           excel="marketing"
-          cabecas={[site ? t.c_como : t.c_campanha, t.leads, t.reservas, t.c_parte, t.c_sem_preco, t.s_retorno, t.media]}
+          cabecas={[site ? t.c_como : t.c_campanha, t.leads, t.reservas, t.c_parte, t.c_sem_preco, `${t.s_retorno} ${iva}`, t.media]}
           linhas={d.campanhas.map(c => [
             <div key={c.id} className="min-w-[11rem]"><p className="font-medium">{nome(c)}</p>{site && <p className="text-xs text-gray-500">{fonte(c)}</p>}{!canal && <p className="text-xs text-gray-500">{t.canais[c.canal]}</p>}</div>,
             num(c.leads), num(c.reservas), pct(r.reservas ? c.reservas / r.reservas : null), num(c.semValor), euros(c.retorno), dinheiro(c.media),
@@ -305,7 +312,7 @@ function SoReais({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
           total={[t.total, num(r.leads), num(r.reservas), pct(r.reservas ? 1 : null), num(r.semValor), euros(r.retorno), dinheiro(r.media)]}
         />
       </Cartao>
-      <Cartao titulo={t.canal_retorno}><Barras percentagem formato={euros} dados={barras(c => c.retorno)} /></Cartao>
+      <Cartao titulo={`${t.canal_retorno} (${iva})`}><Barras percentagem formato={euros} dados={barras(c => c.retorno)} /></Cartao>
     </div>
   )
 }

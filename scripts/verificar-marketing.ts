@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { comValorDaReserva, dadosMarketing, linhasDoOffice, type LinhaMarketing } from '../src/lib/crm/marketing'
 
 const linha = (dia: string, campanha: string, canal: LinhaMarketing['canal'], gasto: number, cliques: number, retorno: number): LinhaMarketing =>
-  ({ dia, campanha, canal, gasto, cliques, retorno, impressoes: cliques * 50, interacoes: cliques * 2, leads: 0, reservas: retorno ? 1 : 0, semValor: 0 })
+  ({ dia, campanha, canal, gasto, cliques, retorno, liquido: Math.round(retorno / 1.23), impressoes: cliques * 50, interacoes: cliques * 2, leads: 0, reservas: retorno ? 1 : 0, semValor: 0 })
 const linhas = [
   linha('2026-11-25', 'A', 'meta', 500, 10, 0),
   linha('2026-12-01', 'A', 'meta', 1000, 40, 6000),
@@ -67,6 +67,11 @@ assert.deepEqual([verReal('website').resumo.leads, verReal('website').resumo.res
 assert.equal(verReal('meta').sitios.find(s => s.canal === 'website')!.reservas, 2, 'a tabela de todos os sítios não muda com o separador')
 const r2 = dadosMarketing(real, { de: '2026-12-01', ate: '2026-12-31', canal: 'chatgpt', hoje: '2026-12-21' }).resumo
 assert.deepEqual([r2.leads, r2.reservas, r2.retorno, r2.porEuro], [1, 1, 8000, null])
+
+// Sem IVA, cada produto com a sua taxa e depois do desconto da reserva: (12300 a 23% + 11300 a 13%) menos metade
+const comMenu = linhasDoOffice([], [{ createdAt: '2026-12-04T10:00:00Z', origem: 'website', tipo: 'kids_party', descontoCentimos: 11800, linhas: [{ quantidade: 1, precoCentimos: 12300, taxaIva: 23 }, { quantidade: 2, precoCentimos: 5650, taxaIva: 13 }] }])
+const iva = (semIva: boolean) => { const x = dadosMarketing(comMenu, { de: '2026-12-01', ate: '2026-12-31', canal: 'website', hoje: '2026-12-21', semIva }); return [x.resumo.retorno, x.meses[11].retorno, x.campanhas[0].retorno] }
+assert.deepEqual([iva(false), iva(true)], [[11800, 11800, 11800], [10000, 10000, 10000]])
 
 // Leads do Salesforce: contam na campanha que usava o formulário, e o preço vem da reserva que a mesma pessoa fez a seguir
 const preco = [{ quantidade: 1, precoCentimos: 5000, taxaIva: 23 }]
