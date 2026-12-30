@@ -58,7 +58,7 @@ export default function FinanceiraPage() {
   }, [de, ate, pronto, vez])
   // Mostra-se logo o que está guardado e, por trás, vão-se buscar as faturas novas ao Cloudware
   useEffect(() => {
-    fetch('/api/crm/financas', { method: 'POST' }).then(r => (r.ok ? r.json() : Promise.reject())).then(() => { setCloudware('ok'); reler() }).catch(() => setCloudware('erro'))
+    fetch('/api/crm/financas', { method: 'POST' }).then(r => (r.ok ? r.json() : Promise.reject())).then(j => { setCloudware('ok'); if (j.novas) reler() }).catch(() => setCloudware('erro'))
   }, [reler])
 
   const abrir = (a: Aba) => { mudar({ aba: a }); window.scrollTo(0, 0) }

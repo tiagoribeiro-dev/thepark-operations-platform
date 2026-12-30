@@ -5,7 +5,7 @@ import Produto from '@/models/crm/Produto'
 import { SEM_TESTES } from './testes'
 import { diaLisboa } from './estatisticas'
 import { faturadoNoMes } from './faturacao'
-import { comComissao, vendasPagas } from './comissoes'
+import { comComissao, vendasPagas, type Faturado } from './comissoes'
 
 export const mesAtual = () => diaLisboa(new Date()).slice(0, 7)
 
@@ -16,7 +16,7 @@ const faturado = (mes: string) => {
 }
 
 /** As vendas pagas desde o início do ano com a comissão de cada uma, e o que o The Park faturou no mês. Sem pessoa = da equipa toda. */
-export async function dadosDoAno(mes: string, pessoa?: string) {
+export async function dadosDoAno(mes: string, pessoa?: string, lerFaturado: (mes: string) => Promise<Faturado> = faturado) {
   const ano = mes.slice(0, 4)
   const [bookings, produtos]: any[] = await Promise.all([
     // Conta quando o cliente paga, por isso procura-se pelos pagamentos (desde o dia anterior, por causa do fuso horário)
@@ -28,6 +28,6 @@ export async function dadosDoAno(mes: string, pessoa?: string) {
   const vendas = vendasPagas(bookings, produto => porId.get(String(produto)) as any).filter(v => v.mes.startsWith(ano) && (!pessoa || v.pessoa === pessoa))
   // O bar é sempre a mesma percentagem: só os meses com experiências precisam do que se faturou
   const meses = Array.from(new Set([mes, ...vendas.filter(v => v.tipo !== 'bar' && v.tipo !== 'fora').map(v => v.mes)]))
-  const porMes = Object.fromEntries(await Promise.all(meses.map(async m => [m, await faturado(m)] as const)))
+  const porMes = Object.fromEntries(await Promise.all(meses.map(async m => [m, await lerFaturado(m)] as const)))
   return { total: porMes[mes].reduce((s, d) => s + d.centimos, 0), vendas: comComissao(vendas, porMes) }
 }

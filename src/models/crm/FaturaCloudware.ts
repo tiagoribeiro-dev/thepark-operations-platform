@@ -7,6 +7,7 @@ const FaturaCloudwareSchema = new Schema(
     _id: { type: Number, required: true }, // o id do documento no Cloudware
     numero: { type: String, required: true },
     dia: { type: String, required: true, index: true }, // AAAA-MM-DD
+    quando: { type: String, default: '' }, // AAAA-MM-DD HH:MM:SS em Lisboa: decide o escalão das comissões
     anulada: { type: Boolean, default: false },
     bruto: { type: Number, required: true },
     liquido: { type: Number, required: true },

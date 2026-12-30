@@ -39,13 +39,14 @@ export async function GET(req: Request) {
   }
 }
 
-// POST -> vai ao Cloudware buscar as faturas novas (no máximo de 10 em 10 minutos). { vistaEm }
+// POST -> vai ao Cloudware buscar as faturas novas (no máximo de 10 em 10 minutos). { novas }: se foi mesmo lá
 export async function POST() {
   const { erro } = await exigirAdmin()
   if (erro) return erro
   try {
     await ligarBD()
-    return NextResponse.json({ vistaEm: await atualizarFaturas() })
+    const agora = new Date()
+    return NextResponse.json({ novas: (await atualizarFaturas(agora)) === agora })
   } catch (e) {
     console.error('Erro ao ler as faturas do Cloudware:', e)
     return NextResponse.json({ error: 'cloudware' }, { status: 502 })

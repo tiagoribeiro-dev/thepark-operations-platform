@@ -14,6 +14,7 @@ import { IDS_EXCLUIDOS, centimosAPagar, juntarLivros } from '@/lib/horas/regras'
 import { categoriasDosProdutos, documentosEntre, lerDocumento } from './faturacao'
 import { dadosDoAno } from './comissoesDoAno'
 import { outroMes } from './comissoes'
+import { semEspacos } from './documentos'
 import { diaLisboa } from './estatisticas'
 import { totais } from './precos'
 import { SEM_TESTES } from './testes'
@@ -69,11 +70,16 @@ async function minutosPorDia(de: string, ate: string) {
   return Array.from(soma, ([dia, minutos]) => ({ dia, minutos }))
 }
 
+/** O mesmo que faturadoNoMes, mas da cópia: o Cloudware leva uns 6 segundos a responder */
+export const faturadoGuardado = async (mes: string) =>
+  (await FaturaCloudware.find({ dia: { $gte: `${mes}-01`, $lte: `${mes}-31` }, anulada: false }).select('numero quando liquido').lean<any[]>())
+    .map(f => ({ quando: f.quando as string, centimos: f.liquido as number, numero: semEspacos(f.numero) }))
+
 /** As comissões de quem as recebe (os hosts), no dia em que o cliente pagou. O Office só as conta desde dezembro de 2026. */
 async function comissoes(de: string, ate: string) {
   const anos: string[] = []
   for (let a = Math.max(2026, Number(de.slice(0, 4))); a <= Number(ate.slice(0, 4)); a++) anos.push(String(a))
-  const [equipa, ...porAno] = await Promise.all([getEmployees(), ...anos.map(a => dadosDoAno(a === ate.slice(0, 4) ? ate.slice(0, 7) : `${a}-12`))])
+  const [equipa, ...porAno] = await Promise.all([getEmployees(), ...anos.map(a => dadosDoAno(a === ate.slice(0, 4) ? ate.slice(0, 7) : `${a}-12`, undefined, faturadoGuardado))])
   const recebem = new Set(equipa.filter(e => !foraDoHorario(e.role)).map(e => e.id))
   return porAno.flatMap(a => a.vendas).filter(v => v.valor && recebem.has(v.pessoa)).map(v => ({ dia: v.pagoEm, custo: 'comissoes' as const, valor: v.valor }))
 }

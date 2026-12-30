@@ -46,7 +46,7 @@ export function lerFatura(d: any, categoriaDe: (produto: number) => string | und
   const bruto = repartir(itens.map(i => cent(i.amounts.gross_total)), cent(d.amount_gross))
   const liquido = repartir(itens.map(i => cent(i.amounts.net_total)), cent(d.amount_net))
   return {
-    _id: Number(d.id), numero: String(d.number), dia: String(d.date).slice(0, 10), anulada: (typeof d.status === 'object' ? d.status?.id : d.status) === 'A',
+    _id: Number(d.id), numero: String(d.number), dia: String(d.date).slice(0, 10), quando: `${String(d.date).slice(0, 10)} ${String(d.local_time ?? '').slice(11)}`, anulada: (typeof d.status === 'object' ? d.status?.id : d.status) === 'A',
     bruto: sinal * cent(d.amount_gross), liquido: sinal * cent(d.amount_net),
     porPagar: sinal > 0 ? cent(d.debt?.unpaid) : 0, vence: String(d.date_due ?? '').slice(0, 10),
     taxas: (d.taxes ?? []).map((t: any) => ({ taxa: Number(t.rate), base: sinal * cent(t.base), iva: sinal * cent(t.amount) })),

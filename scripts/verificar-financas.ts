@@ -12,9 +12,10 @@ for (const [titulo, categoria, grupo] of [
 ] as const) assert.equal(grupoDe(titulo, categoria), grupo, titulo)
 
 // Fatura com desconto geral: os produtos somam o total do documento, ao cêntimo; a nota de crédito desconta
-const doc = { id: 1, number: 'FT 01/1', date: '2026-12-10', date_due: '2026-12-20', status: 'N', amount_gross: '100.00', amount_net: '83.00', debt: { unpaid: '40.00' }, taxes: [{ rate: 23, base: '60.00', amount: '13.80' }, { rate: 13, base: '23.00', amount: '2.99' }],
+const doc = { id: 1, number: 'FT 01/1', date: '2026-12-10', local_time: '2026-12-10 19:25:02', date_due: '2026-12-20', status: 'N', amount_gross: '100.00', amount_net: '83.00', debt: { unpaid: '40.00' }, taxes: [{ rate: 23, base: '60.00', amount: '13.80' }, { rate: 13, base: '23.00', amount: '2.99' }],
   items: [1, 2, 3].map(id => ({ id, qty: 1, title: 'x', amounts: { gross_total: '40.00', net_total: '33.33' } })) }
 const f = lerFatura(doc, () => 'Experiência')
+assert.equal(f.quando, '2026-12-10 19:25:02')
 assert.equal(f.itens.reduce((s, i) => s + i.bruto, 0), 10000)
 assert.equal(f.itens.reduce((s, i) => s + i.liquido, 0), 8300)
 assert.equal(f.porPagar, 4000)
