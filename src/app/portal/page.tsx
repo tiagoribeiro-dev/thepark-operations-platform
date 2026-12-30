@@ -27,12 +27,14 @@ import {
   CalendarDaysIcon,
   MegaphoneIcon,
   BookOpenIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import { sair } from '@/app/components/SairParado'
 import MinhasTarefas from './MinhasTarefas'
+import { DONO } from '@/lib/seguranca'
 import { HREF, GRUPOS, quadradosVisiveis, normalizarRole, eGestor, foraDoHorario, type Quadrado } from '@/lib/permissoes'
 
 type Chave = keyof (typeof translations)['pt']
@@ -66,8 +68,9 @@ const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 const MANUAL: Cartao = { href: '/manual', icon: BookOpenIcon, title: 'manual_card', desc: 'manual_card_desc' }
 
 // Admins e managers: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
-type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao' | 'manual'
-const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }[] = [
+type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao' | 'manual' | 'seguranca'
+type Botao = { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }
+const SECOES: Botao[] = [
   {
     id: 'rh',
     icon: BriefcaseIcon,
@@ -93,6 +96,9 @@ const SECOES: { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cart
   },
   { id: 'manual', ...MANUAL, cartoes: [MANUAL] },
 ]
+// Só para a conta que trata do Office
+const SEGURANCA: Cartao = { href: '/seguranca', icon: LockClosedIcon, title: 'sec_seguranca', desc: 'sec_seguranca_desc' }
+const SECOES_DONO: Botao[] = [...SECOES, { id: 'seguranca', ...SEGURANCA, cartoes: [SEGURANCA] }]
 
 export default function PortalPage() {
   const router = useRouter()
@@ -105,7 +111,7 @@ export default function PortalPage() {
   const cartoesFuncionario = [...quadradosVisiveis(session?.user?.role, session?.user?.permissions).map(cartao), MANUAL]
   // O manager tem as mesmas secções dos admins, só com o que pode ver; uma secção com um só botão abre-o logo
   const comSecoes = eGestor(session?.user?.role)
-  const secoes = isAdmin ? SECOES : SECOES
+  const secoes = isAdmin ? (session?.user?.id === DONO ? SECOES_DONO : SECOES) : SECOES
     .map(s => ({ ...s, cartoes: s.cartoes.filter(c => cartoesFuncionario.some(v => v.href === c.href)) }))
     .filter(s => s.cartoes.length > 0)
     .map(s => (s.cartoes.length === 1 ? { ...s, ...s.cartoes[0] } : s))

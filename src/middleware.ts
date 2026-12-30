@@ -2,8 +2,23 @@
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
 import { bookingsSoGestores, crmSoGestores, eGestor, podeVer, quadradoDaPagina } from "@/lib/permissoes"
+import { DONO, eSonda } from "@/lib/seguranca"
+
+// Quem já foi registado nesta hora a procurar falhas: um só programa faz centenas de pedidos seguidos
+const sondas = new Map<string, number>()
 
 export async function middleware(req: NextRequest) {
+  // 0. Quem procura falhas (/.env, /wp-login.php...) leva "não existe" e fica na página Segurança, uma vez por hora
+  if (eSonda(req.nextUrl.pathname)) {
+    const ip = req.headers.get('x-forwarded-for') ?? ''
+    if (Date.now() - (sondas.get(ip) ?? 0) < 60 * 60 * 1000) return new NextResponse(null, { status: 404 })
+    if (sondas.size > 1000) sondas.clear()
+    sondas.set(ip, Date.now())
+    const headers = new Headers(req.headers)
+    headers.set('x-sonda', req.nextUrl.pathname)
+    return NextResponse.rewrite(new URL('/api/seguranca/sonda', req.url), { request: { headers } })
+  }
+
   // 1. Obter o token
   const token = await getToken({ req, secret: process.env.NEXTAUTH_SECRET })
   
@@ -47,6 +62,9 @@ export async function middleware(req: NextRequest) {
   if (crmSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/crm', req.url))
 
   if (bookingsSoGestores(pathname) && !eGestor(token?.role)) return NextResponse.redirect(new URL('/bookings', req.url))
+
+  // A página Segurança é só da conta que trata do Office
+  if (/^\/seguranca(\/|$)/.test(pathname) && token?.id !== DONO) return NextResponse.redirect(new URL('/portal?error=NaoAutorizado', req.url))
 
   const resposta = NextResponse.next()
   // E: O browser não guarda as páginas de dentro: depois de sair, "voltar atrás" vem sempre cá pedir outra vez
