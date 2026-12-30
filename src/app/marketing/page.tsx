@@ -232,7 +232,7 @@ function Painel({ d, canal, iva, soLinkedin, children }: Vista) {
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 xl:grid-cols-4 gap-3">
-        <Numero titulo={t.gasto} valor={euros(r.gasto)} nota={t.por_dia.replace('{v}', dinheiro(r.gasto / d.dias))} />
+        <Numero titulo={t.gasto} valor={euros(r.gasto)} nota={t.por_dia.replace('{v}', dinheiro(r.gasto / d.diasComGasto))} />
         <Numero titulo={t.leads} valor={naoSeSabe ? '—' : num(r.leads)} n={r.leads} antes={antes.leads} nota={naoSeSabe ? t.li.nao_se_sabe : r.porLead === null ? undefined : `${t.c_por_pedido}: ${dinheiro(r.porLead)}`} />
         <Numero titulo={t.reservas} valor={naoSeSabe ? '—' : num(r.reservas)} n={r.reservas} antes={antes.reservas} nota={naoSeSabe ? t.li.nao_se_sabe : r.semValor > 0 ? t.sem_preco_n.replace('{n}', num(r.semValor)) : undefined} />
         <Numero titulo={`${t.retorno} (${iva})`} valor={naoSeSabe ? '—' : euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={naoSeSabe ? t.li.nao_se_sabe : t.retorno_nota} />

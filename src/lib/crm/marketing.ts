@@ -66,8 +66,11 @@ export function dadosMarketing(lidas: LinhaMarketing[], { de, ate, canal, hoje, 
   const completos = canal ? doCanal : doCanal.filter(l => l.canal !== 'linkedin')
   const desde = primeiro(completos)
   const desdeGasto = primeiro(completos.filter(l => l.gasto || l.impressoes || l.cliques))
+  // O gasto por dia só conta os dias desde que há gasto: antes disso não é 0, não se sabe
+  const comGasto = primeiro(doCanal.filter(l => l.gasto))
   return {
     dias, desde, desdeGasto, antesDe,
+    diasComGasto: comGasto > de && comGasto <= fim ? diasEntre(comGasto, fim) : dias,
     compara: !!desde && desde <= antesDe,
     comparaGasto: !!desdeGasto && desdeGasto <= antesDe,
     semNome: agora.some(l => l.gasto && semNome.has(l.canal)),

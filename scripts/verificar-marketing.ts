@@ -35,6 +35,8 @@ assert.equal(dadosMarketing([linha('2026-12-22', 'L', 'linkedin', 1000, 10, 500)
 assert.deepEqual([semSaber({ canal: 'linkedin', ...comLinkedin('linkedin') }), semSaber({ canal: '', ...comLinkedin('') })], [true, false], 'anúncios antigos do LinkedIn: não se sabe que pedidos trouxeram')
 const semPreco = (semValor: number) => dadosMarketing([{ ...linha('2026-12-01', 'A', 'meta', 1000, 10, 0), reservas: 2, retorno: semValor < 2 ? 500 : 0, semValor }], { de: '2026-12-01', ate: '2026-12-31', canal: '', hoje: '2026-12-09' }).resumo.porEuro
 assert.deepEqual([semPreco(2), semPreco(1)], [null, 0.5], 'sem o preço de nenhuma reserva não se sabe quanto rendeu')
+const diasGasto = (de: string) => dadosMarketing([linha('2026-12-05', 'A', 'meta', 1000, 10, 0)], { de, ate: '2026-12-31', canal: 'meta', hoje: '2026-12-09' }).diasComGasto
+assert.deepEqual([diasGasto('2026-12-01'), diasGasto('2026-12-08')], [5, 2], 'o gasto por dia conta só desde o primeiro dia com gasto')
 const antigo = [...linhas, linha('2025-03-28', 'L', 'linkedin', 9000, 30, 0)]
 const desdeQuando = (canal: string) => { const x = dadosMarketing(antigo, { de: '2026-06-01', ate: '2026-06-30', canal, hoje: '2026-12-31' }); return [x.desdeGasto, x.comparaGasto] }
 assert.deepEqual([desdeQuando(''), desdeQuando('linkedin')], [['2026-11-25', false], ['2025-03-28', true]], 'os dados antigos do LinkedIn não chegam para comparar o geral')
