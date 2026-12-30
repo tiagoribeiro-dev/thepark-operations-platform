@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { foraDoHorario, normalizarRole } from '@/lib/permissoes'

@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { ArrowRightIcon, ChevronLeftIcon, ChevronRightIcon, LockClosedIcon, CheckCircleIcon, FunnelIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline'

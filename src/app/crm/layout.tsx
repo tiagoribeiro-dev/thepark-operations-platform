@@ -34,14 +34,16 @@ export default function CrmLayout({ children }: { children: React.ReactNode }) {
   const t = translations[language]
   const gestor = eGestor(useSession().data?.user?.role)
 
-  // Quantas leads novas chegaram a esta pessoa (volta a ver de minuto a minuto)
+  // Quantas leads novas chegaram a esta pessoa (volta a ver de minuto a minuto, se a página estiver à vista)
   const [novas, setNovas] = useState(0)
   useEffect(() => {
     const ler = () => { fetch('/api/crm/avisos').then(r => (r.ok ? r.json() : [])).then(l => setNovas(l.length)).catch(() => {}) }
     ler()
-    const id = setInterval(ler, 60_000)
+    const seVista = () => { if (!document.hidden) ler() }
+    const id = setInterval(seVista, 60_000)
     window.addEventListener(MUDOU, ler)
-    return () => { clearInterval(id); window.removeEventListener(MUDOU, ler) }
+    document.addEventListener('visibilitychange', seVista)
+    return () => { clearInterval(id); window.removeEventListener(MUDOU, ler); document.removeEventListener('visibilitychange', seVista) }
   }, [])
 
   const ativo = (href: string) => (href === '/crm' ? pathname === '/crm' : pathname.startsWith(href))

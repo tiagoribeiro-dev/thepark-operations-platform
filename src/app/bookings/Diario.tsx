@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import {

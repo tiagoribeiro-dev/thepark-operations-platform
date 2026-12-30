@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { Fragment, useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useSession } from 'next-auth/react'
 import { eGestor } from '@/lib/permissoes'

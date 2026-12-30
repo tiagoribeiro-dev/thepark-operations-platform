@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ArrowPathIcon, PhoneIcon, XMarkIcon } from '@heroicons/react/24/outline'

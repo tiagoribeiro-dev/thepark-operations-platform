@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { Fragment, useEffect, useState } from 'react'
 import { ChevronRightIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'

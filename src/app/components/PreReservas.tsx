@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { useEffect, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { CheckCircleIcon, ClockIcon, LockOpenIcon } from '@heroicons/react/24/outline'

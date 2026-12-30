@@ -1,12 +1,15 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   poweredByHeader: false, // não anunciar que o site corre em Next.js
+  images: { unoptimized: true }, // só o logótipo (9 KB) usa next/image: fica guardado no aparelho em vez de ser pedido em cada página
   // As leads chamavam-se Enquiries
   async redirects() {
     return [{ source: '/crm/enquiries/:path*', destination: '/crm/leads/:path*', permanent: false }]
   },
   async headers() {
     return [
+      // As imagens da pasta public ficam um dia no aparelho
+      { source: '/:imagem(the-park-logo\\.png|manual/.+|email/.+)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
       {
         source: '/:path*',
         headers: [

@@ -1,5 +1,5 @@
 'use client'
-import Link from 'next/link'
+import Link from '@/app/components/LinkLista'
 import { useLanguage } from '@/context/LanguageContext'
 import type { DadosLeads } from '@/lib/crm/dadosDashboards'
 import { Barras, Cartao, Colunas, Numero, Tabela, num, pct } from '../Graficos'
