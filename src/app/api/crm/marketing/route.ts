@@ -5,7 +5,7 @@ import Enquiry from '@/models/crm/Enquiry'
 import Booking from '@/models/crm/Booking'
 import CampanhaAnuncio from '@/models/crm/CampanhaAnuncio'
 import GastoAnuncio from '@/models/crm/GastoAnuncio'
-import { CANAIS, comValorDaReserva, ganha, linhasDoOffice } from '@/lib/crm/marketing'
+import { CANAIS, SITIOS, comValorDaReserva, ganha, linhasDoOffice } from '@/lib/crm/marketing'
 
 export const dynamic = 'force-dynamic'
 
@@ -16,8 +16,8 @@ export async function GET() {
   try {
     await ligarBD()
     const [leads, reservas, gastos, campanhas] = await Promise.all([
-      Enquiry.find({ origem: { $in: CANAIS } }).select('createdAt origem fase cliente proveniencia.campanha linhas').lean<any[]>(),
-      Booking.find({ 'proveniencia.canal': { $in: CANAIS } }).select('createdAt estado proveniencia linhas descontoCentimos').lean<any[]>(),
+      Enquiry.find({ origem: { $in: SITIOS } }).select('createdAt origem fase cliente proveniencia.campanha proveniencia.formulario linhas').lean<any[]>(),
+      Booking.find({ $or: [{ origem: 'website' }, { 'proveniencia.canal': { $in: CANAIS } }] }).select('createdAt estado origem tipo proveniencia linhas descontoCentimos').lean<any[]>(),
       GastoAnuncio.find().select('-_id').lean<any[]>(),
       CampanhaAnuncio.find().select('-_id').lean<any[]>(),
     ])

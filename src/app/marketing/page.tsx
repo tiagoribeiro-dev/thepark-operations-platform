@@ -2,29 +2,31 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, ChevronRightIcon, InformationCircleIcon } from '@heroicons/react/24/outline'
+import { ArrowTrendingDownIcon, ArrowTrendingUpIcon, BriefcaseIcon, ChartBarIcon, ChatBubbleLeftRightIcon, ChevronRightIcon, GlobeAltIcon, HandThumbUpIcon, InformationCircleIcon, MagnifyingGlassIcon, MusicalNoteIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
-import { CANAIS, dadosMarketing, type CampanhaMarketing, type DadosMarketing, type LinhaMarketing } from '@/lib/crm/marketing'
-import { useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
+import { CANAIS, SITIOS, dadosMarketing, type CampanhaMarketing, type DadosMarketing, type LinhaMarketing, type Sitio } from '@/lib/crm/marketing'
+import { A_LER_FILTROS, useFiltroGuardado } from '@/lib/crm/filtrosGuardados'
 import BotaoSair from '@/app/components/BotaoSair'
 import LanguageSwitcher from '@/app/components/LanguageSwitcher'
 import Voltar from '@/app/components/Voltar'
 import { euros, hojeISO } from '@/app/bookings/textos'
 import { nomeMes } from '@/app/crm/dashboards/PainelLeads'
 import { Barras, Cartao, Colunas, Numero, Tabela, num, pct } from '@/app/crm/Graficos'
-import { campo, usePeriodo } from '@/app/crm/Periodo'
+import { usePeriodo } from '@/app/crm/Periodo'
 import { useTextosDados } from '@/app/crm/textosDados'
 import { useTextosMarketing } from './textos'
 
 const dinheiro = (n: number | null) => (n === null ? '—' : euros(Math.round(n)))
 const redondo = (n: number) => (n / 100).toLocaleString('pt-PT', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
 
-// Marketing: o resumo das campanhas. Pedidos e reservas vêm do Office; gasto e cliques quando se ligarem as contas dos anúncios.
+const ICONES = { meta: HandThumbUpIcon, google_ads: MagnifyingGlassIcon, linkedin: BriefcaseIcon, chatgpt: ChatBubbleLeftRightIcon, tiktok: MusicalNoteIcon, website: GlobeAltIcon }
+
+// Marketing: o geral dos anúncios e um separador para cada sítio. Pedidos e reservas vêm do Office; gasto e cliques, das contas dos anúncios já ligadas.
 export default function MarketingPage() {
   const t = useTextosMarketing()
   const td = useTextosDados()
   const { de, ate, camposPeriodo } = usePeriodo('marketing_periodo', 'd30')
-  const [{ canal }, mudar] = useFiltroGuardado('marketing', { canal: '' })
+  const [{ canal }, mudar, pronto] = useFiltroGuardado<{ canal: Sitio | '' }>('marketing', { canal: '' })
   const [linhas, setLinhas] = useState<LinhaMarketing[] | null>(null)
   const [campanhas, setCampanhas] = useState<CampanhaMarketing[]>([])
   const [erro, setErro] = useState(false)
@@ -36,6 +38,7 @@ export default function MarketingPage() {
   const comCustos = (linhas ?? []).filter(l => l.gasto || l.impressoes || l.cliques)
   const porLigar = CANAIS.filter(c => !comCustos.some(l => l.canal === c))
   const custos = comCustos.some(l => !canal || l.canal === canal)
+  const nome = canal && t.canais[canal]
   const ultimoDia = comCustos.reduce((u, l) => (l.dia > u ? l.dia : u), '')
 
   return (
@@ -55,37 +58,62 @@ export default function MarketingPage() {
           <BotaoSair className="border border-white/60 hover:bg-white/10" />
           <LanguageSwitcher />
         </div>
+        <nav aria-label={t.sitios} className={`max-w-[1920px] mx-auto flex gap-1 -mb-px px-3 sm:px-4 overflow-x-auto ${pronto ? '' : A_LER_FILTROS}`}>
+          {(['', ...SITIOS] as const).map(s => {
+            const Icone = s ? ICONES[s] : ChartBarIcon
+            return (
+              <button key={s} type="button" onClick={() => mudar({ canal: s })} aria-current={canal === s ? 'page' : undefined}
+                className={`flex items-center gap-1.5 px-4 py-2 text-sm rounded-t-xl whitespace-nowrap transition ${canal === s ? 'bg-gray-100 text-park-800 font-semibold' : 'text-white/85 hover:bg-white/10'}`}>
+                <Icone className="h-4 w-4" />{s ? t.canais[s] : t.geral}
+              </button>
+            )
+          })}
+        </nav>
       </header>
 
       <main className="p-3 sm:p-4 max-w-[1920px] mx-auto space-y-4">
-        {linhas && porLigar.length > 0 && (
+        {linhas && (
           <div className="rounded-lg border border-park-100 bg-park-50 text-gray-800 p-4 flex gap-3">
             <InformationCircleIcon className="h-6 w-6 shrink-0 text-park-600" />
             <div className="text-sm">
-              <p>{ultimoDia ? t.aviso_parte.replace('{d}', ultimoDia.split('-').reverse().join('/')) : t.aviso}</p>
-              <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
-                <li className="font-semibold">{t.por_ligar}</li>
-                {porLigar.map(c => <li key={c} className="rounded-full bg-white border border-park-100 px-2 py-0.5">{t.canais[c]}</li>)}
-              </ul>
+              <p>{canal === 'website' ? t.aviso_site
+                : canal && !custos ? t.aviso_canal.replace('{c}', nome)
+                : ultimoDia ? t.aviso_parte.replace('{d}', ultimoDia.split('-').reverse().join('/')) : t.aviso}</p>
+              {!canal && porLigar.length > 0 && (
+                <ul className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+                  <li className="font-semibold">{t.por_ligar}</li>
+                  {porLigar.map(c => <li key={c} className="rounded-full bg-white border border-park-100 px-2 py-0.5">{t.canais[c]}</li>)}
+                </ul>
+              )}
             </div>
           </div>
         )}
 
         <div className="bg-white rounded-lg border border-gray-200 p-4 flex flex-wrap items-end gap-x-4 gap-y-3">
-          <h1 className="mr-auto text-xl font-bold text-gray-900">{t.resumo}</h1>
+          <h1 className="mr-auto text-xl font-bold text-gray-900">{nome || t.resumo}</h1>
           {camposPeriodo}
-          <label className="text-xs text-gray-500">{t.onde}
-            <select value={canal} onChange={e => mudar({ canal: e.target.value })} className={`${campo} block text-gray-900`}>
-              <option value="">{td.todos}</option>
-              {CANAIS.map(c => <option key={c} value={c}>{t.canais[c]}</option>)}
-            </select>
-          </label>
         </div>
 
         {erro ? <p className="py-16 text-center text-red-700">{td.erro}</p>
           : !d ? <p className="py-16 text-center text-gray-400">{td.a_carregar}</p>
-          : !d.campanhas.length ? <p className="py-16 text-center text-gray-500">{t.vazio}</p>
-          : custos ? <Painel d={d} /> : <SoReais d={d} />}
+          : <>
+            {!canal && (
+              <Cartao titulo={t.sitios} nota={t.sitios_nota}>
+                <Tabela
+                  cabecas={[t.c_sitio, t.s_gasto, t.cliques, t.por_clique, t.c_pedidos, t.c_por_pedido, t.reservas, t.s_retorno, t.c_por_euro]}
+                  linhas={d.sitios.map(s => {
+                    const semCustos = !comCustos.some(l => l.canal === s.canal)
+                    return [
+                      <button key={s.canal} type="button" onClick={() => { mudar({ canal: s.canal }); window.scrollTo(0, 0) }} className="font-medium text-park-700 hover:underline whitespace-nowrap">{t.canais[s.canal]}</button>,
+                      semCustos ? '—' : euros(s.gasto), semCustos ? '—' : num(s.cliques), dinheiro(s.porClique), num(s.leads), dinheiro(s.porLead), num(s.reservas), euros(s.retorno), dinheiro(s.porEuro === null ? null : s.porEuro * 100),
+                    ]
+                  })}
+                />
+              </Cartao>
+            )}
+            {!d.campanhas.length ? <p className="py-16 text-center text-gray-500">{nome ? t.vazio_canal.replace('{c}', nome) : t.vazio}</p>
+              : custos ? <Painel d={d} /> : <SoReais d={d} canal={canal} />}
+          </>}
       </main>
     </div>
   )
@@ -103,7 +131,6 @@ function Painel({ d }: { d: DadosMarketing }) {
       {n >= 1 ? <ArrowTrendingUpIcon className="h-4 w-4" /> : <ArrowTrendingDownIcon className="h-4 w-4" />}{euros(Math.round(n * 100))}
     </span>
   )
-  const barras = (valor: (c: DadosMarketing['canais'][number]) => number) => d.canais.map(c => ({ nome: t.canais[c.canal], valor: valor(c) })).sort((a, b) => b.valor - a.valor)
 
   return (
     <div className="space-y-4">
@@ -167,47 +194,47 @@ function Painel({ d }: { d: DadosMarketing }) {
           total={[t.total, euros(r.gasto), num(r.impressoes), num(r.interacoes), num(r.cliques), dinheiro(r.porClique), num(r.leads), dinheiro(r.porLead), num(r.reservas), euros(r.retorno), porEuro(r.porEuro)]}
         />
       </Cartao>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Cartao titulo={t.canal_gasto}><Barras percentagem formato={euros} dados={barras(c => c.gasto)} /></Cartao>
-        <Cartao titulo={t.canal_euro}><Barras formato={euros} dados={barras(c => Math.round((c.porEuro ?? 0) * 100))} /></Cartao>
-        <Cartao titulo={t.canal_clique}><Barras formato={euros} dados={barras(c => Math.round(c.porClique ?? 0))} /></Cartao>
-      </div>
     </div>
   )
 }
 
-/** Sem contas de anúncios ligadas: só os pedidos e as reservas que o Office sabe de onde vieram. */
-function SoReais({ d }: { d: DadosMarketing }) {
+/** O site e os anúncios com a conta por ligar: só os pedidos e as reservas que o Office sabe de onde vieram. */
+function SoReais({ d, canal }: { d: DadosMarketing; canal: Sitio | '' }) {
   const t = useTextosMarketing()
   const { language } = useLanguage()
   const { resumo: r, antes } = d
   const meses = d.meses.map((m, i) => ({ nome: nomeMes(m.mes, i, language), valores: [m.leads, m.reservas] }))
-  const barras = (valor: (c: DadosMarketing['canais'][number]) => number) => d.canais.map(c => ({ nome: t.canais[c.canal], valor: valor(c) })).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor)
+  const site = canal === 'website'
+  const vieram = canal ? t.so_reais_de.replace('{c}', t.canais[canal]) : t.so_reais
+  const nome = (c: { nome: string }) => t.site[c.nome] ?? (c.nome || t.sem_campanha)
+  const barras = (valor: (c: DadosMarketing['campanhas'][number]) => number) => d.campanhas.map(c => ({ nome: nome(c), valor: valor(c) })).filter(x => x.valor > 0).sort((a, b) => b.valor - a.valor)
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 xl:grid-cols-4 gap-3">
         <section className="rounded-lg bg-gradient-to-br from-park-800 to-park-600 text-white p-5">
-          <p className="text-sm text-white/90">{t.so_reais}</p>
+          <p className="text-sm text-white/90">{vieram}</p>
           <p className="text-5xl font-extrabold tracking-tight mt-1">{num(r.reservas)}</p>
           <p className="text-sm text-white/90 mt-1">{euros(r.retorno)}</p>
+          {r.semValor > 0 && <p className="text-xs text-white/90 mt-1">{t.sem_valor.replace('{n}', num(r.semValor))}</p>}
         </section>
         <div className="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-3">
           <Numero titulo={t.leads} valor={num(r.leads)} n={r.leads} antes={antes.leads} />
           <Numero titulo={t.reservas} valor={num(r.reservas)} n={r.reservas} antes={antes.reservas} />
-          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={t.retorno_nota} />
-          <Numero titulo={t.viraram} valor={r.leads ? pct(Math.min(r.reservas, r.leads) / r.leads) : '—'} />
+          <Numero titulo={t.retorno} valor={euros(r.retorno)} n={r.retorno} antes={antes.retorno} nota={vieram} />
+          {/* No site quase todos reservam sem pedir nada antes: a parte dos pedidos que virou reserva não se tira daqui */}
+          {site ? <Numero titulo={t.media} valor={dinheiro(r.reservas > r.semValor ? r.retorno / (r.reservas - r.semValor) : null)} />
+            : <Numero titulo={t.viraram} valor={r.leads ? pct(Math.min(r.reservas, r.leads) / r.leads) : '—'} />}
         </div>
       </div>
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         <div className="lg:col-span-2"><Cartao titulo={t.meses_pedidos} nota={t.doze}><Colunas series={[t.leads, t.reservas]} dados={meses} /></Cartao></div>
         <Cartao titulo={t.canal_reservas}><Barras percentagem dados={barras(c => c.reservas)} /></Cartao>
       </div>
-      <Cartao titulo={t.campanhas}>
+      <Cartao titulo={site ? t.site_linhas : t.campanhas}>
         <Tabela
-          cabecas={[t.c_campanha, t.leads, t.reservas, t.s_retorno]}
+          cabecas={[site ? t.c_como : t.c_campanha, t.leads, t.reservas, t.s_retorno]}
           linhas={d.campanhas.map(c => [
-            <div key={c.id} className="min-w-[11rem]"><p className="font-medium">{c.nome || t.sem_campanha}</p><p className="text-xs text-gray-500">{t.canais[c.canal]}</p></div>,
+            <div key={c.id} className="min-w-[11rem]"><p className="font-medium">{nome(c)}</p>{!canal && <p className="text-xs text-gray-500">{t.canais[c.canal]}</p>}</div>,
             num(c.leads), num(c.reservas), euros(c.retorno),
           ])}
           total={[t.total, num(r.leads), num(r.reservas), euros(r.retorno)]}

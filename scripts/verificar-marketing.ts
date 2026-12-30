@@ -24,7 +24,7 @@ const comTodas = (p: object) => dadosMarketing(linhas, { de: '2026-12-08', ate: 
 assert.deepEqual(comTodas({}).campanhas.map(c => [c.nome, c.canal, c.ativa, c.gasto]), [['A', 'google_ads', undefined, 2000], ['A', 'meta', true, 0], ['B', 'meta', false, 0], ['C', 'meta', false, 0]])
 assert.deepEqual([comTodas({}).resumo.gasto, comTodas({ canal: 'google_ads' }).campanhas.length], [2000, 1], 'as paradas não mudam os totais')
 assert.equal(d.campanhas[2].porClique, null, 'sem cliques não há custo por clique')
-assert.deepEqual(d.canais.map(c => [c.canal, c.gasto]), [['google_ads', 2000], ['meta', 1000]])
+assert.deepEqual(d.sitios.map(c => [c.canal, c.gasto]), [['meta', 1000], ['google_ads', 2000], ['tiktok', 0], ['linkedin', 0], ['chatgpt', 0], ['website', 0]], 'aparecem todos os sítios')
 assert.deepEqual([d.meses.length, d.meses[11].mes, d.meses[11].gasto, d.meses[10].gasto], [12, '2026-12', 3000, 500])
 assert.equal(pedir({ canal: 'meta' }).resumo.gasto, 1000)
 const futuro = pedir({ de: '2027-01-01', ate: '2027-01-31' })
@@ -35,21 +35,28 @@ const real = linhasDoOffice(
   [
     { createdAt: new Date('2026-12-02T10:00:00Z'), origem: 'meta', fase: 'invoiced', proveniencia: { campanha: 'Natal' }, linhas: [{ quantidade: 2, precoCentimos: 1500, taxaIva: 23 }] },
     { createdAt: new Date('2026-12-03T10:00:00Z'), origem: 'chatgpt', fase: 'new' },
-    { createdAt: new Date('2026-12-03T10:00:00Z'), origem: 'website', fase: 'invoiced' }, // não veio de anúncio: fica de fora
+    { createdAt: new Date('2026-12-03T10:00:00Z'), origem: 'website', fase: 'invoiced', proveniencia: { formulario: 'Contactos' } }, // sem anúncio: conta no site
     { createdAt: new Date('2026-12-03T10:00:00Z'), origem: 'meta', fase: 'lost', proveniencia: { campanha: '' } },
   ],
   [
     { createdAt: new Date('2026-12-04T23:30:00Z'), estado: 'booked', proveniencia: { canal: 'chatgpt', campanha: '' }, linhas: [{ quantidade: 4, precoCentimos: 2000, taxaIva: 23 }] },
     { createdAt: new Date('2026-12-04T10:00:00Z'), estado: 'cancelled', proveniencia: { canal: 'chatgpt' }, linhas: [{ quantidade: 1, precoCentimos: 2000, taxaIva: 23 }] },
-    { createdAt: new Date('2026-12-04T10:00:00Z'), estado: 'booked', linhas: [{ quantidade: 1, precoCentimos: 2000, taxaIva: 23 }] }, // sem anúncio
+    { createdAt: new Date('2026-12-04T10:00:00Z'), estado: 'booked', origem: 'website', tipo: 'kids_party', linhas: [{ quantidade: 1, precoCentimos: 2000, taxaIva: 23 }] }, // sem anúncio: conta no site
+    { createdAt: new Date('2026-12-04T10:00:00Z'), estado: 'booked', origem: 'walk_in', linhas: [{ quantidade: 1, precoCentimos: 2000, taxaIva: 23 }] }, // ao balcão: fica de fora
   ],
 )
 assert.deepEqual(real.map(l => [l.dia, l.canal, l.campanha, l.leads, l.reservas, l.retorno, l.gasto]), [
   ['2026-12-02', 'meta', 'Natal', 1, 1, 3000, 0],
   ['2026-12-03', 'chatgpt', '', 1, 0, 0, 0],
   ['2026-12-03', 'meta', '', 1, 0, 0, 0],
+  ['2026-12-03', 'website', 'Contactos', 1, 1, 0, 0],
   ['2026-12-04', 'chatgpt', '', 0, 1, 8000, 0], // dia de Lisboa
+  ['2026-12-04', 'website', 'online_kids_party', 0, 1, 2000, 0],
 ])
+const verReal = (canal: string) => dadosMarketing(real, { de: '2026-12-01', ate: '2026-12-31', canal, hoje: '2026-12-21' })
+assert.deepEqual([verReal('').resumo.reservas, verReal('').resumo.retorno, verReal('').campanhas.some(c => c.canal === 'website')], [2, 11000, false], 'o geral dos anúncios não leva o que se vende no site')
+assert.deepEqual([verReal('website').resumo.leads, verReal('website').resumo.reservas, verReal('website').resumo.retorno], [1, 2, 2000])
+assert.equal(verReal('meta').sitios.find(s => s.canal === 'website')!.reservas, 2, 'a tabela de todos os sítios não muda com o separador')
 const r2 = dadosMarketing(real, { de: '2026-12-01', ate: '2026-12-31', canal: 'chatgpt', hoje: '2026-12-21' }).resumo
 assert.deepEqual([r2.leads, r2.reservas, r2.retorno, r2.porEuro], [1, 1, 8000, null])
 
@@ -72,6 +79,10 @@ assert.deepEqual(linhasDoOffice(antigas, []).map(l => [l.campanha, l.leads, l.re
   ['Forms Facebook | Team Building | Portugal', 1, 0, 0, 0],
   ['Leads | Aniversários | Portugal', 1, 1, 5000, 0],
 ])
+// Pediu informações e depois reservou no site: é uma reserva, não duas
+const doSite = [{ _id: 'r1', cliente: 'c1', createdAt: '2026-11-25T10:00:00Z', origem: 'website', tipo: 'experience', linhas: preco }]
+const ganhaNoSite = comValorDaReserva([{ createdAt: '2026-11-20T10:00:00Z', origem: 'website', fase: 'invoiced', cliente: 'c1', proveniencia: { campanha: 'jotform' } }], doSite)
+assert.deepEqual(linhasDoOffice(ganhaNoSite, doSite).map(l => [l.campanha, l.leads, l.reservas, l.retorno]), [['jotform', 1, 1, 5000]])
 console.log('Marketing: tudo certo')
 // De onde veio, pelo endereço de entrada
 import { origemDoEndereco } from '../src/lib/crm/enquiries'
