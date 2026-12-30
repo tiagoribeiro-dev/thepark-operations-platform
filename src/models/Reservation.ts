@@ -28,6 +28,9 @@ interface IReservationDocument extends Document {
     city: string;
     checkInTime: Date;
   }[];
+
+  // Divisão em grupos feita no check-in (lib/crm/gruposCheckin)
+  grupos?: { lugares: number; pessoas: string[] }[];
 }
 
 const ReservationSchema = new Schema<IReservationDocument>({
@@ -58,6 +61,8 @@ const ReservationSchema = new Schema<IReservationDocument>({
     city: String,
     checkInTime: { type: Date, default: Date.now } // Guarda a hora do registo automaticamente
   }],
+
+  grupos: { type: [{ _id: false, lugares: Number, pessoas: [String] }], default: undefined }, // pessoas = clients._id
 }, {
   timestamps: true,
   strict: false // IMPORTANTE: Isto permite ler campos que não definimos rigorosamente

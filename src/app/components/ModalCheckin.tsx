@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
+import Link from 'next/link'
 import QRCode from 'react-qr-code'
-import { CheckBadgeIcon } from '@heroicons/react/24/outline'
+import { CheckBadgeIcon, UserGroupIcon } from '@heroicons/react/24/outline'
 import { useLanguage } from '@/context/LanguageContext'
 import { translations } from '@/lib/translations'
 
@@ -110,6 +111,11 @@ export default function ModalCheckin({ id, nome, quando, pessoas, inscritos, fon
                 </div>
               )}
             </div>
+            {pessoas > 1 && (
+              <Link href={`/portal/checkin/grupos/${id}`} className="w-full py-3 border border-park-600 text-park-700 rounded-xl hover:bg-park-50 font-bold flex items-center justify-center gap-2">
+                <UserGroupIcon className="h-5 w-5" />{t.grupos_titulo}
+              </Link>
+            )}
             <button type="button" onClick={aoFechar} className="w-full py-3 bg-gray-100 text-gray-700 rounded-xl hover:bg-gray-200 font-bold">
               {t.checkin_staff_done}
             </button>

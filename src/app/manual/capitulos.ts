@@ -137,19 +137,20 @@ export const CAPITULOS: Capitulo[] = [
         id: 'dia-checkin',
         titulo: 'Fazer o check-in',
         precisa: 'checkin',
-        palavras: 'qr code seguro chegada cliente registar participantes google origem',
+        palavras: 'qr code seguro chegada cliente registar participantes grupos dividir google origem',
         intro: 'Todas as pessoas do grupo preenchem os seus dados no telemóvel, por causa do seguro.',
         passos: [
           'Abra **Check-in Diário** no portal e encontre a reserva. Também há um botão amarelo **Check-in** dentro da reserva.',
           'Carregue em **Check-in** e pergunte ao cliente de onde ouviu falar do The Park. Escolha a resposta e carregue em **Confirmar e Gerar QR**.',
           'Mostre o QR. Cada pessoa lê-o com o telemóvel e preenche os dados.',
           'Veja quantas pessoas já se inscreveram. Quando estiverem todas, carregue em **Concluído**.',
+          'Se o grupo for grande, carregue em **Dividir em grupos**, escolha quantos são e arraste cada pessoa com o dedo para o seu grupo.',
         ],
         imagens: [
           ['checkin-lista', 'A lista do dia. Mostra quantas pessoas já se registaram.'],
           ['checkin-qr', 'O QR para mostrar ao cliente.'],
         ],
-        pontos: ['Pode fechar e voltar mais tarde: o QR é o mesmo e quem já preencheu não repete.'],
+        pontos: ['Pode fechar e voltar mais tarde: o QR é o mesmo e quem já preencheu não repete.', 'O nome, o email e o telefone de cada pessoa aparecem na reserva, em **Check-ins**.'],
       },
       {
         id: 'dia-ocorrencias',

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import mongoose from 'mongoose'
 import Booking from '@/models/crm/Booking'
-import '@/models/crm/Cliente' // regista o modelo para o populate('cliente')
+import Cliente from '@/models/crm/Cliente' // também para o populate('cliente')
 import Enquiry from '@/models/crm/Enquiry'
 import Historico from '@/models/crm/Historico'
 import Atividade from '@/models/crm/Atividade'
@@ -44,12 +44,15 @@ export async function GET(_req: Request, { params }: Ctx) {
     if (!booking._id) return NextResponse.json({ error: 'nao_encontrado' }, { status: 404 })
     const [historico, reserva, tarefasAbertas, presentes, vendas, op, vr, vouchers] = await Promise.all([
       Historico.find({ entidade: 'booking', entidadeId: params.id }).sort({ createdAt: -1 }).limit(200).lean(),
-      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients.firstName clients.lastName clients.checkInTime marketingSource marketingNotes').lean() : null,
+      booking.reservaOperacional ? Reservation.findById(booking.reservaOperacional).select('clients grupos marketingSource marketingNotes').lean<any>() : null,
       Atividade.countDocuments({ entidade: 'booking', entidadeId: params.id, tipo: 'task', concluida: false }), // ex. nota baixa no inquérito
       produtosCartao(booking.linhas),
       Booking.find({ reservaDe: params.id, estado: { $ne: 'cancelled' } }).sort({ createdAt: 1 }).lean<any[]>(),
       opcoesCodigos(), vrDaReserva(booking), vouchersDaReserva(booking),
     ])
+    const presentesCheckin: any[] = reserva?.clients ?? []
+    const emails = presentesCheckin.map(c => c.email).filter(Boolean)
+    const contas = new Map(emails.length ? (await Cliente.find({ email: { $in: emails } }).select('email').lean<any[]>()).map(c => [c.email, String(c._id)]) : [])
     const resto = porFaturar(booking)
     const conta = emConta(booking) ? porAcertar(booking) : null
     const novas = regrasNovas(booking, op)
@@ -74,12 +77,14 @@ export async function GET(_req: Request, { params }: Ctx) {
       packs: await packsDaReserva(booking), // bar aberto e pack de bebidas
       cartoes: cartoesVisiveis(cartoes, sessao.user),
       cartoesPorCriar: cartoesPorCriar({ ...booking, cartoes }, presentes).length,
-      checkin: reserva && { id: String((reserva as any)._id), fonte: (reserva as any).marketingSource ?? '', notas: (reserva as any).marketingNotes ?? '' },
-      checkins: (reserva as any)?.clients?.length ?? 0,
-      // Só o nome e a hora (o resto do registo de check-in fica no módulo de check-in)
-      listaCheckins: ((reserva as any)?.clients ?? []).map((c: any) => ({
+      checkin: reserva && { id: String(reserva._id), fonte: reserva.marketingSource ?? '', notas: reserva.marketingNotes ?? '' },
+      checkins: presentesCheckin.length,
+      // conta = a do CRM com o mesmo email; grupo = 1, 2... (0 = sem grupo)
+      listaCheckins: presentesCheckin.map(c => ({
         nome: [c.firstName, c.lastName].filter(Boolean).join(' '),
         hora: c.checkInTime ?? null,
+        email: c.email ?? '', telefone: c.phone ?? '', conta: contas.get(c.email) ?? '',
+        grupo: (reserva?.grupos ?? []).findIndex((g: any) => g.pessoas?.includes(String(c._id))) + 1,
       })),
     })
   } catch (e) {

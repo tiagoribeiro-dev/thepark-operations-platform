@@ -53,7 +53,7 @@ type Booking = ValoresBooking & {
   documentos?: string[] // nºs dos feitos no Cloudware e juntados à mão
 }
 type Fatura = { id?: number; modo: string; numero?: string; pagamentos?: string[]; totalCentimos?: number; data?: string; utilizador?: { nome?: string } }
-type Checkin = { nome: string; hora: string | null }
+type Checkin = { nome: string; hora: string | null; email: string; telefone: string; conta: string; grupo: number }
 type Totais = { subtotal: number; desconto: number; bruto: number; liquido: number; iva: number; pago: number; emFalta: number; porTaxa: { taxa: number; base: number; iva: number }[] }
 type Historico = { _id: string; acao: string; createdAt: string; utilizador?: { nome?: string }; alteracoes: { campo: string; de: unknown; para: unknown }[] }
 type VendaLigada = { _id: string; numero: string; hora: string; descricao: string; vendedor: string; total: number; fatura: string }
@@ -336,12 +336,24 @@ export default function PaginaBooking() {
               ) : (
                 <ul className="divide-y divide-gray-100 text-sm">
                   {listaCheckins.map((c, i) => (
-                    <li key={i} className="py-1.5 flex justify-between gap-3">
-                      <span className="text-gray-900">{c.nome || '—'}</span>
-                      <span className="text-gray-500">{c.hora ? new Date(c.hora).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
+                    <li key={i} className="py-2 flex justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-semibold text-gray-900">
+                          {contas && c.conta ? <Link href={`/crm/accounts/${c.conta}`} className="text-park-700 hover:underline">{c.nome || '—'}</Link> : c.nome || '—'}
+                          {c.grupo > 0 && <span className="ml-2 text-xs px-2 py-0.5 rounded-full bg-park-100 text-park-800">{t.grupo} {c.grupo}</span>}
+                        </p>
+                        {c.email && <p className="text-gray-500 break-all">{c.email}</p>}
+                        {c.telefone && <p className="text-gray-500">{c.telefone}</p>}
+                      </div>
+                      <span className="text-gray-500 shrink-0">{c.hora ? new Date(c.hora).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' }) : ''}</span>
                     </li>
                   ))}
                 </ul>
+              )}
+              {checkin && (b.pessoas || 0) > 1 && podeVer(eu?.role, eu?.permissions, 'checkin') && (
+                <Link href={`/portal/checkin/grupos/${checkin.id}`} className="mt-3 inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-full border border-park-600 text-park-700 hover:bg-park-50">
+                  <UserGroupIcon className="h-5 w-5" />{t.dividir_grupos}
+                </Link>
               )}
             </Secao>
             <Secao titulo={t.sec_registo}>

@@ -231,10 +231,12 @@ export default function CheckInDashboard() {
                 <ul className="mt-4 pt-2 border-t border-gray-100 divide-y divide-gray-100 text-sm">
                   {!res.clients?.length && <li className="py-3 text-center text-gray-400">{t.checkin_staff_no_enrolled}</li>}
                   {res.clients?.map((c, i) => (
-                    <li key={i} className="py-2 grid grid-cols-1 sm:grid-cols-4 gap-x-4">
-                      <span className="font-semibold text-gray-800">{c.firstName} {c.lastName}</span>
-                      <span className="text-gray-600">{c.phone}</span>
-                      <span className="text-gray-600 break-all">{c.email}</span>
+                    <li key={i} className="py-2 grid grid-cols-1 sm:grid-cols-2 gap-x-4">
+                      <div>
+                        <p className="font-semibold text-gray-800">{c.firstName} {c.lastName}</p>
+                        <p className="text-gray-600 break-all">{c.email}</p>
+                        <p className="text-gray-600">{c.phone}</p>
+                      </div>
                       <span className="text-gray-600">{[c.dob?.split('-').reverse().join('/'), c.city].filter(Boolean).join(' · ')}</span>
                     </li>
                   ))}
