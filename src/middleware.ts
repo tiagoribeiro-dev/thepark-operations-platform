@@ -1,7 +1,7 @@
 // middleware.ts
 import { getToken } from "next-auth/jwt"
 import { NextRequest, NextResponse } from "next/server"
-import { bookingsSoGestores, crmSoGestores, eGestor, podeVer, quadradoDaPagina } from "@/lib/permissoes"
+import { bookingsSoGestores, crmSoGestores, eGestor, normalizarRole, podeVer, quadradoDaPagina } from "@/lib/permissoes"
 import { DONO, eSonda } from "@/lib/seguranca"
 
 // Quem já foi registado nesta hora a procurar falhas: um só programa faz centenas de pedidos seguidos
@@ -65,6 +65,9 @@ export async function middleware(req: NextRequest) {
 
   // A página Segurança é só da conta que trata do Office
   if (/^\/seguranca(\/|$)/.test(pathname) && token?.id !== DONO) return NextResponse.redirect(new URL('/portal?error=NaoAutorizado', req.url))
+
+  // A Gestão Financeira é só dos admins
+  if (/^\/financeira(\/|$)/.test(pathname) && normalizarRole(token?.role) !== 'admin') return NextResponse.redirect(new URL('/portal?error=NaoAutorizado', req.url))
 
   const resposta = NextResponse.next()
   // E: O browser não guarda as páginas de dentro: depois de sair, "voltar atrás" vem sempre cá pedir outra vez

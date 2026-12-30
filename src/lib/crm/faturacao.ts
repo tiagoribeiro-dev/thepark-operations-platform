@@ -42,6 +42,12 @@ async function pos<T>(caminho: string, init?: RequestInit): Promise<T | null> {
 
 export const produtosPos = async () => ((await pos<ProdutoPos[]>('products/?per_page=1000')) ?? []).filter(p => p.status === 'on')
 export const categoriasPos = async () => (await pos<{ id: number; title: string }[]>('products/categories/?per_page=1000')) ?? []
+/** O nome da categoria de cada produto do Cloudware, também dos que já não se vendem */
+export async function categoriasDosProdutos() {
+  const [produtos, categorias] = await Promise.all([pos<ProdutoPos[]>('products/?per_page=1000'), categoriasPos()])
+  const nomes = new Map(categorias.map(c => [c.id, c.title]))
+  return new Map((produtos ?? []).map(p => [p.id, nomes.get(p.category_id)]))
+}
 export const metodosPos = async () => ((await pos<MetodoPos[]>('documents/paymentmethods/')) ?? []).filter(m => m.status === 'on')
 const CAIXA_ONLINE = 17878652 // "Website/Booking": só para as reservas online
 /** O Cloudware só aceita as caixas do tipo API (recusa a do balcão, "ThePark VR - Matosinhos"). */
@@ -77,7 +83,7 @@ export const estaAnulado = (d: any) => (typeof d?.status === 'object' ? d.status
 export const procurarDocumento = async (numero: string) =>
   (await pos<Documento[]>(`documents/?mode=normal&q=${encodeURIComponent(numeroDoc(numero))}`))?.find(x => semEspacos(x.number) === semEspacos(numero))
 
-type DocDoDia = { number: string; status?: string; amount_gross: string; amount_net: string; date: string; local_time: string }
+type DocDoDia = { id: number; total_unpaid?: string; number: string; status?: string; amount_gross: string; amount_net: string; date: string; local_time: string }
 /** Faturado em cêntimos, com IVA: faturas menos notas de crédito. Os anulados, os recibos (a fatura já conta) e os orçamentos ficam de fora. */
 export function somarFaturado(docs: Pick<DocDoDia, 'number' | 'status' | 'amount_gross'>[]) {
   const validos = docs.filter(d => d.status !== 'A')

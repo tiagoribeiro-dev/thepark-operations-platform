@@ -35,6 +35,13 @@ export async function exigirSessao(): Promise<Resultado> {
   return { sessao }
 }
 
+/** Só admins (a Gestão Financeira) */
+export async function exigirAdmin(): Promise<Resultado> {
+  const r = await exigirSessao()
+  if (r.erro || eAdmin(r.sessao)) return r
+  return { erro: NextResponse.json({ error: 'Sem permissão para esta área.', code: 'forbidden' }, { status: 403 }) }
+}
+
 /** Só a conta que trata do Office (a página Segurança): nem os outros admins. */
 export async function exigirDono(): Promise<Resultado> {
   const r = await exigirSessao()

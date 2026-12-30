@@ -16,6 +16,11 @@ const abertas = rotas.filter(f => /\[\s*'(bookings|crm)',\s*'(bookings|crm)'\s*\
 assert.deepEqual(abertas.sort(), DAS_LEADS.map(r => `crm/${r}/route.ts`))
 for (const f of rotas.filter(f => /^crm\/(bookings|vendas|caixa|cartoes)\//.test(f))) assert(!/exigir\w+\(\[?'crm'/.test(ler(f)), f)
 
+// A Gestão Financeira (vendas, despesas, IVA) é só dos admins: todas as funções de todas as rotas
+const financas = rotas.filter(f => f.startsWith('crm/financas/')).map(ler)
+assert(financas.length === 2 && financas.every(s => s.match(/export async function (GET|POST|PATCH|DELETE)/g)!.length === s.match(/= await exigirAdmin\(\)\r?\n  if \(erro\) return erro/g)?.length))
+assert(/financeira.*!== 'admin'\) return NextResponse\.redirect/.test(readFileSync('src/middleware.ts', 'utf8')))
+
 // Tarefas automáticas: sem a chave configurada ou com a errada, não correm
 const pedido = (chave?: string) => new Request('https://exemplo.pt', { headers: chave ? { authorization: chave } : {} })
 delete process.env.CRON_SECRET

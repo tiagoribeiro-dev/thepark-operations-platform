@@ -67,6 +67,9 @@ const cartao = (q: Quadrado): Cartao => ({ href: HREF[q], ...VISUAL[q] })
 // O Manual não é um quadrado que se dê ou tire: toda a gente o tem
 const MANUAL: Cartao = { href: '/manual', icon: BookOpenIcon, title: 'manual_card', desc: 'manual_card_desc' }
 
+// Só para admins (ver middleware)
+const FINANCEIRA: Cartao = { href: '/financeira', icon: CurrencyEuroIcon, title: 'sec_finance', desc: 'sec_finance_desc' }
+
 // Admins e managers: as secções grandes, cada uma com os seus botões (com href abre logo essa página)
 type Secao = 'rh' | 'comercial' | 'marketing' | 'financeira' | 'administracao' | 'manual' | 'seguranca'
 type Botao = { id: Secao; icon: Icone; title: Chave; desc: Chave; cartoes: Cartao[]; href?: string }
@@ -86,7 +89,7 @@ const SECOES: Botao[] = [
     cartoes: GRUPOS.comercial.map(cartao),
   },
   { id: 'marketing', ...cartao('marketing'), cartoes: GRUPOS.marketing.map(cartao) },
-  { id: 'financeira', icon: CurrencyEuroIcon, title: 'sec_finance', desc: 'sec_finance_desc', cartoes: [] }, // em construção
+  { id: 'financeira', ...FINANCEIRA, cartoes: [FINANCEIRA] },
   {
     id: 'administracao',
     icon: ShieldCheckIcon,
