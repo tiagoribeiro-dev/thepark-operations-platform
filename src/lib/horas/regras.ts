@@ -332,3 +332,60 @@ export function segundaFeira(date: string): string {
 }
 
 export const centimosAPagar = (minutos: number) => Math.round((minutos * VALOR_HORA_CENTIMOS) / 60)
+
+/**
+ * As horas que cada pessoa escreveu: o livro em Excel e o que se escreveu no site, sem contar duas vezes o mesmo dia.
+ * Usado na Gestão de Horas e na Gestão Financeira, para darem o mesmo. semLigacao = quem escreveu no site e ainda não está ligado ao relógio.
+ */
+export function juntarLivros(marcacoes: { employeeId: number; name: string }[], livrosBD: any[], nomesBD: any[], registos: any[]) {
+  // livros[mês][ID do relógio] = horas escritas no livro de ponto
+  const livros: Record<string, Record<string, LivroFuncionario>> = {}
+  for (const l of livrosBD) {
+    livros[l.month] ??= {}
+    livros[l.month][String(l.employeeId)] = {
+      employeeName: l.employeeName,
+      livroName: l.livroName,
+      total: l.totalMinutes,
+      days: (l.days ?? []).map((d: any) => ({ date: d.date, periods: d.periods, minutes: d.minutes })),
+    }
+  }
+  // nome normalizado no livro -> ID no relógio (escolhas feitas em importações anteriores)
+  const nomesLivro: Record<string, number> = Object.fromEntries(nomesBD.map(n => [n.nome, n.employeeId]))
+
+  // Horas escritas no site ("As minhas horas"): ligam ao relógio pelo nome do login.
+  // Substituem o livro em Excel desse funcionário/mês. Quem não ligar fica em semLigacao para o admin escolher.
+  const nomesRelogio = new Map<number, string>()
+  for (const m of marcacoes) nomesRelogio.set(m.employeeId, m.name)
+  const pessoasRelogio = Array.from(nomesRelogio.entries())
+  const semLigacao: Record<string, DiaLivro[]> = {}
+  const doSite = new Set<string>()
+  for (const r of registos) {
+    const id = nomesLivro[normalizarNome(r.userName)] ?? sugerirFuncionario(r.userName, pessoasRelogio)
+    if (id == null) {
+      (semLigacao[r.userName] ??= []).push({ date: r.date, periods: r.periods, minutes: r.minutes })
+      continue
+    }
+    if (estaExcluido(id)) continue
+    const month = r.date.slice(0, 7)
+    livros[month] ??= {}
+    if (!doSite.has(`${month}-${id}`)) {
+      doSite.add(`${month}-${id}`)
+      // Se já havia livro em Excel neste mês (ex. dezembro, mês da mudança), os dias do Excel ficam
+      const excel = livros[month][String(id)]
+      livros[month][String(id)] = {
+        employeeName: nomesRelogio.get(id) ?? excel?.employeeName ?? r.userName,
+        livroName: r.userName, total: 0, days: excel?.days ?? [], site: true,
+      }
+    }
+    const l = livros[month][String(id)]
+    // O que se escreveu no site para um dia substitui o desse dia no Excel
+    l.days = l.days.filter(d => d.date !== r.date)
+    l.days.push({ date: r.date, periods: r.periods, minutes: r.minutes, escritoEm: new Date(r.createdAt).toISOString() })
+  }
+  for (const chave of Array.from(doSite)) {
+    const l = livros[chave.slice(0, 7)][chave.slice(8)]
+    l.days.sort((a, b) => a.date.localeCompare(b.date))
+    l.total = l.days.reduce((n, d) => n + d.minutes, 0)
+  }
+  return { livros, nomesLivro, semLigacao }
+}
