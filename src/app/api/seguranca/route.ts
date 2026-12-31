@@ -7,14 +7,15 @@ export const dynamic = 'force-dynamic'
 
 // GET ?todas=1 (com as entradas normais) -> { ontem: { tipo: vezes }, entradas, erros, gasto }. Só a conta que trata do Office.
 export async function GET(req: Request) {
-  const { erro } = await exigirDono()
+  const { sessao, erro } = await exigirDono()
   if (erro) return erro
   const todas = new URL(req.url).searchParams.get('todas') === '1'
   try {
     await ligarBD()
     const [ontem, entradas, erros, gasto] = await Promise.all([
       Seguranca.aggregate([{ $match: { ultimo: { $gte: new Date(Date.now() - 24 * 60 * 60 * 1000) } } }, { $group: { _id: '$tipo', n: { $sum: '$vezes' } } }]),
-      Seguranca.find({ tipo: { $nin: ['erro', 'gasto', ...(todas ? [] : ['entrou'])] } }).sort({ ultimo: -1 }).limit(200).lean(),
+      // Os PINs que a própria conta viu (para os lembrar à equipa) ficam registados mas não se mostram
+      Seguranca.find({ tipo: { $nin: ['erro', 'gasto', ...(todas ? [] : ['entrou'])] }, $nor: [{ tipo: 'conta', nome: sessao.user.name, texto: /^Viu o PIN de / }] }).sort({ ultimo: -1 }).limit(200).lean(),
       Seguranca.find({ tipo: 'erro' }).sort({ ultimo: -1 }).limit(50).lean(),
       Seguranca.findOne({ tipo: 'gasto' }).sort({ ultimo: -1 }).lean(),
     ])
