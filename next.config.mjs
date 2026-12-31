@@ -11,6 +11,8 @@ const nextConfig = {
     return [
       // As imagens da pasta public ficam um dia no aparelho
       { source: '/:imagem(the-park-logo\\.png|manual/.+|email/.+)', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
+      // Na entrada, o Chrome diz o modelo do aparelho e a versão do sistema (página Segurança). Não se pede aos clientes
+      { source: '/:p(seguranca)?', headers: [{ key: 'Accept-CH', value: 'Sec-CH-UA-Model, Sec-CH-UA-Platform-Version' }] },
       {
         source: '/:path*',
         headers: [

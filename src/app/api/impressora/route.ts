@@ -5,6 +5,7 @@ import mongoose from 'mongoose'
 import { Impressora } from '@/models/crm/Impressao'
 import { ligarBD } from '@/lib/ligarBD'
 import { exigirGestor } from '@/lib/permissoesServidor'
+import { ipDoPedido } from '@/lib/limiteLogin'
 import { quem } from '@/lib/crm/historico'
 import { talao, lerTalao } from '@/lib/crm/faturacao'
 import { centrarTalao, proximoTalao, devolverAFila, espera, ipDaRede } from '@/lib/crm/impressao'
@@ -42,7 +43,7 @@ export async function POST(req: Request) {
   await ligarBD()
   const eu: any = await Impressora.findOneAndUpdate(
     { hash: hash(chave), programa: programa ? true : { $ne: true } },
-    { $set: { visto: new Date(), ...(encontradas ? { encontradas } : {}) }, ...(encontradas ? { $unset: { procurar: 1 } } : {}) },
+    { $set: { visto: new Date(), ...(programa ? { ipLoja: ipDoPedido(Object.fromEntries(req.headers)) } : {}), ...(encontradas ? { encontradas } : {}) }, ...(encontradas ? { $unset: { procurar: 1 } } : {}) },
     { new: true },
   ).lean()
   if (!eu) return desligada()

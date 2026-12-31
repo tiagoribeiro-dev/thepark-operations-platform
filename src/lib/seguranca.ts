@@ -20,6 +20,10 @@ export type LinhaSeguranca = {
   ip?: string
   sitio?: string
   aparelho?: string
+  detalhe?: string // o aparelho com as versões e o modelo
+  lingua?: string
+  asn?: number // a rede da operadora de internet
+  loja?: boolean // veio da internet da loja (vazio = não se sabe)
   texto?: string
   vezes: number
   primeiro: string
@@ -38,6 +42,24 @@ export function nomeAparelho(ua: string | undefined): string {
   const browser = /Edg\w*\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\/|FxiOS/.test(ua) ? 'Firefox' : /Chrome\/|CriOS/.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : ''
   return [sistema, browser].filter(Boolean).join(' · ') || 'Programa automático'
 }
+
+/** "Windows 11 · Chrome 143", "Android 16 · Pixel 8 · Chrome 143"... O Chrome só diz a versão do sistema e o modelo porque o
+ *  next.config.mjs lhos pede (Accept-CH). O iPhone nunca diz o modelo, e a versão dele é a do Safari. */
+export function versaoAparelho(ua = '', versao = '', modelo = ''): string {
+  const n = parseInt(versao.replace(/"/g, ''), 10) || 0
+  const sistema = nomeAparelho(ua).split(' · ')[0]
+  const comVersao = sistema === 'Windows' ? (n >= 13 ? 'Windows 11' : n ? 'Windows 10' : sistema) : sistema === 'Android' || sistema === 'Mac' ? `${sistema} ${n || ''}`.trim() : sistema
+  const b = [/(Edg)\w*\/(\d+)/, /(OPR)\/(\d+)/, /(SamsungBrowser)\/(\d+)/, /(Firefox|FxiOS)\/(\d+)/, /(Chrome|CriOS)\/(\d+)/, /(Version)\/(\d+(?:\.\d+)?)/].map(r => ua.match(r)).find(Boolean)
+  const nomes: Record<string, string> = { Edg: 'Edge', OPR: 'Opera', SamsungBrowser: 'Samsung Internet', FxiOS: 'Firefox', CriOS: 'Chrome', Version: 'Safari' }
+  return [comVersao, modelo.replace(/"/g, '').trim(), b && `${nomes[b[1]] ?? b[1]} ${b[2]}`].filter(Boolean).join(' · ').slice(0, 120)
+}
+
+// Os números das redes das operadoras portuguesas (registo público do RIPE)
+const OPERADORAS: Record<number, string> = {
+  3243: 'MEO', 8657: 'MEO', 15525: 'MEO (empresas)', 42863: 'MEO (telemóvel)', 1897: 'NOS', 2860: 'NOS', 12542: 'NOS', 24698: 'NOS',
+  15457: 'NOS Madeira', 42580: 'NOS Açores', 12353: 'Vodafone', 13156: 'NOWO', 5626: 'ONI', 9186: 'ONI', 12926: 'AR Telecom',
+}
+export const operadora = (asn?: number) => (asn ? OPERADORAS[asn] ?? `Não é uma operadora portuguesa conhecida (rede ${asn}). Pode ser uma empresa, outro país ou uma VPN.` : '')
 
 /** O texto de um erro sem dados de clientes nem chaves. Os iguais ficam juntos. null = não interessa. */
 export function textoDoErro(partes: unknown[]): string | null {

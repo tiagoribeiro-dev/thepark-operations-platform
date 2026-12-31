@@ -1,7 +1,7 @@
 // Verificação da página Segurança: npx tsx scripts/verificar-seguranca.ts (não liga à base de dados)
 import assert from 'node:assert'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
-import { comoEsta, eSonda, nomeAparelho, textoDoErro } from '../src/lib/seguranca'
+import { comoEsta, eSonda, nomeAparelho, operadora, textoDoErro, versaoAparelho } from '../src/lib/seguranca'
 
 // Quem procura falhas é apanhado; as páginas do Office nunca
 for (const p of ['/.env', '/.git/config', '/wp-login.php', '/api/.env', '/wp-admin/setup-config.php', '/phpmyadmin/', '/backup.sql', '/config.yml', '/index.php/x']) assert(eSonda(p), p)
@@ -23,6 +23,18 @@ assert.equal(nomeAparelho('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit
 assert.equal(nomeAparelho('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605 (KHTML, like Gecko) Version/18.0 Mobile Safari/604'), 'iPhone · Safari')
 assert.equal(nomeAparelho('curl/8.1'), 'Programa automático')
 assert.equal(nomeAparelho(undefined), 'Desconhecido')
+
+// O mesmo com as versões e o modelo
+const chrome = (s: string, resto = '') => `Mozilla/5.0 (${s}) AppleWebKit/537.36 (KHTML, like Gecko) ${resto}Chrome/143.0.0.0 Safari/537.36`
+assert.equal(versaoAparelho(chrome('Windows NT 10.0; Win64; x64'), '"15.0.0"', '""'), 'Windows 11 · Chrome 143')
+assert.equal(versaoAparelho(chrome('Windows NT 10.0; Win64; x64'), '"10.0.0"') + ' Edge', 'Windows 10 · Chrome 143 Edge')
+assert.equal(versaoAparelho(chrome('Windows NT 10.0; Win64; x64') + ' Edg/143.0'), 'Windows · Edge 143')
+assert.equal(versaoAparelho(chrome('Linux; Android 10; K'), '"16.0.0"', '"Pixel 8"'), 'Android 16 · Pixel 8 · Chrome 143')
+assert.equal(versaoAparelho(chrome('Linux; Android 10; K', 'SamsungBrowser/28.0 ')), 'Android · Samsung Internet 28') // o "10" é sempre o mesmo, não é a versão
+assert.equal(versaoAparelho('Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605 (KHTML, like Gecko) Version/26.1 Mobile Safari/604'), 'iPhone · Safari 26.1')
+assert.equal(versaoAparelho(undefined), 'Desconhecido')
+assert.deepEqual([operadora(3243), operadora(undefined)], ['MEO', ''])
+assert(operadora(9009).includes('9009'))
 
 assert(!comoEsta({}).alerta && !comoEsta({ falhou: 3, sonda: 40, entrou: 90 }).alerta)
 for (const n of [{ bloqueado: 1 }, { falhou: 15 }, { erro: 1 }]) assert(comoEsta(n).alerta)

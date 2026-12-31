@@ -9,6 +9,10 @@ const SegurancaSchema = new Schema(
     ip: String,
     sitio: String,
     aparelho: String,
+    detalhe: String, // com as versões e o modelo
+    lingua: String,
+    asn: Number, // a rede da operadora de internet
+    loja: Boolean, // veio da internet da loja; vazio = não se sabe
     texto: String,
     vezes: Number,
     primeiro: Date,
