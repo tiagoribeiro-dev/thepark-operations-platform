@@ -1,5 +1,5 @@
 'use client'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useSession } from 'next-auth/react'
 import { MagnifyingGlassIcon, PrinterIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import { eGestor } from '@/lib/permissoes'
@@ -26,19 +26,29 @@ export default function PaginaImpressoras() {
   const [novo, setNovo] = useState('')
   const [erro, setErro] = useState('')
 
-  const ver = useCallback(async () => {
-    const r = await fetch('/api/crm/impressoras').catch(() => null)
+  const mexeu = useRef(Date.now())
+
+  const ver = useCallback(async (parada = false) => {
+    const r = await fetch(`/api/crm/impressoras${parada ? '?parada=1' : ''}`).catch(() => null)
     const j = r?.ok ? await r.json().catch(() => null) : null
     if (j) setE(j)
   }, [])
   useEffect(() => {
     if (!gestor) return
     ver()
-    const id = setInterval(() => { if (!document.hidden) ver() }, 3000)
+    // Esquecida aberta gastava o limite de pedidos da Vercel: ao fim de 5 minutos sem carregar em nada, vê só de minuto a minuto
+    let vista = Date.now()
+    const id = setInterval(() => {
+      const parada = Date.now() - mexeu.current > 5 * 60_000
+      if (document.hidden || (parada && Date.now() - vista < 60_000)) return
+      vista = Date.now()
+      ver(parada)
+    }, 3000)
     return () => clearInterval(id)
   }, [gestor, ver])
 
   const fazer = async (method: string, corpo: object) => {
+    mexeu.current = Date.now()
     setErro('')
     const r = await pedir('/api/crm/impressoras', method, corpo)
     if (!r?.ok) setErro((await r?.json().catch(() => null))?.error ?? 'Não deu. Tente outra vez.')
@@ -54,6 +64,7 @@ export default function PaginaImpressoras() {
   }
 
   const instalar = async () => {
+    mexeu.current = Date.now()
     if (e?.ligada && !confirm('Já há um computador a imprimir. Passa a ser este?')) return
     setErro('')
     const programa = await fetch('/impressoras.ps1').then(r => (r.ok ? r.text() : '')).catch(() => '')

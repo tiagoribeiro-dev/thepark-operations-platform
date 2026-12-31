@@ -14,5 +14,9 @@ for (const n of [48, 0]) assert.strictEqual(centrarTalao(b64(talao(n))), b64(tal
 assert.strictEqual(talaoTexto('PONTO', ['a', 'b']), b64('\x1b@\x1ba1\x1b!0PONTO\n\x1b!\0The Park Porto\n\n\x1ba0a\nb\n\x1bJ\xfe\x1bm'))
 // Depressa só enquanto se vende: a 3 segundos o dia todo eram 830 mil pedidos por mês (a Vercel inclui 1 milhão)
 const ha = (min: number) => new Date(Date.now() - min * 60_000)
-assert.deepStrictEqual([espera(ha(0)), espera(ha(9)), espera(ha(11)), espera(undefined)], [3, 3, 10, 10])
+assert.deepStrictEqual([espera(ha(0), 15), espera(ha(4), 15), espera(ha(6), 15), espera(undefined, 15)], [3, 3, 10, 10])
+// De madrugada quase não pergunta, a não ser que alguém esteja a vender
+assert.deepStrictEqual([0, 1, 7, 8, 23].map(h => espera(undefined, h)), [10, 60, 60, 10, 10])
+assert.strictEqual(espera(ha(1), 3), 3)
+assert([3, 10, 60].includes(espera())) // a hora de Lisboa lê-se bem
 console.log('ok')

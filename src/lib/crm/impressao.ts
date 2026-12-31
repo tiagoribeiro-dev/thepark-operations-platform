@@ -8,9 +8,11 @@ const NA_FILA_MS = 10 * 60_000 // os que ficaram para trás (ex. o computador es
 const LIGADA_MS = 2 * 60_000
 const recente = (d: Date | undefined, ms: number) => !!d && Date.now() - +d < ms
 
+const horaLisboa = () => Number(new Date().toLocaleTimeString('sv-SE', { timeZone: 'Europe/Lisbon', hour: '2-digit' }))
+
 /** De quantos em quantos segundos o programa vem perguntar por talões: depressa enquanto alguém está a vender, devagar no
- *  resto do dia (cada pergunta conta para o limite da Vercel). */
-export const espera = (emUso?: Date) => (recente(emUso, 10 * 60_000) ? 3 : 10)
+ *  resto do dia e quase nada de madrugada (cada pergunta conta para o limite da Vercel). Nunca mais do que LIGADA_MS. */
+export const espera = (emUso?: Date, hora = horaLisboa()) => (recente(emUso, 5 * 60_000) ? 3 : hora >= 1 && hora < 8 ? 60 : 10)
 
 /** IP de uma rede interna: o programa nunca manda talões para a internet. */
 export const ipDaRede = (ip: unknown): ip is string => typeof ip === 'string' && isIPv4(ip) && /^(10|192\.168|172\.(1[6-9]|2\d|3[01]))\./.test(ip)
