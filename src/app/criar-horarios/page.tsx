@@ -185,22 +185,24 @@
       return formatDateToInput(monday);
     });
 
-    // Conta o ranking do mês da semana do horário, por isso a primeira semana de cada mês começa do zero
-    const mesSemana = mesDaSemana(selectedDate).slice(0, 7);
-    const ranking = rankings[mesSemana]; // undefined = ainda a ler
-    const lerRanking = useCallback(async (mes: string) => {
-      const lido: Ranking | null = await fetch(`/api/admin/ranking-vendas?mes=${mes}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      setRankings(x => ({ ...x, [mes]: lido }));
-      return lido;
-    }, []);
-    useEffect(() => { if (podeAceder) lerRanking(mesSemana); }, [podeAceder, mesSemana, lerRanking]);
-
     const [isGenerating, setIsGenerating] = useState(false);
     const [progress, setProgress] = useState(0);
     const [loadingText, setLoadingText] = useState('');
 
     const [schedule, setSchedule] = useState<Schedule | null>(null);
     const [weekDates, setWeekDates] = useState<string[]>([]);
+
+    // Conta o ranking do mês da semana do horário, por isso a primeira semana de cada mês começa do zero
+    const mesSemana = mesDaSemana(selectedDate).slice(0, 7);
+    // Com um horário aberto vê-se o mês que conta para ele; no ecrã inicial, o mês em que estamos (a semana de 28 dez a 3 jan é de dezembro, mas a 1 já se vê janeiro)
+    const mesRanking = schedule ? mesSemana : formatDateToInput(new Date()).slice(0, 7);
+    const ranking = rankings[mesRanking]; // undefined = ainda a ler
+    const lerRanking = useCallback(async (mes: string) => {
+      const lido: Ranking | null = await fetch(`/api/admin/ranking-vendas?mes=${mes}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+      setRankings(x => ({ ...x, [mes]: lido }));
+      return lido;
+    }, []);
+    useEffect(() => { if (podeAceder) lerRanking(mesRanking); }, [podeAceder, mesRanking, lerRanking]);
 
     const [isSaving, setIsSaving] = useState(false);
     const [isLoadingSchedule, setIsLoadingSchedule] = useState(false);
@@ -1321,7 +1323,7 @@
       return !ranking ? '' : `${r ? `${r.lugar}.º · ` : ''}${t.cs_rank_points.replace('{n}', String(r?.pontos ?? 0))}`;
     };
     // O que se diz por cima dos lugares: o mês que conta, que ninguém tem pontos, ou que não se conseguiu ler
-    const tituloRanking = ranking === undefined ? t.loading_data : ranking === null ? t.cs_rank_error : (ranking.lista.length ? t.cs_rank_of : t.cs_rank_empty).replace('{mes}', nomeDoMes(mesSemana));
+    const tituloRanking = ranking === undefined ? t.loading_data : ranking === null ? t.cs_rank_error : (ranking.lista.length ? t.cs_rank_of : t.cs_rank_empty).replace('{mes}', nomeDoMes(mesRanking));
 
     if (accessDenied) {
       return (
